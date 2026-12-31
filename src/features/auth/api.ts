@@ -1,8 +1,10 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
-import { supabase } from '@/lib/supabase';
+import { hasDatabase, supabase } from '@/lib/supabase';
 
 import { type Me, sendCodeProblem, SignInError, signInProblem } from './rules';
+
+export const isConnectedToDatabase = () => hasDatabase;
 
 /** Asks for a code. It gives the same answer whether or not the email has an account. */
 export async function sendCode(email: string): Promise<void> {

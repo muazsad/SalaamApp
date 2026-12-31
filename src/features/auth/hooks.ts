@@ -42,6 +42,7 @@ export function useMe() {
 }
 
 export type Access =
+  | { status: 'no_database' }
   | { status: 'loading' }
   | { status: 'failed'; retry: () => void }
   | { status: 'signed_out' }
@@ -51,6 +52,7 @@ export type Access =
 export function useAccess(): Access {
   const user = useUserId();
   const me = useMe();
+  if (!api.isConnectedToDatabase()) return { status: 'no_database' };
   if (user.data === undefined) {
     return user.isError && !user.isFetching
       ? { status: 'failed', retry: () => void user.refetch() }
@@ -73,7 +75,7 @@ export function useHomeView() {
 
 /** Remembers the view someone is in, so that the app opens there next time. */
 export function useRememberView(view: View): void {
-  useFocusEffect(useCallback(() => lastView.save(view), [view]));
+  useFocusEffect(useCallback(() => void lastView.save(view), [view]));
 }
 
 export const useSendCode = () => useMutation({ mutationFn: api.sendCode });

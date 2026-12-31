@@ -1,0 +1,226 @@
+// Who can open what, in the real routes, with the server made up.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+
+import Account from '@/app/account';
+import Index from '@/app/index';
+import ParentLayout from '@/app/parent/_layout';
+import ParentHome from '@/app/parent/record/index';
+import SignIn from '@/app/sign-in';
+import StaffLayout from '@/app/staff/_layout';
+import StaffHome from '@/app/staff/record/index';
+
+import * as api from './api';
+import { AppStack } from './components/AppStack';
+import { lastView } from './lastView';
+import { type Me, SignInError } from './rules';
+
+// Written out, because loading the real file would open the phone's storage, which Jest does not have.
+jest.mock('./api', () => ({
+  isConnectedToDatabase: jest.fn(),
+  sendCode: jest.fn(),
+  signInWithCode: jest.fn(),
+  signInWithPassword: jest.fn(),
+  signOut: jest.fn(),
+  getUserId: jest.fn(),
+  onUserChange: jest.fn(),
+  getMe: jest.fn(),
+}));
+jest.mock('./lastView', () => {
+  let saved: string | null = null;
+  return {
+    lastView: {
+      read: () => saved,
+      save: (view: string) => (saved = view),
+      forget: () => (saved = null),
+    },
+  };
+});
+
+const server = jest.mocked(api);
+const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isParent: false };
+const PARENT: Me = { fullName: 'Amina Example', email: 'parent01@example.com', staffName: null, isParent: true };
+const BOTH: Me = { fullName: 'Kareem Example', email: 'kareem@example.com', staffName: 'Ustadh Kareem', isParent: true };
+const NEITHER: Me = { ...TEACHER, staffName: null };
+
+let tellApp: (userId: string | null) => void;
+let client: QueryClient;
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  lastView.forget();
+  server.isConnectedToDatabase.mockReturnValue(true);
+  server.onUserChange.mockImplementation((callback) => {
+    tellApp = callback;
+    return () => {};
+  });
+  server.signOut.mockImplementation(async () => tellApp(null));
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+});
+afterEach(() => client.clear());
+
+const Root = () => (
+  <QueryClientProvider client={client}>
+    <AppStack />
+  </QueryClientProvider>
+);
+const ROUTES = {
+  _layout: Root,
+  index: Index,
+  'sign-in': SignIn,
+  account: Account,
+  'staff/_layout': StaffLayout,
+  'staff/record/index': StaffHome,
+  'parent/_layout': ParentLayout,
+  'parent/record/index': ParentHome,
+};
+
+async function open(address: string, me: Me | null | 'signed out') {
+  server.getUserId.mockResolvedValue(me === 'signed out' ? null : 'user-1');
+  server.getMe.mockResolvedValue(me === 'signed out' ? null : me);
+  await renderRouter(ROUTES, { initialUrl: address });
+}
+const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+
+test.each(['/', '/staff/record', '/parent/record', '/account'])(
+  'someone signed out who opens %s has to sign in',
+  async (address) => {
+    await open(address, 'signed out');
+    await lands('/sign-in');
+    expect(server.getMe).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ['a teacher', TEACHER, '/', '/staff/record'],
+  ['a teacher', TEACHER, '/parent/record', '/staff/record'],
+  ['a teacher', TEACHER, '/sign-in', '/staff/record'],
+  ['a parent', PARENT, '/', '/parent/record'],
+  ['a parent', PARENT, '/staff/record', '/parent/record'],
+  ['a teacher who is a parent', BOTH, '/', '/staff/record'],
+  ['a teacher who is a parent', BOTH, '/parent/record', '/parent/record'],
+])('%s %# who opens the app lands in the right view', async (_who, me, address, path) => {
+  await open(address, me);
+  await lands(path);
+});
+
+test.each([
+  ['a login with no view', NEITHER],
+  ['a login the school has removed', null],
+])('%s opens nothing, and can sign out', async (_who, me) => {
+  await open('/staff/record', me);
+  expect(await screen.findByText('There is nothing here for you yet')).toBeOnTheScreen();
+  await press('Sign out');
+  await lands('/sign-in');
+});
+
+test('a teacher made inactive is moved out of the staff view', async () => {
+  await open('/staff/record', TEACHER);
+  await lands('/staff/record');
+  server.getMe.mockResolvedValue(NEITHER);
+  await act(() => client.refetchQueries());
+  expect(await screen.findByText('There is nothing here for you yet')).toBeOnTheScreen();
+  expect(screen).toHavePathname('/');
+});
+
+test('a teacher who is a parent can switch views, and the app remembers', async () => {
+  await open('/', BOTH);
+  await press('Account');
+  expect(await screen.findByText('kareem@example.com')).toBeOnTheScreen();
+  await press('Switch to the parent view');
+  await lands('/parent/record');
+  expect(lastView.read()).toBe('parent');
+  await press('Account');
+  await press('Switch to the staff view');
+  await lands('/staff/record');
+});
+
+test('someone with one view is not offered another', async () => {
+  await open('/account', PARENT);
+  expect(await screen.findByText('Amina Example')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /Switch/ })).toBeNull();
+});
+
+test('signing out forgets everything the person loaded', async () => {
+  await open('/account', BOTH);
+  client.setQueryData(['students'], ['Yusuf']);
+  await press('Sign out');
+  await lands('/sign-in');
+  expect(client.getQueryData(['students'])).toBeUndefined();
+  expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data))).not.toContain('Kareem');
+  expect(lastView.read()).toBeNull();
+});
+
+test('a bad connection offers to try again, and does not ask to sign in', async () => {
+  server.getUserId.mockResolvedValue('user-1');
+  server.getMe.mockRejectedValue(new Error('no connection'));
+  await renderRouter(ROUTES, { initialUrl: '/' });
+  expect(await screen.findByText(/Could not load your account/)).toBeOnTheScreen();
+  server.getMe.mockResolvedValue(PARENT);
+  await press('Try again');
+  await lands('/parent/record');
+});
+
+test('the app opens and says so when it was started without a database', async () => {
+  server.isConnectedToDatabase.mockReturnValue(false);
+  await open('/', 'signed out');
+  expect(await screen.findByText(/npm run phone/)).toBeOnTheScreen();
+});
+
+describe('signing in', () => {
+  const type = async (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
+
+  test('asks for a code, then takes it', async () => {
+    await open('/', 'signed out');
+    await lands('/sign-in');
+    server.sendCode.mockReturnValue(new Promise(() => {})); // the server has not answered yet
+    await type('Email', ' Parent01@Example.com');
+    await press('Send me a code');
+    expect(await screen.findByText('If this email is registered with the school, a code is on its way')).toBeOnTheScreen();
+    expect(server.sendCode.mock.calls[0][0]).toBe('parent01@example.com');
+
+    server.getMe.mockResolvedValue(PARENT);
+    server.signInWithCode.mockImplementation(async () => tellApp('user-1'));
+    await type('6-digit code', '123 456');
+    await press('Sign in');
+    await lands('/parent/record');
+    expect(server.signInWithCode.mock.calls[0][0]).toEqual({ email: 'parent01@example.com', code: '123456' });
+  });
+
+  test('says when a code was not sent, or did not work', async () => {
+    await open('/', 'signed out');
+    await lands('/sign-in');
+    await type('Email', 'parent01');
+    await press('Send me a code');
+    expect(await screen.findByText(/Enter an email address/)).toBeOnTheScreen();
+    expect(server.sendCode).not.toHaveBeenCalled();
+
+    server.sendCode.mockRejectedValueOnce(new SignInError('unreachable'));
+    await type('Email', 'parent01@example.com');
+    await press('Send me a code');
+    expect(await screen.findByText(/The code was not sent/)).toBeOnTheScreen();
+    await press('Send a new code');
+    expect(await screen.findByText(/a code is on its way/)).toBeOnTheScreen();
+
+    server.signInWithCode.mockRejectedValue(new SignInError('refused'));
+    await type('6-digit code', '000000');
+    await press('Sign in');
+    expect(await screen.findByText(/This code did not work/)).toBeOnTheScreen();
+  });
+
+  test('takes a password, for the reviewers of the app stores', async () => {
+    await open('/', 'signed out');
+    await press('Use a password instead');
+    server.signInWithPassword.mockRejectedValueOnce(new SignInError('refused'));
+    await type('Email', 'reviewer@example.com');
+    await type('Password', 'made-up password');
+    await press('Sign in');
+    expect(await screen.findByText('This email and password do not match.')).toBeOnTheScreen();
+    server.getMe.mockResolvedValue(TEACHER);
+    server.signInWithPassword.mockImplementation(async () => tellApp('user-1'));
+    await press('Sign in');
+    await lands('/staff/record');
+  });
+});
