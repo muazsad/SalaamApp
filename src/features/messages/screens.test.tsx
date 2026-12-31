@@ -1,0 +1,273 @@
+// Asking for messages, the account screen, signing out, and opening the right day, in the real routes
+// with the server and the phone made up.
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { Linking } from 'react-native';
+
+import * as auth from '@/features/auth/api';
+import type { Me } from '@/features/auth/rules';
+import * as children from '@/features/children/api';
+import * as students from '@/features/students/api';
+import { queryClient } from '@/lib/query';
+
+import * as api from './api';
+import type { Permission, Phone } from './phone';
+
+jest.mock('@/features/auth/api');
+jest.mock('@/features/children/api');
+jest.mock('@/features/students/api');
+jest.mock('./api');
+
+const YUSUF = '00000000-0000-4000-8000-000000000301';
+const SAFIYA = '00000000-0000-4000-8000-000000000312';
+const ADDRESS = 'ExponentPushToken[test]';
+const PARENT: Me = { fullName: 'Amina Example', email: 'parent01@example.com', staffName: null, isAdmin: false, isParent: true };
+const ADMIN: Me = { fullName: 'Salma Example', email: 'admin@example.com', staffName: 'Ustadha Salma', isAdmin: true, isParent: false };
+const TEACHER: Me = { ...ADMIN, isAdmin: false };
+
+let permission: Permission;
+let afterAsking: Permission;
+let onServer: string[];
+let tap: (data: unknown) => void;
+let addressChanged: () => void;
+const phone: Phone = {
+  isStandIn: false,
+  permission: jest.fn(async () => permission),
+  ask: jest.fn(async () => (permission = afterAsking)),
+  address: jest.fn(async () => ADDRESS),
+  follow: jest.fn((on) => {
+    tap = on.tapped;
+    addressChanged = on.addressChanged;
+    return () => {};
+  }),
+};
+
+const press = async (name: string) => fireEvent.press(await waitFor(() => screen.getAllByRole('button', { name }).at(-1)!));
+const sees = async (text: string | RegExp) => expect(await screen.findByText(text)).toBeOnTheScreen();
+const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
+const QUESTION = 'Get messages from the school?';
+
+async function open(me: Me, address = '/') {
+  jest.mocked(auth.getMe).mockResolvedValue(me);
+  await renderRouter('./src/app', { initialUrl: address });
+}
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2027-01-07T18:00:00Z'), advanceTimers: true });
+  jest.clearAllMocks();
+  queryClient.clear();
+  for (const key of ['phone-saved', 'asked-about-messages-user-1', 'last-view']) localStorage.removeItem(key);
+  permission = 'not_asked';
+  afterAsking = 'on';
+  onServer = [];
+  jest.mocked(api.getPhone).mockReturnValue(phone);
+  jest.mocked(api.savePhone).mockImplementation(async (address) => void (onServer = [address]));
+  jest.mocked(api.deletePhone).mockImplementation(async () => void (onServer = []));
+  jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
+  let tellApp: (userId: string | null) => void = () => {};
+  jest.mocked(auth.onUserChange).mockImplementation((callback) => {
+    tellApp = callback;
+    return () => {};
+  });
+  jest.mocked(auth.signOut).mockImplementation(async () => tellApp(null));
+  jest.mocked(auth.getUserId).mockResolvedValue('user-1');
+  jest.mocked(students.getSchool).mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] });
+  jest.mocked(students.getStudents).mockResolvedValue([]);
+  const child = { left_on: null, latest: '2027-01-07' };
+  jest.mocked(children.getParentHome).mockResolvedValue({
+    time_zone: 'America/New_York',
+    school_days: [1, 2, 3, 4, 6],
+    children: [{ ...child, id: SAFIYA, full_name: 'Safiya Example' }, { ...child, id: YUSUF, full_name: 'Yusuf Example' }],
+  });
+  jest.mocked(children.getWeek).mockResolvedValue({ lessons: [], attendance: [] });
+  jest.mocked(children.getNext).mockResolvedValue([]);
+});
+afterEach(() => jest.useRealTimers());
+
+test('a parent is asked once after signing in, and saying yes puts the phone on the list', async () => {
+  await open(PARENT);
+  await sees(QUESTION);
+  await sees("The app can tell you when your child is absent, and send you each day's record.");
+  expect(phone.ask).not.toHaveBeenCalled(); // the phone's own question comes after ours
+  await press('Turn on messages');
+  await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+  expect(screen.queryByText(QUESTION)).toBeNull();
+  await press('Account');
+  await sees('Messages are on for this phone.');
+  jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+  await press("Open the phone's settings");
+  expect(Linking.openSettings).toHaveBeenCalled();
+});
+
+test('saying "not now" is remembered, the app works, and the account screen offers it again', async () => {
+  await open(PARENT);
+  await press('Not now');
+  expect(phone.ask).not.toHaveBeenCalled();
+  await screen.unmount();
+  await open(PARENT);
+  await sees('Safiya Example');
+  expect(screen.queryByText(QUESTION)).toBeNull();
+  await press('Account');
+  await sees('Messages are off.');
+  await press('Turn on messages');
+  await sees('Messages are on for this phone.');
+  expect(onServer).toEqual([ADDRESS]);
+});
+
+test('when the phone’s own question is refused, the account screen leads to the settings, and coming back turns it on', async () => {
+  afterAsking = 'refused';
+  await open(PARENT, '/account');
+  await press('Turn on messages');
+  await sees("Messages are off. You can turn them on in the phone's settings.");
+  expect(onServer).toEqual([]);
+  permission = 'on';
+  await act(() => queryClient.refetchQueries()); // what opening the app again does
+  await sees('Messages are on for this phone.');
+});
+
+test('messages that are turned off in the settings take the phone off the list', async () => {
+  permission = 'on';
+  await open(PARENT, '/account');
+  await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+  permission = 'refused';
+  await act(() => queryClient.refetchQueries());
+  await waitFor(() => expect(onServer).toEqual([]));
+});
+
+test('an admin is asked in their own words, and a teacher is not asked at all', async () => {
+  await open(ADMIN);
+  await sees(/tell you when a student is marked absent/);
+  await screen.unmount();
+  queryClient.clear();
+  await open(TEACHER, '/account');
+  await sees('Messages go to parents and admins, so you do not get any.');
+  expect(screen.queryByText(QUESTION)).toBeNull();
+  expect(phone.permission).toHaveBeenCalledTimes(1);
+});
+
+test('an app that cannot get messages says so, and asks nothing', async () => {
+  jest.mocked(api.getPhone).mockReturnValue(null);
+  await open(PARENT, '/account');
+  await sees('Messages are off. This version of the app cannot get them.');
+  expect(screen.queryByText(QUESTION)).toBeNull();
+});
+
+test('without a connection the account screen says that it could not check, and tries again', async () => {
+  permission = 'on';
+  jest.mocked(api.savePhone).mockRejectedValueOnce(new Error('no connection')).mockRejectedValueOnce(new Error('no connection'));
+  await open(PARENT, '/account');
+  expect(await screen.findByText(/Could not check whether messages are on/, undefined, { timeout: 4000 })).toBeOnTheScreen();
+  await press('Try again');
+  await sees('Messages are on for this phone.');
+});
+
+test('signing out takes the phone off the list first, and works without a connection too', async () => {
+  permission = 'on';
+  await open(PARENT, '/account');
+  await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+  await press('Sign out');
+  await lands('/sign-in');
+  expect(onServer).toEqual([]);
+  expect(jest.mocked(api.deletePhone).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(auth.signOut).mock.invocationCallOrder[0]);
+  await screen.unmount();
+
+  queryClient.clear();
+  await open(PARENT, '/account');
+  await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+  jest.mocked(api.deletePhone).mockRejectedValueOnce(new Error('no connection'));
+  await press('Sign out');
+  await lands('/sign-in');
+});
+
+test('a new address from the phone goes to the server', async () => {
+  permission = 'on';
+  await open(PARENT);
+  await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+  jest.mocked(phone.address).mockResolvedValue('ExponentPushToken[new]');
+  await act(async () => addressChanged());
+  await waitFor(() => expect(onServer).toEqual(['ExponentPushToken[new]']));
+  jest.mocked(phone.address).mockResolvedValue(ADDRESS);
+});
+
+describe('tapping a message', () => {
+  beforeEach(() => void (permission = 'on'));
+
+  test('opens that child on that day, again for the next message, and the parent can move on', async () => {
+    await open(PARENT);
+    await sees('Safiya Example');
+    await act(async () => tap({ open: 'day', message: 1, child: YUSUF, day: '2026-12-29' }));
+    await sees('Yusuf Example');
+    await sees('Tuesday 29 December 2026');
+    expect(jest.mocked(children.getWeek)).toHaveBeenLastCalledWith(YUSUF, '2026-12-28', '2027-01-03');
+
+    await press('Back to the latest day');
+    await sees('Thursday 7 January');
+    await act(async () => tap({ open: 'day', message: 2, child: YUSUF, day: '2026-12-29' }));
+    await sees('Tuesday 29 December 2026');
+
+    await press('Yusuf Example, choose another child');
+    await press('Safiya Example');
+    await sees('Thursday 7 January');
+  });
+
+  test('opens it when the message starts the app, and from another screen', async () => {
+    jest.mocked(phone.follow).mockImplementationOnce((on) => {
+      on.tapped({ open: 'day', message: 3, child: YUSUF, day: '2026-12-29' }); // before any screen is there
+      tap = on.tapped;
+      return () => {};
+    });
+    await open(PARENT);
+    await sees('Tuesday 29 December 2026');
+    await press('Account');
+    await act(async () => tap({ open: 'day', message: 4, child: SAFIYA, day: '2026-12-30' }));
+    await lands('/parent/record');
+    await sees('Safiya Example');
+    await sees('Wednesday 30 December 2026');
+  });
+
+  test('opens the parent view for a teacher who is a parent, and their staff view is still there', async () => {
+    await open({ ...TEACHER, isParent: true });
+    await sees('Practice class');
+    await act(async () => tap({ open: 'day', message: 1, child: YUSUF, day: '2026-12-29' }));
+    await sees('Tuesday 29 December 2026');
+    await press('Account');
+    await press('Switch view');
+    await sees('Practice class');
+  });
+
+  test('opens from its address too, as on the test page', async () => {
+    await open(PARENT, `/parent/record?child=${YUSUF}&day=2026-12-29&message=3`);
+    await sees('Tuesday 29 December 2026');
+  });
+
+  test('about a child who is not this parent’s shows an ordinary daily record', async () => {
+    await open(PARENT, '/parent/record?child=00000000-0000-4000-8000-000000000399&day=2026-12-29&message=3');
+    await sees('Safiya Example');
+    await sees('Thursday 7 January');
+    expect(jest.mocked(children.getWeek).mock.calls.map(([child]) => child)).not.toContain('00000000-0000-4000-8000-000000000399');
+  });
+
+  test('about absences brings an admin to the students, where attendance is corrected', async () => {
+    jest.mocked(students.getStudents).mockResolvedValue([
+      { id: 'a', full_name: 'Aisha Example', class_id: 'class-1', current_juz: 5, attendance: 'absent', alert: { state: 'waiting', at: '9:05' } },
+      { id: 'b', full_name: 'Bilal Example', class_id: 'class-1', current_juz: 5, attendance: 'absent', alert: { state: 'not_reached' } },
+      { id: 'c', full_name: 'Musa Example', class_id: 'class-1', current_juz: 5, attendance: 'excused', alert: null },
+      { id: 'd', full_name: 'Yusuf Example', class_id: 'class-1', current_juz: 5, attendance: 'present', alert: null },
+    ]);
+    await open(ADMIN);
+    await sees('Practice class');
+    await act(async () => tap({ open: 'attendance', message: 1 }));
+    await lands('/staff/students');
+    await sees('Not here today');
+    await sees('Absent. Parents will be told at 9:05');
+    await sees('Absent. Not reached, please call');
+    await sees('Excused');
+    expect(await screen.findByRole('button', { name: 'Correct attendance' })).toBeOnTheScreen();
+  });
+
+  test('that makes no sense opens nothing', async () => {
+    await open(PARENT);
+    await sees('Safiya Example');
+    await act(async () => tap({ open: 'staff', url: '/staff/manage' }));
+    await lands('/parent/record');
+  });
+});

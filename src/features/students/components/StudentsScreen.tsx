@@ -14,7 +14,7 @@ import { TextField } from '@/components/TextField';
 import { attendanceState } from '@/features/attendance/status';
 import { AccountButton } from '@/features/auth/components/AccountButton';
 import { NameRow } from '@/features/recitations/components/StudentRow';
-import { matches } from '@/features/recitations/lesson';
+import { awayText, isAway, matches } from '@/features/recitations/lesson';
 import { colors, spacing } from '@/theme';
 
 import { usePullToRefresh, useStudents } from '../hooks';
@@ -37,6 +37,7 @@ function StudentList({ school, today }: SchoolProps) {
   const [search, setSearch] = useState('');
   const students = useStudents(school, today);
   const { refreshing, refresh } = usePullToRefresh();
+  const open = (studentId: string) => router.push({ pathname: '/staff/students/[studentId]', params: { studentId } });
 
   const all = students.data ?? [];
   const found = all.filter(({ full_name }) => matches(full_name, search));
@@ -63,6 +64,7 @@ function StudentList({ school, today }: SchoolProps) {
               />
             ))}
           </Card>
+          <NotHere students={all} classes={school.classes} onOpen={open} />
           <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
           {all.length > 0 && found.length === 0 && <EmptyState title={`Nobody here is called "${search.trim()}".`} />}
           {classes.map(({ id, name, everyone }) => (
@@ -71,7 +73,7 @@ function StudentList({ school, today }: SchoolProps) {
               title={`${name} (${everyone.length})`}
               students={found.filter(({ class_id }) => class_id === id)}
               isEmpty={everyone.length === 0}
-              onOpen={(studentId) => router.push({ pathname: '/staff/students/[studentId]', params: { studentId } })}
+              onOpen={open}
             />
           ))}
         </>
@@ -90,6 +92,30 @@ function ClassAttendance({ schoolClass, everyone, isOnlyClass, onOpen }: ClassAt
     <View style={styles.class}>
       <AppText>{`${schoolClass.name}: ${text}`}</AppText>
       <Button kind={taken ? 'plain' : 'main'} label={isOnlyClass ? action : `${action}, ${schoolClass.name}`} onPress={onOpen} />
+    </View>
+  );
+}
+
+type NotHereProps = { students: ListedStudent[]; classes: SchoolClass[]; onOpen: (studentId: string) => void };
+
+/** Who is absent or excused today, and how telling the parents went. At the top, because it may say to call. */
+function NotHere({ students, classes, onOpen }: NotHereProps) {
+  const away = students.filter(isAway);
+  if (away.length === 0) return null;
+  const nameOf = (classId: string) => classes.find(({ id }) => id === classId)?.name;
+  return (
+    <View style={styles.section}>
+      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
+        Not here today
+      </AppText>
+      {away.map((student) => (
+        <NameRow
+          key={student.id}
+          name={student.full_name}
+          line={classes.length > 1 ? `${awayText(student)} (${nameOf(student.class_id)})` : awayText(student)}
+          onPress={() => onOpen(student.id)}
+        />
+      ))}
     </View>
   );
 }

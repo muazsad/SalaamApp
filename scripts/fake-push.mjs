@@ -20,8 +20,7 @@ const NORMAL = {
   spoils: [],
 };
 
-/** Starts it. `app` is the address of the running app, for the links on the page. */
-export function startFakePush({ port = FAKE_PUSH_PORT, app = null } = {}) {
+export function startFakePush(port = FAKE_PUSH_PORT) {
   let behaviour = NORMAL;
   let requests = [];
   let messages = []; // newest first
@@ -67,7 +66,7 @@ export function startFakePush({ port = FAKE_PUSH_PORT, app = null } = {}) {
       response.writeHead(status, { 'content-type': `${type}; charset=utf-8` });
       response.end(type === 'application/json' ? JSON.stringify(body) : body);
     };
-    if (request.method === 'GET' && pathname === '/') return say(200, page(messages, app), 'text/html');
+    if (request.method === 'GET' && pathname === '/') return say(200, page(messages, appFor(request.headers)), 'text/html');
     if (request.method === 'GET' && pathname === '/test') return say(200, { requests, messages });
     const text = await new Promise((resolve) => {
       let read = '';
@@ -110,6 +109,12 @@ const escape = (text) => String(text).replace(/[&<>"]/g, (letter) => `&#${letter
 const pathOf = ({ open, child, day, message }) =>
   open === 'day' ? `/parent/record?child=${child}&day=${day}&message=${message}` : `/staff/students?message=${message}`;
 
+/** Where the app runs for whoever looks at the page: in Expo Go on a phone, and in the browser on a computer. */
+function appFor({ host = 'localhost', 'user-agent': browser = '' }) {
+  const { hostname } = new URL(`http://${host}`);
+  return /iPhone|iPad|Android/.test(browser) ? `exp://${hostname}:8081/--` : `http://${hostname}:8081`;
+}
+
 const page = (messages, app) => `<!doctype html>
 <html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="5">
 <title>Messages to phones</title>
@@ -123,11 +128,11 @@ ${messages
   .map(
     ({ to, title, body, data, at }) => `<article><h2>${escape(title)}</h2><p>${escape(body)}</p>
 <small>${escape(new Date(at).toLocaleTimeString('en-US'))}, to phone ${escape(to.slice(-7, -1))}</small>
-${app && data ? `<br><a href="${escape(app + pathOf(data))}">Open it in the app</a>` : ''}</article>`,
+${data ? `<br><a href="${escape(app + pathOf(data))}">Open it in the app</a>` : ''}</article>`,
   )
   .join('')}</html>`;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await startFakePush({ app: process.env.FAKE_PUSH_APP ?? null });
-  console.log(`The stand-in for Expo's push service is ready: http://127.0.0.1:${FAKE_PUSH_PORT}`);
+  await startFakePush();
+  console.log(`The stand-in for Expo's push service is ready: http://localhost:${FAKE_PUSH_PORT}`);
 }

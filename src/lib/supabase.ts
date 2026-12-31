@@ -13,6 +13,9 @@ const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 /** False when the app was started without being told where its database is. */
 export const hasDatabase = Boolean(url && publishableKey);
 
+/** The local stack of `npm run phone`. A hosted project is always reached over https. */
+export const isLocalDatabase = url?.startsWith('http://') ?? false;
+
 // The stand-ins lead nowhere. They let the app open, so that it can say what is missing.
 export const supabase = createClient<Database>(url || 'http://127.0.0.1', publishableKey || 'missing', {
   // TanStack Query already tries again. Both together would keep someone waiting for 15 seconds.

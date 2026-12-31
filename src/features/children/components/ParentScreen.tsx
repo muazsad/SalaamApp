@@ -14,7 +14,13 @@ import type { Child, ParentHome } from '../types';
 import { ChildSwitcher } from './ChildSwitcher';
 import { useChosenChild } from './ChosenChild';
 
-export type ChildViewProps = { child: Child; schoolDays: number[]; today: Day };
+export type ChildViewProps = {
+  child: Child;
+  schoolDays: number[];
+  today: Day;
+  /** The day to open on, when a message was tapped. */
+  openOn: Day | null;
+};
 
 type Props = { title: string; view: (props: ChildViewProps) => ReactNode };
 
@@ -39,15 +45,21 @@ export function ParentScreen({ title, view }: Props) {
 function ChildView({ home, view: View }: { home: ParentHome; view: Props['view'] }) {
   const today = useToday(home.time_zone);
   const [chosen, choose] = useChosenChild();
-  const child = home.children.find(({ id }) => id === chosen) ?? home.children[0];
+  const child = home.children.find(({ id }) => id === chosen.childId) ?? home.children[0];
   if (!child) {
     return <EmptyState title="No child is linked to your login yet." message="Please ask the school." />;
   }
   return (
     <>
-      <ChildSwitcher all={home.children} child={child} onChoose={choose} />
-      {/* The key makes everything below start again for another child. */}
-      <View key={child.id} child={child} schoolDays={home.school_days} today={today} />
+      <ChildSwitcher all={home.children} child={child} onChoose={(childId) => choose(childId)} />
+      {/* The key makes everything below start again for another child, or when a message is opened. */}
+      <View
+        key={`${child.id} ${chosen.opened}`}
+        child={child}
+        schoolDays={home.school_days}
+        today={today}
+        openOn={child.id === chosen.childId ? chosen.day : null}
+      />
     </>
   );
 }

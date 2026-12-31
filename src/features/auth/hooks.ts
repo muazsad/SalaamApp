@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 
+import { removeThisPhone } from '@/features/messages/thisPhone';
+
 import * as api from './api';
 import { lastView } from './lastView';
 import { homeView, type Me, type View, viewsFor } from './rules';
@@ -25,7 +27,7 @@ export function useFollowUser(): void {
   );
 }
 
-function useUserId() {
+export function useUserId() {
   // useFollowUser keeps this up to date, so it is only asked for once.
   return useQuery({ queryKey: USER, queryFn: api.getUserId, staleTime: Infinity, gcTime: Infinity });
 }
@@ -84,7 +86,14 @@ export function useRememberView(view: View): void {
 export const useSendCode = () => useMutation({ mutationFn: api.sendCode });
 export const useSignInWithCode = () => useMutation({ mutationFn: api.signInWithCode });
 export const useSignInWithPassword = () => useMutation({ mutationFn: api.signInWithPassword });
-export const useSignOut = () => useMutation({ mutationFn: api.signOut });
+/** Messages stop on this phone first: that can only be done while the person is still signed in. */
+export const useSignOut = () =>
+  useMutation({
+    mutationFn: async () => {
+      await removeThisPhone();
+      await api.signOut();
+    },
+  });
 
 /** Deletes the account, then signs out. */
 export const useDeleteMyAccount = () => useMutation({ mutationFn: api.deleteMyAccount, onSuccess: api.signOut });

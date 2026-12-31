@@ -14,9 +14,16 @@ const studentKey = (studentId: string) => ['student', studentId] as const;
 
 export const useSchool = () => useQuery({ queryKey: SCHOOL, queryFn: api.getSchool });
 
-export function useStudents({ classes }: Pick<School, 'classes'>, today: Day) {
+const ONE_MINUTE = 60 * 1000;
+
+export function useStudents({ classes, time_zone }: Pick<School, 'classes' | 'time_zone'>, today: Day) {
   const classIds = classes.map(({ id }) => id);
-  return useQuery({ queryKey: ['students', today, classIds], queryFn: () => api.getStudents(classIds, today) });
+  return useQuery({
+    queryKey: ['students', today, classIds],
+    queryFn: () => api.getStudents(classIds, today, time_zone),
+    // While someone is absent, it shows by itself when their parents have been told.
+    refetchInterval: ({ state }) => (state.data?.some(({ alert }) => alert !== null) ? ONE_MINUTE : false),
+  });
 }
 
 export function useDetails(studentId: string, today: Day) {

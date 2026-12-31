@@ -24,7 +24,8 @@ const HANA = '00000000-0000-4000-8000-000000000118'; // only has a phone number
 const CLASS_1 = '00000000-0000-4000-8000-000000000201';
 const CLASS_2 = '00000000-0000-4000-8000-000000000202';
 const YUSUF = student(1);
-const today = schoolToday('America/New_York');
+const NEW_YORK = 'America/New_York';
+const today = schoolToday(NEW_YORK);
 
 const parentOf = (name: string, child_ids: string[], phone: string | null = null): NewPerson => ({
   details: { full_name: `${name} New`, email: `new-${name.toLowerCase()}@example.com`, phone },
@@ -90,7 +91,7 @@ test('an admin sets up a class, a teacher, two students and their parents, who t
   expect(await getMe(teacher)).toEqual({ fullName: 'Bashir New', email: 'new-bashir@example.com', staffName: 'Ustadh Bashir', isAdmin: false, isParent: false });
   const { classes } = await students.getSchool();
   expect(classes).toEqual([{ id: classId, name: 'New class' }]);
-  expect((await students.getStudents([classId], today)).map(({ full_name }) => full_name)).toEqual(['Amir New', 'Sara New']);
+  expect((await students.getStudents([classId], today, NEW_YORK)).map(({ full_name }) => full_name)).toEqual(['Amir New', 'Sara New']);
 
   await signIn('new-dina@example.com');
   expect(await getMe(mother)).toMatchObject({ staffName: null, isAdmin: false, isParent: true });
@@ -395,11 +396,11 @@ describe('leaving', () => {
 
     await people.setLeft(id, today);
     await signIn('maryam@example.com');
-    expect((await students.getStudents([CLASS_2], today)).map((one) => one.id)).not.toContain(id);
+    expect((await students.getStudents([CLASS_2], today, NEW_YORK)).map((one) => one.id)).not.toContain(id);
     await expect(people.deleteStudent(id)).rejects.toMatchObject({ problem: 'not_found' });
     await signIn('admin@example.com');
     await people.setLeft(id, null);
-    expect((await students.getStudents([CLASS_2], today)).find((one) => one.id === id)?.full_name).toBe('Tarik New');
+    expect((await students.getStudents([CLASS_2], today, NEW_YORK)).find((one) => one.id === id)?.full_name).toBe('Tarik New');
 
     await people.deleteStudent(id);
     for (const table of ['student_setup', 'finished_juz', 'attendance', 'recitations', 'guardians']) {

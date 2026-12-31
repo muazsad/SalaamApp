@@ -6,6 +6,7 @@
 // this in what the server really sends.
 
 import { getUserId } from '@/features/auth/api';
+import { absenceAlert } from '@/features/messages/rules';
 import type { Day } from '@/lib/dates';
 import { rows, supabase } from '@/lib/supabase';
 
@@ -27,20 +28,23 @@ export async function getSchool(): Promise<School> {
 }
 
 /** The students who are at the school now, in order of name. */
-export async function getStudents(classIds: string[], today: Day): Promise<ListedStudent[]> {
+export async function getStudents(classIds: string[], today: Day, timeZone: string): Promise<ListedStudent[]> {
   const students = rows(
     await supabase
       .from('students')
-      .select('id, full_name, class_id, student_setup(current_juz), attendance(status)')
+      .select('id, full_name, class_id, student_setup(current_juz), attendance(status), messages(send_after, sent_at, attempts, last_error)')
       .in('class_id', classIds)
       .or(`left_on.is.null,left_on.gt.${today}`)
-      .eq('attendance.day', today),
+      .eq('attendance.day', today)
+      .eq('messages.day', today)
+      .eq('messages.kind', 'absence'),
   );
   return students
-    .map(({ student_setup, attendance, ...student }) => ({
+    .map(({ student_setup, attendance: [marked], messages, ...student }) => ({
       ...student,
       current_juz: student_setup?.current_juz ?? null,
-      attendance: attendance[0]?.status ?? null,
+      attendance: marked?.status ?? null,
+      alert: marked?.status === 'absent' ? absenceAlert(messages, timeZone) : null,
     }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }

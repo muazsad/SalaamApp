@@ -8,7 +8,11 @@ import { createClient } from '@supabase/supabase-js';
 
 import { saveAttendance } from '@/features/attendance/api';
 import type { AttendanceStatus } from '@/features/attendance/status';
+import { deletePhone, savePhone } from '@/features/messages/api';
+import { getEveryone } from '@/features/people/api';
+import { getStudents } from '@/features/students/api';
 import { schoolToday } from '@/lib/dates';
+import { supabase } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 
 import type { MessageData } from '../functions/_shared/messages';
@@ -641,6 +645,65 @@ describe('the daily record', () => {
     await run(FIVE);
     const [message] = (await received()).filter(({ to }) => to === PHONES.father);
     expect(message.body).toMatch(/Open the app to read the rest\.$/);
+  });
+});
+
+describe('what the app does itself', () => {
+  test('a phone is put on the list, moves to whoever signs in on it, and is taken off again', async () => {
+    await signIn('parent01@example.com');
+    await savePhone(PHONES.mother);
+    await savePhone(PHONES.mother);
+    expect(await phonesOf(MOTHER)).toEqual([PHONES.mother]);
+    await signIn('parent02@example.com');
+    await deletePhone(PHONES.mother); // not theirs, so nothing happens
+    expect(await phonesOf(MOTHER)).toEqual([PHONES.mother]);
+    await savePhone(PHONES.mother);
+    expect([await phonesOf(MOTHER), await phonesOf(FATHER)]).toEqual([[], [PHONES.mother]]);
+    await deletePhone(PHONES.mother);
+    expect(await phonesOf(FATHER)).toEqual([]);
+  });
+
+  test('Manage shows who gets messages, and no longer does once the phone is gone', async () => {
+    await signIn('admin@example.com');
+    const on = async () => (await getEveryone()).people.filter(({ messages_on }) => messages_on).map(({ id }) => id);
+    await give(FATHER, 'father');
+    expect(await on()).toEqual([FATHER]);
+    await mark(YUSUF, 'absent');
+    later(60);
+    await behave({ tickets: { [PHONES.father]: 'DeviceNotRegistered' } });
+    await run();
+    expect(await on()).toEqual([]);
+  });
+
+  test('an absent student’s row says how it went, step by step, to staff only', async () => {
+    const CLASS_1 = '00000000-0000-4000-8000-000000000201';
+    const see = async () =>
+      Object.fromEntries((await getStudents([CLASS_1], today, 'America/New_York')).filter(({ attendance }) => attendance !== null).map(({ id, alert }) => [id, alert]));
+    await signIn('kareem@example.com');
+    await give(MOTHER, 'mother');
+    sql(`delete from public.guardians where student_id = '${IBRAHIM}'`);
+    try {
+      await saveAttendance(today, { assumedPresent: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'absent' }] });
+      const told = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+      const [{ send_after }] = await queue(`&student_id=eq.${YUSUF}&kind=eq.absence`);
+      const waiting = { state: 'waiting', at: told.format(new Date(send_after)).replace(/\s?[AP]M$/, '') };
+      expect(await see()).toEqual({ [YUSUF]: waiting, [AISHA]: waiting, [IBRAHIM]: { state: 'nobody' } });
+      later(60);
+      await behave({ receipts: { [PHONES.mother]: 'DeviceNotRegistered' } });
+      await run();
+      expect(await see()).toEqual({ [YUSUF]: { state: 'told' }, [AISHA]: { state: 'not_reached' }, [IBRAHIM]: { state: 'nobody' } });
+      later(16);
+      await run();
+      expect((await see())[YUSUF]).toEqual({ state: 'not_reached' }); // the app was deleted from that phone
+      await mark(YUSUF, 'excused');
+      expect((await see())[YUSUF]).toBeNull();
+
+      await signIn('parent01@example.com');
+      expect((await supabase.from('messages').select('id')).data).toEqual([]);
+      expect((await supabase.from('push_tickets').select('id')).error?.code).toBe('42501');
+    } finally {
+      sql(`insert into public.guardians values ('${PARENT_3}', '${IBRAHIM}')`);
+    }
   });
 });
 

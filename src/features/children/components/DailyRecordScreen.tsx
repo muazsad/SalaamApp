@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -7,6 +7,7 @@ import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
+import type { OpenedDay } from '@/features/messages/rules';
 import { PartMark } from '@/features/recitations/components/PartMark';
 import type { Day } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
@@ -15,20 +16,25 @@ import { dayToOpen, daysToTap, fullDate, mondayOf } from '../days';
 import { useNext, useWeek } from '../hooks';
 import { ATTENDANCE_WORDS, nextLines, recordLines, teacherNotes } from '../record';
 import type { Child, Lesson, Week } from '../types';
+import { useChosenChild } from './ChosenChild';
 import { type ChildViewProps, ParentScreen } from './ParentScreen';
 import { WeekPicker } from './WeekPicker';
 
 const LOAD_FAILED = 'Could not load the record. Check the connection and try again.';
 
-/** The parent home: what one child recited on one day. */
-export function DailyRecordScreen() {
+/** The parent home: what one child recited on one day. A message opens it on its own child and day. */
+export function DailyRecordScreen({ opened, message }: { opened: OpenedDay | null; message?: string }) {
+  const [, choose] = useChosenChild();
+  const open = useEffectEvent(() => opened && choose(opened.child, opened.day));
+  // The message is there because two of them can be about the same child and day.
+  useEffect(() => void open(), [opened?.child, opened?.day, message]);
   return <ParentScreen title="Daily record" view={DailyRecord} />;
 }
 
-function DailyRecord({ child, schoolDays, today }: ChildViewProps) {
+function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
   // Null follows the latest day, also when a new one is recorded. A week without a day opens on its
   // own latest one.
-  const [picked, setPicked] = useState<{ monday: Day; day: Day | null } | null>(null);
+  const [picked, setPicked] = useState<{ monday: Day; day: Day | null } | null>(openOn === null ? null : { monday: mondayOf(openOn), day: openOn });
   const monday = picked?.monday ?? mondayOf(child.latest ?? today);
   const week = useWeek(child.id, monday);
   const days = daysToTap(monday, schoolDays, week.data);

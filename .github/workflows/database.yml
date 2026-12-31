@@ -27,6 +27,7 @@ jobs:
       - run: npm run parent:test
       - run: npm run staff:test
       - run: npm run people:test
+      - run: npm run messages:test
       - name: Check that src/types/database.ts matches the migrations
         run: |
           npm run db:types

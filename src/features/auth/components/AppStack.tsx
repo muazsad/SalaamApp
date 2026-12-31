@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { TextLink } from '@/components/TextLink';
+import { Messages } from '@/features/messages/components/Messages';
 
 import { HOME_ROUTES } from '../homes';
 import { useAccess, useFollowUser, useSignOut } from '../hooks';
@@ -49,24 +50,27 @@ export function AppStack() {
   const home = homeView(views, lastView.read());
   const homeRoute = home === null ? 'index' : HOME_ROUTES[home];
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn} redirectTo="sign-in">
-        <Stack.Protected guard={home === null} redirectTo={homeRoute}>
-          <Stack.Screen name="index" />
+    <>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={signedIn} redirectTo="sign-in">
+          <Stack.Protected guard={home === null} redirectTo={homeRoute}>
+            <Stack.Screen name="index" />
+          </Stack.Protected>
+          <Stack.Protected guard={home !== null} redirectTo="index">
+            <Stack.Screen name="account" />
+          </Stack.Protected>
+          <Stack.Protected guard={views.includes('staff')} redirectTo={homeRoute}>
+            <Stack.Screen name="staff" />
+          </Stack.Protected>
+          <Stack.Protected guard={views.includes('parent')} redirectTo={homeRoute}>
+            <Stack.Screen name="parent" />
+          </Stack.Protected>
         </Stack.Protected>
-        <Stack.Protected guard={home !== null} redirectTo="index">
-          <Stack.Screen name="account" />
+        <Stack.Protected guard={!signedIn} redirectTo={homeRoute}>
+          <Stack.Screen name="sign-in" />
         </Stack.Protected>
-        <Stack.Protected guard={views.includes('staff')} redirectTo={homeRoute}>
-          <Stack.Screen name="staff" />
-        </Stack.Protected>
-        <Stack.Protected guard={views.includes('parent')} redirectTo={homeRoute}>
-          <Stack.Screen name="parent" />
-        </Stack.Protected>
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn} redirectTo={homeRoute}>
-        <Stack.Screen name="sign-in" />
-      </Stack.Protected>
-    </Stack>
+      </Stack>
+      {home !== null && <Messages />}
+    </>
   );
 }
