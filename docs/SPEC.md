@@ -6,7 +6,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 
 **Why.** The school already has a website, ControlPad, that records Quran lessons. Teachers stopped using it because it showed too much on a phone. When a choice trades teacher speed against anything else, teacher speed wins.
 
-**What version 1 is.** Quran lessons, attendance, and the parent's view of both. The rest of ControlPad (school grades, tuition, announcements and more) stays on the website and moves over later, in the order given in section 13.
+**What version 1 is.** Quran lessons, attendance, and the parent's view of both. Before the pilot, school grades and five more features are added, in the order given in section 13. The rest of ControlPad (tuition, scores and top performers) stays on the website and moves over later.
 
 **Who it is for.** One school with a few teachers. The first draft assumed about 10 students per class, but ControlPad was planned for 50 or more students, sometimes under one teacher. Every list must work for both. **Confirm the real class sizes before Phase 2.**
 
@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 After version 1 · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -41,6 +41,9 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Database | A new, empty one. Nothing is copied from the website. |
 | Absences | Admins are told first. Parents are told an hour later, unless it has been corrected. |
 | Texting | Version 1 starts with app notifications. SMS follows as soon as the school's number is approved (Phase 8). |
+| Lessons and attendance | Muaz tried both on his phone and approved them on 31 December 2026. The lesson screens are connected to the database now. A teacher tries the app on the test site (section 7). |
+| Before the pilot | School grades first, then early warnings with school breaks, the admin's daily summary, fuller attendance, parents reporting an absence, and announcements. |
+| When a juz was last heard | The app works it out from what was recorded. It never asks. Until something is recorded, it shows "Not heard". |
 
 ### Assumed until someone confirms
 
@@ -97,6 +100,7 @@ Every kind also takes a result, an optional count of mistakes, and an optional n
 
 - **The result is the teacher's judgement.** The app never works it out from the count.
 - **Not counted is not zero.** If the teacher did not count, send `p_mistakes` as null and show nothing. Never show "0 mistakes" for a lesson that was not counted.
+- **When a juz was last heard is never asked for,** not in the form and not in a student's set-up. The app works it out from the recorded dhor and juz tests. Until there is one, the juz shows "Not heard".
 - **Second dhor.** Ask for Dhor 2 only if one is set as next for that student. Otherwise show a small "Add a second dhor" button.
 
 - **Stopped partway.** A long ayah can take several days. For sabaq, a checkbox records that the student stopped inside the last ayah.
@@ -291,7 +295,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 - The lower half is the same component in the same place on every kind.
 - **Sabaq:** tiles for the next 15 ayahs, each with its number and the estimated lines up to it. Tapping one marks everything from the start to there. "More" adds 15. Where the tiles pass into another surah, show its name. Tapping "From An-Nisa 75" opens a surah and ayah picker. The lines have their own minus and plus.
 - **Sabaq para:** first page and last page with minus and plus. Tapping a number opens the keypad. The juz can be changed.
-- **Dhor:** finished juz only, each showing the days since it was last heard. Four quarters to tap, with shortcuts for full juz, first half and second half.
+- **Dhor:** finished juz only, each showing the days since it was last heard, or "Not heard" when nothing has been recorded for it yet. Four quarters to tap, with shortcuts for full juz, first half and second half.
 - **Juz test:** like dhor, but the current juz can also be chosen. When a test on the current juz is passed, ask "Mark Juz 5 as finished?" If yes, add it to finished juz and ask which juz is next. A test can be booked with a date.
 - Save needs a portion and a result. If saving fails, keep everything on screen, say "Not saved. Check the connection and try again", and offer Retry. Leaving with unsaved changes asks first.
 - Opening a part that is already recorded shows the saved record, to correct or delete.
@@ -514,7 +518,9 @@ Set `verify_jwt = false` for `send-messages` only, and accept only that key, usi
 
 ### Environments and keys
 
-- Three places: your computer (Supabase CLI with Docker), a staging project, and production. Real students exist only in production.
+- Three places: your computer (Supabase CLI with Docker), the test site, and production. Real students exist only in production.
+- **The test site** is the free Supabase project `controlpad-test` in US East, and the web version of the app on the free Vercel project `salaamapp-test`, published from the branch `next`. Anyone with the link can sign in there as a teacher, a parent or an admin, so its database only ever holds made-up data. It sends no messages.
+- The old website's Supabase project, Vercel project and repository are not part of this app. Never touch them.
 - `eas integrations:supabase:connect` links Expo and Supabase. The app gets only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 - Use publishable and secret keys. The older `anon` and `service_role` keys are being retired.
 - Secret keys and `EXPO_ACCESS_TOKEN` live only in Edge Function secrets and Vault. Turn on Expo's enhanced push security, so that a leaked phone token is useless on its own.
@@ -526,7 +532,7 @@ Set `verify_jwt = false` for `send-messages` only, and accept only that key, usi
 Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every session.
 
 1. Read `docs/SPEC.md` before starting a task. If the code and the spec disagree, stop and ask.
-2. Do one phase at a time. Do not build ahead.
+2. Do one phase, or one feature from section 13, at a time. Do not build ahead.
 3. Routes in `src/app` only arrange components. Only `features/*/api.ts` calls Supabase.
 4. Access rules live in the database. Hiding a button is not security. Every new table gets row level security, its own grants, and a test proving that a parent cannot read what they should not. Every new function gets its own grants too.
 5. Never edit a migration that has been applied. Add a new one, then regenerate the types.
@@ -540,7 +546,8 @@ Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every sessi
 13. Every screen handles loading, empty and error.
 14. Made-up names only, outside production. No student names in logs or error reports.
 15. `npm run check` (types, lint, tests) passes before every commit. Keep commits small.
-16. Two people build this app, each with their own Claude. Pull the latest code before starting. Work only on a task assigned to the person you are working with, on its own branch, and open a pull request. The other person reviews it. Only one named person adds migrations.
+16. Work on a branch of your own, made from the latest `next`, and open one small pull request into `next` for each piece of work. It goes in when every GitHub check passes and someone other than its author, or a separate Claude task, has reviewed it. Only one piece of work at a time may add a migration.
+17. Only Muaz merges into `main`. At most once a day, one pull request brings `next` to `main`.
 
 ---
 
@@ -574,7 +581,9 @@ Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every sessi
 
 **Done when:** all worked cases pass, a normal sabaq takes four taps, a whole student with nothing to change takes eight, and switching on flight mode before Save loses nothing.
 
-**Then stop and hand the phone to a Salaam teacher,** with made-up students and no instructions. Time them. Ask whether tapping the last ayah is easier than just typing the number of lines, which is all the website asked for. This is the cheapest moment to change the forms.
+Muaz tried the lesson screens on his phone and approved them on 31 December 2026, so they are connected to the database without waiting for a teacher.
+
+**Then let a Salaam teacher try the test site,** without instructions. Time them. Ask whether tapping the last ayah is easier than just typing the number of lines, which is all the website asked for.
 
 ### Phase 3: Attendance and student pages
 
@@ -599,6 +608,12 @@ Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every sessi
 - Manage from section 4, with the `manage-people` and `delete-my-account` functions.
 
 **Done when:** an admin can set up a class, a teacher, two students and their parents using only the app.
+
+### Before the pilot: school grades and more
+
+- The features in the first table of section 13, one at a time and in that order. Write each one into this file first, then build it.
+
+**Done when:** each works on the test site for a teacher, a parent and an admin, and a parent still sees only their own children.
 
 ### Phase 7: Pilot and release
 
@@ -665,7 +680,7 @@ Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every sessi
 | Running cost | |
 |---|---|
 | Supabase Pro, for production | $25 a month. Free projects pause after a week of low use, such as a school holiday, and have no backups. |
-| Supabase, for staging | Free, in a separate organisation |
+| The test site (Supabase and Vercel) | Free plans |
 | Expo, including push messages | Free plan to start |
 | Email service for sign-in codes | A free tier is usually enough at this size |
 
@@ -673,22 +688,29 @@ Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every sessi
 
 ## 12. Left out on purpose
 
-Do not add these without asking: offline mode, a parent signature, salah and home learning, parent comments, chat, Quran pages or text on screen, student logins, photos, dark theme, other languages, and anything in section 13.
+Do not add these without asking: offline mode, a parent signature, salah and home learning, parent comments, chat, Quran pages or text on screen, student logins, photos, dark theme, other languages, and anything in the second table of section 13.
 
 ---
 
-## 13. After version 1
+## 13. The website's other features
 
-ControlPad does more than version 1 covers. Until a feature moves, it stays on the website. `docs/HANDOFF.md` explains how each one works today. Do not build these early, and do not design version 1 in a way that blocks them.
+ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays on the website. `docs/HANDOFF.md` explains how each one works today.
+
+**Built now, before the pilot,** one at a time and in this order. Each is written into this file before it is built.
 
 | Order | Feature | Notes |
 |---|---|---|
-| 1 | Early warnings | No new sabaq for 7 school days. A finished juz not heard for more than 21. Several Fails in a row. Needs school breaks, so holidays do not count. |
-| 2 | Admin's daily summary | Today's problems, and which teachers still have lessons or attendance to enter. |
-| 3 | Fuller attendance | Arrival times, tardy counts, and separate schedules such as *Full time* and *Quran only*. Until then, make these two separate classes. |
-| 4 | Parents reporting an absence | From the app, or by text once SMS works. An admin approves it. |
-| 5 | Announcements | To everyone or to chosen classes. |
-| 6 | School grades | Students' GCVS classes, progress and missing work, entered one student at a time. |
+| 1 | School grades | Students' GCVS classes, progress and missing work. A teacher opens one student and enters one class after the other, never a table of all students. |
+| 2 | Early warnings | No new sabaq for 7 school days. A finished juz not heard for more than 21. Several Fails in a row. Needs school breaks, so holidays do not count. |
+| 3 | Admin's daily summary | Today's problems, and which teachers still have lessons or attendance to enter. |
+| 4 | Fuller attendance | Arrival times, tardy counts, and separate schedules such as *Full time* and *Quran only*. Until then, make these two separate classes. |
+| 5 | Parents reporting an absence | From the app, or by text once SMS works. An admin approves it. |
+| 6 | Announcements | To everyone or to chosen classes. |
+
+**Later.** Do not build these early, and do not design the app in a way that blocks them.
+
+| Order | Feature | Notes |
+|---|---|---|
 | 7 | Tuition | Paid or unpaid each month. |
 | 8 | Scores and top performers | Only after grades have moved. |
 
@@ -1346,6 +1368,11 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Saving a juz test for a past day leaves an upcoming booking alone (migration 0002). | Correcting an old test deleted the booking for the next one. Decided by Muaz. |
 | The last active admin cannot be removed, made inactive or made an ordinary teacher (migration 0003). | Nobody could add people or change the school after that. Not decided by Muaz yet. |
 | An alert that Expo took but no phone got shows as "Not reached, please call" (migration 0004). | Staff would have read "Parents told" about a parent who had deleted the app. |
+| Lessons are connected to the database now. They were to wait until a teacher had tried them. | Muaz tried lessons and attendance on his phone and approved them on 31 December 2026. A teacher tries the test site instead. |
+| School grades and five more features are built before the pilot, and school grades moved from sixth to first. | Decided by Muaz on 31 December 2026. |
+| The app never asks when a juz was last heard, and shows "Not heard" until something is recorded. | Decided by Muaz on 31 December 2026. |
+| Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
+| Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
 ---
 

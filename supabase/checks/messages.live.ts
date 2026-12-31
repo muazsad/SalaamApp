@@ -131,10 +131,11 @@ afterEach(async () => {
   await asServer('/rest/v1/push_tokens?token=neq.none', 'DELETE');
   await change(settings);
 
-  // Whatever the test was about: nobody was sent a mistake count, or anything about another child.
+  // Whatever the test was about: nobody was sent a mistake count, or anything about another child. The
+  // numbers of the messages and the stand-in's own clock are left out, because they can hold 987 by chance.
   const owners = new Map(owned.map(([token, owner]) => [token, owner]));
   for (const message of messages) {
-    expect(JSON.stringify({ ...message, data: { ...message.data, message: null }, collapseId: null, tag: null })).not.toContain(String(COUNT));
+    expect(JSON.stringify({ ...message, data: { ...message.data, message: null }, collapseId: null, tag: null, at: null })).not.toContain(String(COUNT));
     const owner = owners.get(message.to);
     if (owner === ADMIN) continue;
     const own = links.filter(({ profile_id }) => profile_id === owner).map(({ student_id }) => student_id);
