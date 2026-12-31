@@ -35,7 +35,7 @@ export function JuzTestScreen({ classId, day }: { classId: string; day: Day }) {
           onPress={() => (router.canDismiss() ? router.dismissTo('/staff/record') : router.replace('/staff/record'))}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon name="back" color={colors.pen} />
-          <AppText variant="control" weight="semibold" color={colors.pen}>
+          <AppText variant="control" weight="semibold" color={colors.pen} style={styles.backText}>
             Practice class
           </AppText>
         </Pressable>
@@ -70,6 +70,7 @@ export function JuzTestScreen({ classId, day }: { classId: string; day: Day }) {
 
 const styles = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target },
+  backText: { flexShrink: 1 },
   list: { gap: spacing.s },
   pressed: { opacity: 0.7 },
 });

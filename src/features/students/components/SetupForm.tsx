@@ -10,7 +10,7 @@ import { TextField } from '@/components/TextField';
 import { Tile } from '@/components/Tile';
 import { ALL_JUZ, JuzPicker } from '@/features/recitations/components/JuzPicker';
 import type { SurahOrder } from '@/features/recitations/next';
-import { spacing } from '@/theme';
+import { spacing, touch } from '@/theme';
 
 import {
   finishBeforeText,
@@ -60,7 +60,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
     <Card title={setup ? 'Change the set-up' : `Set up ${name} first`}>
       <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
         <FormPart title="Lines on a page of the student's mushaf">
-          <Grid cell={48} most={PRINTS.length} even>
+          <Grid cell={touch.target} most={PRINTS.length} even inCard>
             {PRINTS.map((lines) => (
               <Tile
                 key={lines}

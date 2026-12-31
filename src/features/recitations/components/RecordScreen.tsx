@@ -71,7 +71,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
           onPress={() => guard.askFirst(backToList)}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon name="back" color={colors.pen} />
-          <AppText variant="control" weight="semibold" color={colors.pen}>
+          <AppText variant="control" weight="semibold" color={colors.pen} style={styles.backText}>
             {/* Without "practice" once api.ts is connected to the database. */}
             {isTest ? 'Practice juz tests' : 'Practice class'}
           </AppText>
@@ -189,7 +189,8 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   header: { flexDirection: 'row', alignItems: 'center', paddingRight: spacing.l },
-  back: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target, paddingHorizontal: spacing.l },
+  back: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target, paddingHorizontal: spacing.l },
+  backText: { flexShrink: 1 },
   saved: { flex: 1, textAlign: 'right' },
   pressed: { opacity: 0.7 },
 });

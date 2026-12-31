@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions } from 'react-native';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { ErrorState } from './ErrorState';
+import { Grid } from './Grid';
 import { ResultPicker } from './ResultPicker';
 import { Stepper } from './Stepper';
 import { Tile } from './Tile';
@@ -88,4 +89,34 @@ test('an error can be retried', async () => {
   await render(<ErrorState message="Could not load." onRetry={onRetry} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
+describe('tiles', () => {
+  const columns = async (width: number, inCard: boolean) => {
+    setPhone(width, 1);
+    await render(
+      <Grid cell={48} most={6} even inCard={inCard}>
+        {[9, 13, 14, 15, 16, 17].map((lines) => (
+          <Tile key={lines} label={String(lines)} accessibilityLabel={`${lines} lines`} selected={false} onPress={jest.fn()} />
+        ))}
+      </Grid>,
+    );
+    const share = StyleSheet.flatten(screen.getByRole('button', { name: '9 lines' }).parent?.props.style).width;
+    return Math.round(100 / parseFloat(share));
+  };
+
+  test('fill the width of the screen', async () => {
+    expect(await columns(390, false)).toBe(6);
+  });
+
+  test.each([360, 375, 390, 393])('stay inside a card and wide enough to tap, at %i', async (width) => {
+    const count = await columns(width, true);
+    const card = width - 16 * 4 - 2;
+    expect(count).toBe(3);
+    expect((card + 8) / count - 8).toBeGreaterThanOrEqual(48);
+  });
+
+  test('stay on one line in a card when they fit', async () => {
+    expect(await columns(430, true)).toBe(6);
+  });
 });

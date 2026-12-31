@@ -55,6 +55,6 @@ export function Pages({ juz, from, to, emptyLast, onJuz, onFrom, onTo }: Props) 
 const styles = StyleSheet.create({
   box: { gap: spacing.l },
   pages: { gap: spacing.l },
-  sideBySide: { flexDirection: 'row' },
+  sideBySide: { flexDirection: 'row', gap: spacing.s }, // more would make the buttons too small on a narrow phone
   half: { flex: 1 },
 });

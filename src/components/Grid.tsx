@@ -9,12 +9,16 @@ type Props = PropsWithChildren<{
   most?: number;
   /** For a short set of choices: no column is left with a gap at the end. */
   even?: boolean;
+  /** Inside a Card there is less room. */
+  inCard?: boolean;
 }>;
 
-/** Tiles in equal columns that fill the width of the screen. */
-export function Grid({ cell, most = 6, even = false, children }: Props) {
+const CARD = spacing.l * 2 + 2; // the space and the lines at its sides
+
+/** Tiles in equal columns that fill the width of the screen, or of a card. */
+export function Grid({ cell, most = 6, even = false, inCard = false, children }: Props) {
   const { width, fontScale } = useWindowDimensions();
-  const inside = width - spacing.l * 2 + spacing.s;
+  const inside = width - spacing.l * 2 - (inCard ? CARD : 0) + spacing.s;
   let columns = Math.min(most, Math.max(1, Math.floor(inside / (cell * fontScale + spacing.s))));
   while (even && Children.count(children) % columns !== 0) columns -= 1;
   return (
