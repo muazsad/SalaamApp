@@ -12,13 +12,21 @@ npm ci
 
 ## Open it on a phone
 
-Install Expo Go from the phone's app store, and put the phone on the same Wi-Fi as the computer.
+Install Expo Go from the phone's app store, and put the phone on the same Wi-Fi as the computer. On an iPhone, Expo Go only opens the app when the computer and the phone are signed in to the same free Expo account. On the computer, that is:
+
+```sh
+npx expo login
+```
+
+On the iPhone, tap the account icon at the top right of Expo Go. Then start the app:
 
 ```sh
 npx expo start
 ```
 
-Scan the code it prints with the Camera app on an iPhone, or from inside Expo Go on Android. Expo Go must support the app's Expo SDK, which is 58.
+Scan the code it prints with the Camera app on an iPhone, or from inside Expo Go on Android.
+
+Expo Go must support the app's Expo SDK, which is 58. An iPhone can only have the newest Expo Go, so once the App Store moves to SDK 59 the app has to be upgraded to open there. Android can install an older Expo Go from [expo.dev/go](https://expo.dev/go).
 
 ## Check the code
 
