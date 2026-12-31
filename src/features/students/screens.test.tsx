@@ -1,12 +1,14 @@
 // Goes through Students and Attendance the way a teacher does, in the real routes, with the server
 // made up. It counts the taps for each "Done when" of Phase 3.
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import '../../../jest.app';
 
 import * as attendance from '@/features/attendance/api';
 import type { RollRow } from '@/features/attendance/status';
 import * as auth from '@/features/auth/api';
 import * as children from '@/features/children/api';
+import * as lessons from '@/features/recitations/api';
+import type { Student } from '@/features/recitations/types';
 import { queryClient } from '@/lib/query';
 
 import * as api from './api';
@@ -16,7 +18,7 @@ jest.mock('@/features/auth/api');
 jest.mock('@/features/attendance/api');
 jest.mock('@/features/children/api');
 jest.mock('./api');
-jest.mock('expo-network', () => ({ getNetworkStateAsync: async () => ({ isConnected: true }) }));
+jest.mock('@/features/recitations/api');
 
 const TODAY = '2026-12-30';
 const server = jest.mocked(api);
@@ -63,6 +65,13 @@ beforeEach(async () => {
   server.getStudents.mockImplementation(async () =>
     roll.map(({ id, full_name, status }): ListedStudent => ({ id, full_name, class_id: 'class-1', current_juz: details[id]?.setup?.current_juz ?? null, attendance: status, alert: status === 'absent' ? { state: 'told' } : null })),
   );
+  jest.mocked(lessons.getClassDay).mockImplementation(async ({ day }) =>
+    roll.map(({ id, full_name, status }): Student => ({
+      ...{ id, full_name, lines_per_page: null, surah_order: 'forward', finished_juz: [], recitations: [], next: [], heard: [], last_para: null, alert: null },
+      current_juz: details[id]?.setup?.current_juz ?? null,
+      attendance: day === TODAY ? status : null,
+    })),
+  );
   server.getDetails.mockImplementation(async (id) => details[id] ?? NEW);
   server.getWeek.mockImplementation(async (id, from) => ({
     lessons:
@@ -75,23 +84,21 @@ beforeEach(async () => {
     details[id] = { ...NEW, setup, finished: finished.map((juz) => ({ juz, finished_on: day })) };
   });
   await renderRouter('./src/app', { initialUrl: '/' });
-  await find('Practice class', 'header');
+  await find("Today's class", 'header');
   taps = 0;
 });
 afterEach(() => jest.useRealTimers());
 
 test('attendance for ten students takes three taps, and one to three more for each who is not present', async () => {
-  await tap('Students', 'tab');
-  await sees('Class 1: attendance not taken yet');
+  await sees('Class 1');
   await tap('Take attendance');
   await tap('Ibrahim Example, Present');
   await tap('Aisha Example, Present');
   await tap('Aisha Example, Late');
   await sees(/9 of 10 here/);
   await tap('Save attendance');
-  await find('Correct attendance');
-  expect(taps).toBe(6);
-  await sees('Class 1: 9 of 10 here');
+  await find('Class 1: 9 of 10 here');
+  expect(taps).toBe(5);
   expect(attendance.saveAttendance).toHaveBeenCalledTimes(1);
   expect(jest.mocked(attendance.saveAttendance).mock.calls[0]).toEqual([
     TODAY,
@@ -104,17 +111,17 @@ test('attendance for ten students takes three taps, and one to three more for ea
 
 test('attendance can be corrected, and only the change is sent', async () => {
   roll = roll.map((row) => ({ ...row, status: row.id === 'aisha' ? 'absent' : 'present' }));
-  await tap('Students', 'tab');
-  await tap('Correct attendance');
+  await act(() => queryClient.invalidateQueries());
+  await tap('Class 1: 9 of 10 here');
   expect(await find('Saved')).toBeDisabled();
   await tap('Aisha Example, Absent');
   await tap('Save attendance');
-  await sees('Class 1: 9 of 10 here');
+  await find('Aisha Example, open the student page');
+  await sees('Excused');
   expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toEqual({ assumedPresent: [], marked: [{ id: 'aisha', status: 'excused' }] });
 });
 
 test('attendance that could not be saved stays on the screen, and Retry sends it', async () => {
-  await tap('Students', 'tab');
   await tap('Take attendance');
   await tap('Musa Example, Present');
   jest.mocked(attendance.saveAttendance).mockRejectedValueOnce(failsOnce);
@@ -126,7 +133,6 @@ test('attendance that could not be saved stays on the screen, and Retry sends it
 });
 
 test('leaving marked attendance asks first, and marks never move to another day', async () => {
-  await tap('Students', 'tab');
   await tap('Take attendance');
   await tap('Musa Example, Present');
   await tap('Back');
@@ -140,6 +146,27 @@ test('leaving marked attendance asks first, and marks never move to another day'
   await tap('Save attendance');
   await waitFor(() => expect(jest.mocked(attendance.saveAttendance).mock.calls[0][0]).toBe('2026-12-29'));
   await sees('Tuesday 29 December'); // an earlier day stays open
+});
+
+test('attendance opens on the day of the class list', async () => {
+  await tap('Wednesday 30 December, choose another day');
+  await tap('Monday 28 December');
+  await tap('Take attendance');
+  await find('Hafsa Example, Present');
+  expect(jest.mocked(attendance.getRoll).mock.calls.at(-1)).toEqual(['class-1', '2026-12-28']);
+  await tap('Back');
+  await find('Earlier class', 'header');
+});
+
+test('an absence can also be corrected under Students, where a message about it leads', async () => {
+  await tap('Students', 'tab');
+  await find('Aisha Example, Not set up yet');
+  expect(screen.queryByRole('button', { name: /attendance/i })).toBeNull(); // everyone is here
+  roll = roll.map((row) => ({ ...row, status: row.id === 'aisha' ? 'absent' : 'present' }));
+  await act(() => queryClient.invalidateQueries());
+  await tap('Correct attendance');
+  await tap('Back');
+  await find('Not here today', 'header');
 });
 
 test('a new student is asked for a set-up first, in six taps', async () => {
@@ -217,11 +244,4 @@ test('a load that fails offers to try again', async () => {
   expect(await screen.findByText(/Could not load the students/, undefined, { timeout: 4000 })).toBeOnTheScreen();
   await tap('Try again');
   await find('Aisha Example, Not set up yet');
-});
-
-test('practice students and real ones are never on the same screen', async () => {
-  await sees(/These are practice students/);
-  await find(/^Yusuf Ahmed/);
-  expect(screen.queryByText(/Example$/)).toBeNull();
-  expect(screen.queryByRole('button', { name: /attendance/i })).toBeNull();
 });

@@ -278,13 +278,14 @@ Enter an email, then the 6-digit code sent to it. Always answer "If this email i
 | No finished juz yet | A dash for dhor |
 
 - An absent student's row sits at the bottom. It says "Absent" and how the parents' alert went: "Parents will be told at 9:05", "Parents told", "Not reached, please call" or "No parent to alert". An excused student's row says "Excused". Neither opens the record form until attendance is corrected.
-- Until attendance is taken, a "Take attendance" button takes the place of the count. Lessons can still be recorded first.
+- Until attendance is taken, a "Take attendance" button takes the place of the count. Lessons can still be recorded first. Tapping the count opens the attendance again, to correct it.
+- A student without a set-up stands in a group of their own, "Not set up yet". Tapping the row opens the student page, which asks for the set-up first.
 - "Record a juz test" below the list picks a student, then opens the form.
 - Admins, and teachers with more than one class, get a class picker.
 
 ### Attendance
 
-Everyone starts as Present. Tap a student to switch between Present, Late, Absent and Excused, then save once. It can be reopened and corrected.
+Everyone starts as Present. Tap a student to switch between Present, Late, Absent and Excused, then save once. It can be reopened and corrected, from the class list, and under Students when someone is not here.
 
 ### Record form
 
@@ -297,7 +298,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 - **Sabaq para:** first page and last page with minus and plus. Tapping a number opens the keypad. The juz can be changed.
 - **Dhor:** finished juz only, each showing the days since it was last heard, or "Not heard" when nothing has been recorded for it yet. Four quarters to tap, with shortcuts for full juz, first half and second half.
 - **Juz test:** like dhor, but the current juz can also be chosen. When a test on the current juz is passed, ask "Mark Juz 5 as finished?" If yes, add it to finished juz and ask which juz is next. A test can be booked with a date.
-- Save needs a portion and a result. If saving fails, keep everything on screen, say "Not saved. Check the connection and try again", and offer Retry. Leaving with unsaved changes asks first.
+- Save needs a portion and a result. If saving fails, keep everything on screen, say "Not saved. Check the connection and try again", and offer Retry. Leaving with unsaved changes asks first. The app gives up on an answer after 15 seconds, so that a dead connection says "Not saved" instead of waiting. If someone else marks the student absent meanwhile, what was entered can still be saved.
 - Opening a part that is already recorded shows the saved record, to correct or delete.
 
 ### Students, and the student page

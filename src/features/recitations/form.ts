@@ -185,7 +185,7 @@ export function juzChoices({ student, part, day }: FormFor): JuzChoice[] {
       .map((one) => daysBetween(one.day, day));
     return { juz, daysSinceHeard: days.length > 0 ? Math.min(...days) : null, isCurrent: false };
   });
-  if (part.kind === 'juz_test' && !student.finished_juz.includes(student.current_juz)) {
+  if (part.kind === 'juz_test' && student.current_juz !== null && !student.finished_juz.includes(student.current_juz)) {
     choices.push({ juz: student.current_juz, daysSinceHeard: null, isCurrent: true });
   }
   return choices.sort((a, b) => a.juz - b.juz);
@@ -308,6 +308,7 @@ export function saveInput(form: FormFor, draft: Draft): SaveInput | null {
 export const mayBeFinished = ({ student, part }: FormFor, draft: Draft) =>
   part.kind === 'juz_test' &&
   (draft.result === 'good' || draft.result === 'mistakes') &&
+  student.current_juz !== null &&
   draft.juz === student.current_juz &&
   !student.finished_juz.includes(student.current_juz);
 
@@ -315,7 +316,7 @@ export const mayBeFinished = ({ student, part }: FormFor, draft: Draft) =>
 export function juzToStart({ current_juz, finished_juz, surah_order }: Student): { juz: number[]; likeliest: number | null } {
   const left = Array.from({ length: 30 }, (_, n) => n + 1).filter((juz) => juz !== current_juz && !finished_juz.includes(juz));
   const inOrder = surah_order === 'backward' ? [...left].reverse() : left;
-  const ahead = inOrder.find((juz) => (surah_order === 'backward' ? juz < current_juz : juz > current_juz));
+  const ahead = inOrder.find((juz) => current_juz !== null && (surah_order === 'backward' ? juz < current_juz : juz > current_juz));
   return { juz: left, likeliest: ahead ?? inOrder[0] ?? null };
 }
 

@@ -38,15 +38,7 @@ npx supabase start && npx supabase status -o env --override-name api.url=EXPO_PU
 
 ## Try the lesson screens
 
-A teacher or an admin who signs in lands on Record: a practice class of 15 made-up students, already filled in with a few weeks of lessons. It is not connected to the database yet. That is the next piece of work. Students, next to it, does read and save in the database. Nothing recorded there is sent anywhere, and no parent sees it: it stays in the phone's memory, and closing the app starts the class again. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved.
-
-To see a second class of 50, with the class picker and the search box:
-
-```sh
-EXPO_PUBLIC_PRACTICE=large npm run phone -- --clear
-```
-
-`src/features/recitations/api.ts` is the only file that knows the students are made up. That is where the database will be connected.
+Sign in as `kareem@example.com`. Record shows Class 1. What you save there is in the local database, and Yusuf's parent, `parent01@example.com`, sees it at once. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved. A student who is "Not set up yet" asks for the set-up first.
 
 ## Try the messages
 
@@ -54,10 +46,10 @@ Expo Go cannot get push messages, so nothing pops up on the phone. `npm run phon
 
 1. Sign in as `parent01@example.com` and choose "Turn on messages".
 2. Open http://localhost:8081 in the computer's browser. Sign in as `admin@example.com` there and turn on messages too.
-3. As the admin, set the wait under Manage, School to 2 minutes. Then mark Yusuf absent under Students.
+3. As the admin, set the wait under Manage, School to 2 minutes. Then mark Yusuf absent: Record, Take attendance.
 4. Within three minutes the page shows both messages. "Open it in the app" opens the day that a tap on the message would open.
 
-The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day. The lesson screens are not connected yet, so for now only the tests show it.
+The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day.
 
 ## The test site
 
@@ -99,6 +91,10 @@ npm run parent:test
 
 ```sh
 npm run staff:test
+```
+
+```sh
+npm run lessons:test
 ```
 
 ```sh

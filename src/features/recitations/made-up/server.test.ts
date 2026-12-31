@@ -4,7 +4,7 @@ import { startDraft } from '../form';
 import { partsOf } from '../lesson';
 import type { SaveInput } from '../types';
 import type { NextPortion } from '../wording';
-import { CLASS, LARGE_CLASS } from './school';
+import { CLASS } from './school';
 import { openSchool } from './server';
 
 const now = () => new Date('2026-12-30T15:00:00Z'); // a Wednesday
@@ -95,11 +95,4 @@ test('deleting puts the portion back, and an earlier day leaves what is next alo
   expect(back.next.find(({ kind }) => kind === 'dhor')).toMatchObject({ quarters: [1, 2] });
   const past = school.remove(id, '2026-12-29', { kind: 'dhor', slot: 1 }, null);
   expect(past.next).toEqual(back.next);
-});
-
-test('a class of 50 for checking a long list', () => {
-  const school = openSchool({ now, large: true });
-  expect(school.staffHome().classes).toHaveLength(2);
-  expect(school.classDay('class-2', TODAY)).toHaveLength(50);
-  expect(new Set(LARGE_CLASS.map(({ name }) => name)).size).toBe(50);
 });
