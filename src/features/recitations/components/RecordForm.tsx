@@ -60,7 +60,7 @@ type Props = {
 /** One part of one student's lesson. The lower half is the same for every kind, in the same place. */
 export function RecordForm({ form, parts, notice, send, sending, failed, onEdited, onPart, onAddSecondDhor, onRemoveSecondDhor, onSaved, onDeleted }: Props) {
   const { student, part, day, today } = form;
-  const [opened] = useState(() => startDraft(form));
+  const [opened, setOpened] = useState(() => startDraft(form));
   const [draft, setDraft] = useState(opened);
   const [details, setDetails] = useState(false);
   const [sheet, setSheet] = useState<'next' | 'date' | 'delete' | 'book' | null>(null);
@@ -71,8 +71,16 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
   const record = recordOf(student, part);
   // Someone else may delete this record and save another one meanwhile. Only the one that was opened
   // here can be deleted here.
-  const [openedRecord] = useState(record?.id ?? null);
+  const [openedRecord, setOpenedRecord] = useState(record?.id ?? null);
   const edited = isChanged(opened, draft);
+  // The list this was opened from may be old: someone else can have recorded this part since. As long as
+  // nothing is entered here, the form shows what is saved now. What was entered always stays.
+  const saved = startDraft(form);
+  if (!edited && !sending && sheet === null && (isChanged(opened, saved) || openedRecord !== (record?.id ?? null))) {
+    setOpened(saved);
+    setDraft(saved);
+    setOpenedRecord(record?.id ?? null);
+  }
   const next = whatNext(form, draft);
   const lacks = missing(part, draft);
 

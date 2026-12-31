@@ -299,7 +299,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 - **Dhor:** finished juz only, each showing the days since it was last heard, or "Not heard" when nothing has been recorded for it yet. Four quarters to tap, with shortcuts for full juz, first half and second half.
 - **Juz test:** like dhor, but the current juz can also be chosen. When a test on the current juz is passed, ask "Mark Juz 5 as finished?" If yes, add it to finished juz and ask which juz is next. A test can be booked with a date.
 - Save needs a portion and a result. If saving fails, keep everything on screen, say "Not saved. Check the connection and try again", and offer Retry. Leaving with unsaved changes asks first. The app gives up on an answer after 15 seconds, so that a dead connection says "Not saved" instead of waiting. If someone else marks the student absent meanwhile, what was entered can still be saved.
-- Opening a part that is already recorded shows the saved record, to correct or delete.
+- Opening a part that is already recorded shows the saved record, to correct or delete. When someone else records the part while the form is still untouched, the form shows that record. What was entered always stays, and Save then corrects the other record.
 
 ### Students, and the student page
 

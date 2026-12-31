@@ -9,7 +9,9 @@ import { addDays, dayText } from '@/lib/dates';
 import { queryClient } from '@/lib/query';
 
 import * as api from './api';
+import { chooseEnd, edit, saveInput, startDraft } from './form';
 import { openSchool } from './made-up/server';
+import type { Part } from './types';
 
 jest.mock('@/features/auth/api');
 jest.mock('@/features/students/api');
@@ -178,6 +180,47 @@ test('a lesson that was saved is not called unsaved when the connection drops ri
   await tap('Back to the class');
   // The class loads again by itself, a second after the try that failed.
   await waitFor(() => screen.getByRole('button', { name: /^Khadija Omar, sabaq, not recorded, para, good/ }), { timeout: 4000 });
+});
+
+/** Someone else records a part of today's lesson on another phone, as it is set as next. */
+function heardBySomeoneElse(name: string, part: Part) {
+  const student = school.classDay('class-1', TODAY).find(({ full_name }) => full_name === name)!;
+  const form = { student, part, day: TODAY, today: TODAY };
+  const opened = startDraft(form);
+  const draft = part.kind === 'sabaq' ? chooseEnd(student, opened, opened.start!) : opened;
+  school.save(saveInput(form, edit(draft, { result: 'good' }))!);
+}
+
+test('a lesson that someone else recorded meanwhile opens as it was recorded', async () => {
+  await tap(/^Safiya Karim, sabaq/);
+  await tap('Para', 'tab');
+  heardBySomeoneElse('Safiya Karim', { kind: 'sabaq_para', slot: 1 });
+  await act(() => queryClient.invalidateQueries({ queryKey: ['class-day'] }));
+  expect(await find('Saved')).toBeDisabled(); // nothing to save, so nothing is replaced by accident
+  expect(await find('Good', 'radio')).toBeChecked();
+  await find('Delete this record');
+});
+
+test('what is being entered stays when someone else records the same part', async () => {
+  await tap(/^Maryam Aziz, sabaq/);
+  await tap('Para', 'tab');
+  await tap('Mistakes', 'radio');
+  heardBySomeoneElse('Maryam Aziz', { kind: 'sabaq_para', slot: 1 });
+  await act(() => queryClient.invalidateQueries({ queryKey: ['class-day'] }));
+  await waitFor(() => screen.getByText(/^Already recorded: Good/));
+  expect(await find('Mistakes', 'radio')).toBeChecked();
+  expect(screen.queryByRole('button', { name: 'Delete this record' })).toBeNull(); // it is not the one opened here
+});
+
+test('Save goes on to the next student as they are now, not as the list was loaded', async () => {
+  await tap(/^Hamza Idris, sabaq/);
+  await tap('Dhor', 'tab');
+  await tap('Good', 'radio');
+  heardBySomeoneElse('Khadija Omar', { kind: 'sabaq', slot: 1 });
+  await tap('Save');
+  await heading('Khadija Omar');
+  await find('Sabaq, recorded', 'tab');
+  expect(await find('Good', 'radio')).toBeChecked();
 });
 
 test('someone else marking the student absent does not take away what was entered', async () => {
