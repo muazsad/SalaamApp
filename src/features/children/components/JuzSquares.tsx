@@ -76,7 +76,7 @@ function FinishedJuz({ childId, juz, finished_on, today }: { childId: string; ju
       {/* At set-up a teacher marks juz that were finished long before, so this is the day it was marked. */}
       <AppText>{`Marked as finished on ${fullDate(finished_on, today)}.`}</AppText>
       {heard.data && <AppText>{`Last heard on ${fullDate(heard.data, today)}.`}</AppText>}
-      {heard.data === null && <AppText>No dhor of it has been recorded yet.</AppText>}
+      {heard.data === null && <AppText>Not heard yet.</AppText>}
       {heard.isError && heard.data === undefined && <AppText>Could not load when it was last heard. Check the connection.</AppText>}
     </View>
   );
