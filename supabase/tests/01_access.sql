@@ -2,7 +2,7 @@
 -- on purpose. Section 10: "Someone signed out can read nothing."
 begin;
 \ir helpers.psql
-select plan(30);
+select plan(32);
 
 select is_empty($$
   select c.relname from pg_class c
@@ -28,9 +28,11 @@ select results_eq($$
     and has_function_privilege('authenticated', p.oid, 'execute')
   order by 1
 $$, $$ values
-  ('register_push_token(text)' collate "C"),
-  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb)')
-$$, 'signed in: only these two functions can be called from the app');
+  ('delete_recitation(uuid,uuid,jsonb)' collate "C"),
+  ('juz_heard(uuid,date,uuid)'),
+  ('register_push_token(text)'),
+  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)')
+$$, 'signed in: only these four functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -58,6 +60,10 @@ from unnest(array[
 
 select throws_ok($$ select pg_temp.save_sabaq('yusuf', 0) $$, '42501', null,
   'signed out: cannot save a recitation');
+select throws_ok($$ select public.delete_recitation(pg_temp.id('yusuf'), pg_temp.id('a lesson')) $$, '42501', null,
+  'signed out: cannot delete a recitation');
+select throws_ok($$ select * from public.juz_heard(pg_temp.id('class_a'), current_date) $$, '42501', null,
+  'signed out: cannot ask when a juz was heard');
 select throws_ok($$ select public.register_push_token('token') $$, '42501', null,
   'signed out: cannot register a phone');
 select throws_ok($$ select public.claim_due_messages() $$, '42501', null,

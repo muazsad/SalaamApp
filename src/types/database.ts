@@ -369,11 +369,19 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"delete_recitation":
+{ Args: { "p_put_back"?: Json,"p_recitation_id": string,"p_student_id": string }; Returns: undefined
+                           },
+"juz_heard":
+{ Args: { "p_class_id": string,"p_day": string,"p_student_id"?: string }; Returns: {
+              "heard": Json,"student_id": string
+            }[]
+                           },
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
 "save_recitation":
-{ Args: { "p_day": string,"p_kind": Database["public"]['Enums']["recitation_kind"],"p_mistakes": number,"p_next"?: Json,"p_note"?: string,"p_portion": Json,"p_result": Database["public"]['Enums']["recitation_result"],"p_slot": number,"p_student_id": string }; Returns: string
+{ Args: { "p_day": string,"p_kind": Database["public"]['Enums']["recitation_kind"],"p_mistakes": number,"p_next"?: Json,"p_note"?: string,"p_portion": Json,"p_result": Database["public"]['Enums']["recitation_result"],"p_save_id"?: string,"p_slot": number,"p_student_id": string }; Returns: string
                            }
           }
           Enums: {

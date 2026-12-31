@@ -485,7 +485,7 @@ Appendix A is the first migration. In short:
 Three points that are easy to undo by accident:
 
 - **Mistakes have their own table.** Row rules in Postgres hide whole rows, not columns. If `mistakes` moved into `recitations`, every parent's phone could read it, even with nothing on screen.
-- **Recitations are saved through `save_recitation`.** It writes the record, the mistakes, attendance and what is next in one step, with the caller's own rights.
+- **Recitations are saved through `save_recitation` and deleted through `delete_recitation`.** The first writes the record, the mistakes, attendance and what is next in one step, with the caller's own rights. The second deletes the record and puts what is next back.
 - **Absence alerts are queued by a database trigger,** so they always match what was saved.
 
 Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless at this size.
@@ -1300,6 +1300,12 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0004_send_messages.sql` schedules the sender (section 7), and clears the schedule's own log after a week. It also adds two columns to `push_tickets`: `profile_id`, so that a ticket goes when its owner's account is deleted, and `message_id`, so that an alert that was not delivered can be marked.
 
 `0005_known_time_zone.sql` adds a trigger on `school_settings`. It refuses a time zone that does not exist, because every screen that shows a day would stop working for everyone.
+
+`0006_lesson_functions.sql` is for the lesson screens. The app sends a save or a deletion again when no answer came back, although the first one may have arrived. The second one must then do nothing, because someone else may have changed the lesson since.
+
+- `save_recitation` takes one more argument, `p_save_id`: a number for each press of Save, which Retry sends again. A save that was done before is not done twice, so it never undoes a newer correction and never brings back a deleted lesson. The numbers are kept for a week in `private.saves`, which only the database itself can reach.
+- `delete_recitation` deletes a record by its id and puts the deleted portion back as next, in one step. It also moves `updated_at` on the student's other records of that day, so that the daily record waits 15 minutes after a deletion too (section 5). Someone who may not delete gets an error, not silence.
+- `juz_heard` gives the last two times each juz was heard, up to a day, for a class or for one student. Two, so that the record being corrected can be left out.
 
 ---
 
