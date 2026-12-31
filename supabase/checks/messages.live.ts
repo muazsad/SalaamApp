@@ -664,6 +664,15 @@ describe('what the app does itself', () => {
     expect(await phonesOf(FATHER)).toEqual([]);
   });
 
+  test('a teacher who gets no messages can still take over a phone and take it off the list', async () => {
+    await signIn('parent01@example.com');
+    await savePhone(PHONES.mother);
+    await signIn('maryam@example.com');
+    await savePhone(PHONES.mother);
+    await deletePhone(PHONES.mother);
+    expect(await phonesOf(MOTHER)).toEqual([]);
+  });
+
   test('Manage shows who gets messages, and no longer does once the phone is gone', async () => {
     await signIn('admin@example.com');
     const on = async () => (await getEveryone()).people.filter(({ messages_on }) => messages_on).map(({ id }) => id);

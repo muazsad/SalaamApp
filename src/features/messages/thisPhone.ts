@@ -29,9 +29,24 @@ export async function syncThisPhone(): Promise<MessagesState> {
     await api.savePhone(address);
     localStorage.setItem(SAVED, address);
   } else {
-    await removeThisPhone(); // turned off in the phone's settings
+    await clearThisPhone(); // turned off in the phone's settings
   }
   return { permission, isStandIn };
+}
+
+/**
+ * For someone who gets no messages here. When the last person signed out without a connection, the server
+ * still has this phone as theirs, and nobody can take someone else's phone off the list. So it becomes
+ * this person's first.
+ */
+export async function clearThisPhone(): Promise<MessagesState> {
+  const address = localStorage.getItem(SAVED);
+  if (address !== null) {
+    await api.savePhone(address);
+    await api.deletePhone(address);
+    localStorage.removeItem(SAVED);
+  }
+  return { permission: 'impossible', isStandIn: false };
 }
 
 /** No more messages for this person on this phone. Never fails: signing out has to work without a connection. */

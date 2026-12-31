@@ -4,7 +4,7 @@ import { useMe, useUserId } from '@/features/auth/hooks';
 
 import * as api from './api';
 import { getsMessages } from './rules';
-import { asked, type MessagesState, syncThisPhone } from './thisPhone';
+import { asked, clearThisPhone, type MessagesState, syncThisPhone } from './thisPhone';
 
 const MESSAGES = ['messages'] as const;
 
@@ -12,7 +12,12 @@ const MESSAGES = ['messages'] as const;
 export function useMessages() {
   const userId = useUserId().data ?? null;
   const me = useMe().data;
-  return useQuery<MessagesState>({ queryKey: [...MESSAGES, userId], queryFn: syncThisPhone, enabled: Boolean(userId && me && getsMessages(me)) });
+  const gets = me ? getsMessages(me) : false;
+  return useQuery<MessagesState>({
+    queryKey: [...MESSAGES, userId, gets],
+    queryFn: gets ? syncThisPhone : clearThisPhone,
+    enabled: Boolean(userId && me),
+  });
 }
 
 /** Shows the phone's own question, then tells the server. */
