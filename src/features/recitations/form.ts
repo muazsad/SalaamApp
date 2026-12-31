@@ -3,6 +3,7 @@
 
 import { ayahCount, estimateLines, passage, type Ayah } from '@/features/quran/lines';
 import { dayText, daysBetween, type Day } from '@/lib/dates';
+import { newId } from '@/lib/newId';
 
 import {
   ayahAfter,
@@ -301,6 +302,13 @@ export function saveInput(form: FormFor, draft: Draft): SaveInput | null {
     p_next: next.state === 'set' ? next.next : null,
   };
 }
+
+/** One press of Save. */
+export type Press = { input: SaveInput; saveId: string };
+
+/** Retry sends the same save again, under the same number. Anything else that was entered is a new one. */
+export const pressOf = (input: SaveInput, last: Press | null): Press =>
+  last !== null && JSON.stringify(last.input) === JSON.stringify(input) ? last : { input, saveId: newId() };
 
 // After a juz test -----------------------------------------------------------
 

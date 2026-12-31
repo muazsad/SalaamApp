@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Day } from '@/lib/dates';
 
 import * as api from './api';
-import type { ClassDay, Part, SaveInput, Student } from './types';
+import type { ClassDay, SaveInput, Student } from './types';
 import type { NextPortion } from './wording';
 
 const ONE_MINUTE = 60 * 1000;
@@ -18,8 +18,8 @@ export const useClassDay = (of: ClassDay) =>
   });
 
 export type LessonChange =
-  | { do: 'save'; input: SaveInput }
-  | { do: 'delete'; studentId: string; part: Part; putBack: NextPortion | null }
+  | { do: 'save'; input: SaveInput; saveId: string }
+  | { do: 'delete'; studentId: string; recitationId: string; putBack: NextPortion | null }
   | { do: 'book'; studentId: string; test: NextPortion }
   | { do: 'remove-second-dhor'; studentId: string }
   | { do: 'finish-juz'; studentId: string; juz: number; nextJuz: number | null };
@@ -27,9 +27,9 @@ export type LessonChange =
 function send(change: LessonChange, day: Day): Promise<void> {
   switch (change.do) {
     case 'save':
-      return api.saveRecitation(change.input);
+      return api.saveRecitation(change.input, change.saveId);
     case 'delete':
-      return api.deleteRecitation(change.studentId, day, change.part, change.putBack);
+      return api.deleteRecitation(change.studentId, change.recitationId, change.putBack);
     case 'book':
       return api.bookJuzTest(change.studentId, change.test);
     case 'remove-second-dhor':

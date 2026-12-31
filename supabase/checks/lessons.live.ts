@@ -9,6 +9,7 @@ import { partsLeft, partsOf, recordOf } from '@/features/recitations/lesson';
 import { nextAfterDelete } from '@/features/recitations/next';
 import type { ClassDay, Part, Student } from '@/features/recitations/types';
 import { addDays, schoolToday, type Day } from '@/lib/dates';
+import { newId } from '@/lib/newId';
 
 import { asServer, COUNT, expectNoOtherStudent, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
 
@@ -37,13 +38,13 @@ function entered(one: Student, part: Part, changes: Partial<Draft>, day = today)
   return input;
 }
 const save = async (part: Part, changes: Partial<Draft>, day = today) =>
-  api.saveRecitation(entered(await load(YUSUF, day), part, { mistakes: COUNT, ...changes }, day));
+  api.saveRecitation(entered(await load(YUSUF, day), part, { mistakes: COUNT, ...changes }, day), newId());
 
 /** As the app does: the deleted portion is next again. */
 async function remove(part: Part, day = today) {
-  const { kind, juz, start_surah, start_ayah, end_surah, end_ayah, quarters } = recordOf(await load(YUSUF, day), part)!;
+  const { id, kind, juz, start_surah, start_ayah, end_surah, end_ayah, quarters } = recordOf(await load(YUSUF, day), part)!;
   const portion = kind === 'sabaq' ? { kind, start_surah, start_ayah, end_surah, end_ayah, ends_partway: false } : { kind, juz, quarters };
-  await api.deleteRecitation(YUSUF, day, part, nextAfterDelete(portion as Parameters<typeof nextAfterDelete>[0]));
+  await api.deleteRecitation(YUSUF, id, nextAfterDelete(portion as Parameters<typeof nextAfterDelete>[0]));
 }
 
 /** What Yusuf's parent sees of a day, and what is next. Nothing they were sent holds a mistake count. */
@@ -148,10 +149,11 @@ describe('a connection that drops', () => {
     const input = entered(await load(YUSUF), PARA, { result: 'good', mistakes: 2 });
     const real = globalThis.fetch;
     globalThis.fetch = async () => Promise.reject(new TypeError('Network request failed'));
-    await expect(api.saveRecitation(input)).rejects.toBeTruthy();
+    const saveId = newId();
+    await expect(api.saveRecitation(input, saveId)).rejects.toBeTruthy();
     globalThis.fetch = real;
     expect(await inDatabase()).toEqual([]);
-    await api.saveRecitation(input);
+    await api.saveRecitation(input, saveId);
     expect(await inDatabase()).toHaveLength(1);
   });
 
@@ -175,9 +177,10 @@ describe('a connection that drops', () => {
       return { recitations, next, finished_juz, current_juz, attendance };
     };
     const input = entered(await load(YUSUF), DHOR, { result: 'good', mistakes: 2 });
-    await sendTwice(() => api.saveRecitation(input), everything);
-    expect(await inDatabase()).toHaveLength(1);
-    await sendTwice(() => api.deleteRecitation(YUSUF, today, DHOR, { kind: 'dhor', juz: 2, quarters: [1, 2] }), everything);
+    const saveId = newId();
+    await sendTwice(() => api.saveRecitation(input, saveId), everything);
+    const [{ id }] = await inDatabase();
+    await sendTwice(() => api.deleteRecitation(YUSUF, id, { kind: 'dhor', juz: 2, quarters: [1, 2] }), everything);
     expect(await inDatabase()).toEqual([]);
     // This one takes two steps, so only the second time gets to the end. A third time changes nothing.
     globalThis.fetch = losesAnswers;
@@ -187,6 +190,32 @@ describe('a connection that drops', () => {
     await sendTwice(() => api.finishJuz(YUSUF, today, 5, 6), everything);
     expect(await load(YUSUF)).toMatchObject({ current_juz: 6, finished_juz: expect.arrayContaining([5]) });
   });
+});
+
+test('Retry after a lost answer never touches what someone else did meanwhile', async () => {
+  await signIn('kareem@example.com');
+  const [first, saveId] = [entered(await load(YUSUF), PARA, { result: 'good' }), newId()];
+  await api.saveRecitation(first, saveId); // the answer got lost, so the teacher is about to press Retry
+  const [{ id }] = await inDatabase();
+
+  await signIn('admin@example.com');
+  await save(PARA, { result: 'fail', page_to: 84 }); // corrects it
+  const { next } = await load(YUSUF);
+  await signIn('kareem@example.com');
+  await api.saveRecitation(first, saveId);
+  expect(await inDatabase()).toEqual([{ id, kind: 'sabaq_para', result: 'fail' }]);
+  expect((await load(YUSUF)).next).toEqual(next);
+
+  const putBack = { kind: 'sabaq_para' as const, juz: 5, page_from: 82, page_to: 83 };
+  await api.deleteRecitation(YUSUF, id, putBack); // and this answer got lost
+  await api.saveRecitation(first, saveId);
+  expect(await inDatabase()).toEqual([]);
+  await signIn('admin@example.com');
+  await save(PARA, { result: 'mistakes' }); // recorded again
+  const again = [await inDatabase(), (await load(YUSUF)).next];
+  await signIn('kareem@example.com');
+  await api.deleteRecitation(YUSUF, id, putBack);
+  expect([await inDatabase(), (await load(YUSUF)).next]).toEqual(again);
 });
 
 test('a juz test is booked, taken and passed, and the juz is finished', async () => {
@@ -248,7 +277,7 @@ test.each([
   ['a teacher, for another class', 'maryam@example.com', YUSUF],
   ['nobody, signed out', null, YUSUF],
 ])('%s cannot change a lesson in any way', async (_who, email, id) => {
-  const past = (await asServer<{ day: Day }[]>(`/rest/v1/recitations?student_id=eq.${id}&kind=eq.dhor&select=day&order=day.desc&limit=1`))[0].day;
+  const [past] = await asServer<{ id: string; day: Day }[]>(`/rest/v1/recitations?student_id=eq.${id}&kind=eq.dhor&select=id,day&order=day.desc&limit=1`);
   const look = () => Promise.all(['recitations', 'next_portions', 'finished_juz', 'student_setup', 'attendance'].map((table) => asServer<Rows>(`/rest/v1/${table}?student_id=eq.${id}`)));
   const before = await look();
   if (email === null) await signOut();
@@ -256,9 +285,9 @@ test.each([
   const refused = { code: '42501' };
   const dhor = { juz: 30, quarters: [1] };
   const input = { p_student_id: id, p_kind: 'dhor' as const, p_slot: 1, p_portion: dhor, p_mistakes: 1, p_result: 'good' as const, p_note: null, p_next: null };
-  await expect(api.saveRecitation({ ...input, p_day: today })).rejects.toMatchObject(refused);
-  await expect(api.saveRecitation({ ...input, p_day: past })).rejects.toMatchObject(refused);
-  await expect(api.deleteRecitation(id, past, DHOR, null)).rejects.toMatchObject(refused);
+  await expect(api.saveRecitation({ ...input, p_day: today }, newId())).rejects.toMatchObject(refused);
+  await expect(api.saveRecitation({ ...input, p_day: past.day }, newId())).rejects.toMatchObject(refused);
+  await expect(api.deleteRecitation(id, past.id, null)).rejects.toMatchObject(refused);
   await expect(api.bookJuzTest(id, { kind: 'juz_test', ...dhor })).rejects.toMatchObject(refused);
   await expect(api.finishJuz(id, today, 6, 7)).rejects.toMatchObject(refused);
   await api.removeSecondDhor(id).catch(() => null); // finds nothing to delete, or is refused

@@ -56,9 +56,10 @@ beforeEach(async () => {
     reach();
     school.save(input);
   });
-  server.deleteRecitation.mockImplementation(async (...record) => {
+  server.deleteRecitation.mockImplementation(async (student, id, putBack) => {
     reach();
-    school.remove(...record);
+    const record = school.classDay('class-1', TODAY).find((one) => one.id === student)?.recitations.find((one) => one.id === id);
+    if (record) school.remove(student, record.day, record, putBack);
   });
   online(true);
   queryClient.clear();
@@ -100,6 +101,24 @@ test('a save that fails keeps everything, and Retry sends it', async () => {
   online(true);
   await tap('Retry');
   await find('Sabaq, recorded', 'tab');
+  // The same save, sent again: whatever happened to the first one, it counts once.
+  const [first, again] = server.saveRecitation.mock.calls;
+  expect(again).toEqual(first);
+});
+
+test('what is changed after a failed save is a new save', async () => {
+  await tap(/^Bilal Hassan, sabaq/);
+  await tap('Para', 'tab');
+  await tap('Good', 'radio');
+  online(false);
+  await tap('Save');
+  await waitFor(() => screen.getByText('Not saved. Check the connection and try again.'));
+  await tap('Mistakes', 'radio');
+  online(true);
+  await tap('Retry');
+  await waitFor(() => expect(server.saveRecitation).toHaveBeenCalledTimes(2));
+  const [[, first], [, again]] = server.saveRecitation.mock.calls;
+  expect(again).not.toBe(first);
 });
 
 test('"Not saved" does not follow the teacher to another part', async () => {

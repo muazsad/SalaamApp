@@ -23,6 +23,8 @@ import {
   withFirstPage,
   type Draft,
   type FormFor,
+  type Press,
+  pressOf,
 } from '../form';
 import type { LessonChange } from '../hooks';
 import { recordOf } from '../lesson';
@@ -62,10 +64,14 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
   const [draft, setDraft] = useState(opened);
   const [details, setDetails] = useState(false);
   const [sheet, setSheet] = useState<'next' | 'date' | 'delete' | 'book' | null>(null);
+  const press = useRef<Press | null>(null); // the save that did not get through, for Retry
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const oneScroll = useOneScroll();
 
   const record = recordOf(student, part);
+  // Someone else may delete this record and save another one meanwhile. Only the one that was opened
+  // here can be deleted here.
+  const [openedRecord] = useState(record?.id ?? null);
   const edited = isChanged(opened, draft);
   const next = whatNext(form, draft);
   const lacks = missing(part, draft);
@@ -78,7 +84,10 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
   const save = async (final: Draft) => {
     const input = saveInput(form, final);
     if (input === null) return;
-    if (await send({ do: 'save', input })) onSaved({ finished: mayBeFinished(form, final) ? final.juz : null });
+    press.current = pressOf(input, press.current);
+    if (!(await send({ do: 'save', ...press.current }))) return;
+    press.current = null;
+    onSaved({ finished: mayBeFinished(form, final) ? final.juz : null });
   };
 
   const pressSave = () => {
@@ -89,9 +98,10 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
 
   const remove = async () => {
     setSheet(null);
+    if (openedRecord === null) return;
     const deleted = recited(part, opened);
     const putBack = deleted !== null && changesNext(day, today) ? nextAfterDelete(deleted) : null;
-    if (await send({ do: 'delete', studentId: student.id, part, putBack })) onDeleted();
+    if (await send({ do: 'delete', studentId: student.id, recitationId: openedRecord, putBack })) onDeleted();
   };
 
   const heading = (
@@ -152,7 +162,7 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
       {part.kind === 'juz_test' && day === today && record === null && draft.result === null && (
         <Button kind="plain" label={booked ? 'Change the booking' : 'Book a test for another day'} onPress={() => setSheet('book')} />
       )}
-      {record !== null && <Button kind="plain" label="Delete this record" onPress={() => setSheet('delete')} />}
+      {record !== null && record.id === openedRecord && <Button kind="plain" label="Delete this record" onPress={() => setSheet('delete')} />}
       {details && <DetailsPanel next={next} draft={draft} onChange={change} onChangeNext={() => setSheet('next')} />}
     </>
   );

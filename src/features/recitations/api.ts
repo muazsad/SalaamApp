@@ -6,6 +6,8 @@
 // a real database.
 //
 // Everything that saves can be sent again without harm, because an answer can get lost on the way back.
+// Someone else may have changed the lesson in between, so a save has a number of its own (`saveId`), and
+// a deletion names the record by its id. The database does neither of them twice.
 
 import { z } from 'zod';
 
@@ -13,7 +15,7 @@ import { absenceAlert } from '@/features/messages/rules';
 import type { Day } from '@/lib/dates';
 import { rows, supabase } from '@/lib/supabase';
 
-import type { ClassDay, Heard, Part, SaveInput, Student } from './types';
+import type { ClassDay, Heard, SaveInput, Student } from './types';
 import type { NextPortion } from './wording';
 
 const PORTION = 'kind, slot, juz, start_surah, start_ayah, end_surah, end_ayah, page_from, page_to, quarters';
@@ -79,20 +81,24 @@ async function done(request: PromiseLike<{ error: Error | null }>): Promise<void
   if (error) throw error;
 }
 
-/** Saving the same student, day, kind and slot again replaces the first save. */
-export const saveRecitation = ({ p_mistakes, p_note, p_next, ...input }: SaveInput): Promise<void> =>
+/**
+ * Saving the same student, day, kind and slot again replaces the first save. Only with the same `saveId`
+ * it does nothing: that is the same save, sent again.
+ */
+export const saveRecitation = ({ p_mistakes, p_note, p_next, ...input }: SaveInput, saveId: string): Promise<void> =>
   done(
     supabase.rpc('save_recitation', {
       ...input,
       p_mistakes: p_mistakes as number, // null means not counted. The generated types leave the null out.
       p_note: p_note ?? undefined,
       p_next: p_next ?? undefined,
+      p_save_id: saveId,
     }),
   );
 
 /** `putBack` becomes what is next, when the record is today's. */
-export const deleteRecitation = (studentId: string, day: Day, { kind, slot }: Part, putBack: NextPortion | null): Promise<void> =>
-  done(supabase.rpc('delete_recitation', { p_student_id: studentId, p_day: day, p_kind: kind, p_slot: slot, p_put_back: putBack ?? undefined }));
+export const deleteRecitation = (studentId: string, recitationId: string, putBack: NextPortion | null): Promise<void> =>
+  done(supabase.rpc('delete_recitation', { p_student_id: studentId, p_recitation_id: recitationId, p_put_back: putBack ?? undefined }));
 
 export const bookJuzTest = (studentId: string, { juz, quarters, is_repeat, due_on }: NextPortion): Promise<void> =>
   done(supabase.from('next_portions').upsert({ student_id: studentId, kind: 'juz_test', slot: 1, juz, quarters, is_repeat: is_repeat ?? false, due_on }));
