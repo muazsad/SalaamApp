@@ -28,10 +28,10 @@ select results_eq($$
     and has_function_privilege('authenticated', p.oid, 'execute')
   order by 1
 $$, $$ values
-  ('delete_recitation(uuid,date,recitation_kind,smallint,jsonb)' collate "C"),
+  ('delete_recitation(uuid,uuid,jsonb)' collate "C"),
   ('juz_heard(uuid,date,uuid)'),
   ('register_push_token(text)'),
-  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb)')
+  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)')
 $$, 'signed in: only these four functions can be called from the app');
 
 select results_eq($$
@@ -60,7 +60,7 @@ from unnest(array[
 
 select throws_ok($$ select pg_temp.save_sabaq('yusuf', 0) $$, '42501', null,
   'signed out: cannot save a recitation');
-select throws_ok($$ select public.delete_recitation(pg_temp.id('yusuf'), current_date, 'sabaq', 1::smallint) $$, '42501', null,
+select throws_ok($$ select public.delete_recitation(pg_temp.id('yusuf'), pg_temp.id('a lesson')) $$, '42501', null,
   'signed out: cannot delete a recitation');
 select throws_ok($$ select * from public.juz_heard(pg_temp.id('class_a'), current_date) $$, '42501', null,
   'signed out: cannot ask when a juz was heard');
