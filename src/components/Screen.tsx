@@ -28,7 +28,7 @@ export function Screen({ children, onRefresh, refreshing = false, aboveTabs = fa
         {children}
         {oneScroll && footer}
       </ScrollView>
-      {footer !== undefined && !oneScroll && <View style={styles.footer}>{footer}</View>}
+      {Boolean(footer) && !oneScroll && <View style={styles.footer}>{footer}</View>}
     </SafeAreaView>
   );
 }

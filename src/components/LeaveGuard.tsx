@@ -1,5 +1,5 @@
 import { usePreventRemove } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Question } from '@/components/Question';
 
@@ -9,7 +9,7 @@ type Guard = {
   /** Lets the screen close without asking, just after a save. */
   stop: () => void;
   /** The question, to be put at the end of the screen. */
-  question: React.ReactNode;
+  question: ReactNode;
 };
 
 type Props = {
