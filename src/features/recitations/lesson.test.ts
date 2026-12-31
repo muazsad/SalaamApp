@@ -42,6 +42,11 @@ describe('the parts of a lesson', () => {
     expect(partsOf(student('A', { recitations: [record(DHOR_2)] }))).toEqual([SABAQ, PARA, DHOR, DHOR_2]);
   });
 
+  test('a dhor that was recorded or set as next shows, also without a finished juz', () => {
+    expect(partsOf(student('A', { finished_juz: [], recitations: [record(DHOR)] }))).toEqual([SABAQ, PARA, DHOR]);
+    expect(partsOf(student('A', { finished_juz: [], next: [{ kind: 'dhor', slot: 2, juz: 1, quarters: [1] }] }))).toEqual([SABAQ, PARA, DHOR, DHOR_2]);
+  });
+
   test('a juz test is not a part of the lesson', () => {
     const tested = student('A', { recitations: [...all, record({ kind: 'juz_test', slot: 1 })] });
     expect(partsOf(tested)).toEqual([SABAQ, PARA, DHOR]);

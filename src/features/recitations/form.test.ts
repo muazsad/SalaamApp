@@ -1,5 +1,6 @@
 import {
   asksForDate,
+  ayahsOf,
   ayahTiles,
   chooseEnd,
   chooseStart,
@@ -99,7 +100,7 @@ describe('sabaq', () => {
 
   test('a portion to repeat is filled in to its last ayah', () => {
     const repeat = form('sabaq', { next: [{ kind: 'sabaq', slot: 1, start_surah: 4, start_ayah: 75, end_surah: 4, end_ayah: 76, is_repeat: true }] });
-    expect(startDraft(repeat)).toMatchObject({ end: { surah: 4, ayah: 76 }, lines: 6 });
+    expect(startDraft(repeat)).toMatchObject({ end: { surah: 4, ayah: 76 }, ends_partway: false, lines: 6 });
   });
 
   test("the teacher's lines stay until another ayah is tapped", () => {
@@ -112,6 +113,18 @@ describe('sabaq', () => {
     expect(chooseStart(student, upTo76, { surah: 4, ayah: 74 })).toMatchObject({ end: { ayah: 76 } });
     expect(chooseStart(student, upTo76, { surah: 4, ayah: 77 })).toMatchObject({ end: null, lines: null });
     expect(chooseStart(student, upTo76, { surah: 3, ayah: 1 })).toMatchObject({ end: null, lines: null });
+    expect(chooseStart(student, upTo76, { surah: 4, ayah: 76 })).toMatchObject({ end: { ayah: 76 }, lines: 3 }); // one ayah
+  });
+
+  test('stopping partway belongs to the last ayah, and goes when that is asked again', () => {
+    const partway = edit(upTo76, { ends_partway: true });
+    expect(chooseStart(student, partway, { surah: 4, ayah: 74 }).ends_partway).toBe(true);
+    expect(chooseStart(student, partway, { surah: 4, ayah: 77 }).ends_partway).toBe(false);
+  });
+
+  test('a surah has as many ayahs to choose from as in the mushaf', () => {
+    expect(ayahsOf(1)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(ayahsOf(2)).toHaveLength(286);
   });
 
   test('another print has no estimate, so the lines are asked', () => {
@@ -178,10 +191,13 @@ describe('sabaq para', () => {
   test('the last page moves along when the first one passes it', () => {
     expect(withFirstPage({ page_to: 89 }, 95)).toEqual({ page_from: 95, page_to: 95 });
     expect(withFirstPage({ page_to: 89 }, 80)).toEqual({ page_from: 80, page_to: 89 });
+    expect(withFirstPage({ page_to: null }, 80)).toEqual({ page_from: 80, page_to: null });
+    expect(withFirstPage({ page_to: 89 }, null)).toEqual({ page_from: null, page_to: 89 });
   });
 
-  test('a last page before the first cannot be saved', () => {
+  test('a last page before the first cannot be saved, and one page can', () => {
     expect(missing(para.part, edit(startDraft(para), { page_to: 81, result: 'good' }))).toBe('Enter the pages');
+    expect(missing(para.part, edit(startDraft(para), { page_to: 82, result: 'good' }))).toBeNull();
   });
 });
 
@@ -217,6 +233,19 @@ describe('dhor', () => {
   });
 });
 
+test('a dhor needs a juz and how much of it, and nothing is next before that', () => {
+  const dhor = form('dhor');
+  const good = edit(startDraft(dhor), { result: 'good' });
+  const noJuz = edit(good, { juz: null });
+  const noQuarters = edit(good, { quarters: [] });
+  expect(missing(dhor.part, noJuz)).toBe('Choose a juz');
+  expect(missing(dhor.part, noQuarters)).toBe('Choose how much of it');
+  for (const draft of [noJuz, noQuarters]) {
+    expect(whatNext(dhor, draft)).toEqual({ state: 'later' });
+    expect(saveInput(dhor, draft)).toBeNull();
+  }
+});
+
 describe('juz tests', () => {
   const test5 = form('juz_test', { next: [{ kind: 'juz_test', slot: 1, juz: 5, quarters: [1, 2, 3, 4], due_on: TODAY }] });
   const passed = edit(startDraft(test5), { result: 'mistakes' });
@@ -245,6 +274,8 @@ describe('juz tests', () => {
 
   test('suggests the juz to start next in the order the student works', () => {
     expect(juzToStart(student).likeliest).toBe(6);
+    expect(juzToStart({ ...student, finished_juz: [2] }).likeliest).toBe(6); // not juz 1, which was skipped
+    expect(juzToStart({ ...student, current_juz: 28, finished_juz: [29], surah_order: 'backward' }).likeliest).toBe(27);
     expect(juzToStart({ ...student, current_juz: 29, finished_juz: [30], surah_order: 'backward' }).likeliest).toBe(28);
     expect(juzToStart({ ...student, current_juz: 30, finished_juz: [1] }).likeliest).toBe(2);
     const everyOther = Array.from({ length: 30 }, (_, n) => n + 1).filter((juz) => juz !== 5);

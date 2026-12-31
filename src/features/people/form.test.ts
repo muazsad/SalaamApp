@@ -1,5 +1,5 @@
-import { hasLeft, isChanged, linksToSave, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, tidyName, timeOf, toggled, zonesToChoose, childrenToChoose } from './form';
-import type { ManagedStudent, Settings } from './types';
+import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, zonesToChoose, childrenToChoose } from './form';
+import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
   ['(413) 555-0123', '+14135550123'],
@@ -78,6 +78,7 @@ describe('school settings', () => {
   test('the message time moves by a quarter of an hour', () => {
     expect(quartersOf('17:00:00')).toBe(68);
     expect(timeOf(69)).toBe('17:15:00');
+    expect([timeOf(0), timeOf(LAST_QUARTER)]).toEqual(['00:00:00', '23:45:00']);
     expect(timeOf(quartersOf('17:10:00'))).toBe('17:10:00'); // one that was set some other way
     expect(timeOf(quartersOf('17:10:00') + 1)).toBe('17:25:00');
     expect(['00:00:00', '09:05:00', '12:30:00', '17:00:00', '23:45:00'].map(clockText)).toEqual(['12:00 am', '9:05 am', '12:30 pm', '5:00 pm', '11:45 pm']);
@@ -88,8 +89,20 @@ describe('school settings', () => {
     expect(missingFromSettings({ ...settings, school_days: [] })).toBe('Choose the school days');
     expect(settingsToSave({ ...settings, school_name: ' A  B ', school_days: [6, 1] })).toMatchObject({ school_name: 'A B', school_days: [1, 6] });
   });
+  test('the days are numbered from Monday, 1, to Sunday, 7', () => {
+    expect(WEEKDAYS[0]).toEqual({ day: 1, name: 'Monday' });
+    expect(WEEKDAYS[6]).toEqual({ day: 7, name: 'Sunday' });
+  });
   test("the school's own time zone can always be chosen", () => {
     expect(zonesToChoose('America/New_York')).toHaveLength(7);
     expect(zonesToChoose('Europe/London')[0]).toEqual({ zone: 'Europe/London', name: 'Europe/London' });
   });
+});
+
+test('a new teacher is active and no admin, and only teachers who work here can be given a class', () => {
+  expect(startTeaching()).toEqual({ display_name: '', is_admin: false, is_active: true, class_ids: [] });
+  const someone = (id: string, is_active: boolean | null) =>
+    ({ id, staff: is_active === null ? null : { display_name: id, is_admin: false, is_active, class_ids: [] } }) as unknown as Person;
+  const people = [someone('here', true), someone('gone', false), someone('still in this class', false), someone('parent', null)];
+  expect(teachersToChoose(people, ['still in this class']).map(({ id }) => id)).toEqual(['here', 'still in this class']);
 });

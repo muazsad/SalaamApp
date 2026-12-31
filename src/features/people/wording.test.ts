@@ -34,6 +34,9 @@ test('a refusal says what to do, and names whoever has the email', () => {
   const taken = notSaved(new Refused('email_taken'), { people: [person({})], typed: { email: 'kareem@example.com' } });
   expect(taken).toMatch(/^Kareem Example already has this email\./);
   expect(notSaved(new Refused('email_taken'))).toBe('This email already has a login.');
+  const people = [person({ full_name: 'Amina Example' }), person({ phone: '+14135550123' })];
+  expect(notSaved(new Refused('phone_taken'), { people, typed: { phone: '+14135550123' } })).toBe('Kareem Example already has this phone number.');
+  expect(notSaved(new Refused('phone_taken'), { people, typed: { phone: '+14135550199' } })).toBe('This phone number already has a login.');
   expect(notSaved(new Refused('last_admin'))).toMatch(/only admin/);
   expect(notSaved(new Error('no connection'))).toBe('Not saved. Check the connection and try again.');
   expect(notSaved(new Error('no connection'), { done: 'deleted' })).toBe('Not deleted. Check the connection and try again.');

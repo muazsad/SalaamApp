@@ -1,4 +1,4 @@
-import { attendanceState, attendanceToSave, hereText, isMarked, type RollRow, shownStatus, statusAfter } from './status';
+import { attendanceState, attendanceToSave, hereText, howToMark, isMarked, type RollRow, shownStatus, statusAfter } from './status';
 
 const row = (id: string, status: RollRow['status'] = null): RollRow => ({ id, full_name: id, status });
 
@@ -12,6 +12,11 @@ test('everyone starts as present, and a saved status is shown as it is', () => {
   expect(shownStatus(row('a'), {})).toBe('present');
   expect(shownStatus(row('a', 'absent'), {})).toBe('absent');
   expect(shownStatus(row('a', 'absent'), { a: 'late' })).toBe('late');
+});
+
+test('says how to mark, until something is saved', () => {
+  expect(howToMark([row('a'), row('b')])).toMatch(/^Everyone starts as present/);
+  expect(howToMark([row('a', 'late'), row('b')])).toBe('Tap a student to change what is saved.');
 });
 
 test('the first save keeps the untouched students apart from the marked ones', () => {

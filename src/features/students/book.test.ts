@@ -34,5 +34,7 @@ test('teachers see lines, counted mistakes and their own words for results', () 
 
 test('the total leaves out sabaqs marked Fail, and says so', () => {
   expect(weekTotal(WEEK)).toEqual({ text: '7 lines', leftOut: true });
+  const good = WEEK.lessons.filter(({ result }) => result !== 'fail');
+  expect(weekTotal({ ...WEEK, lessons: good })).toEqual({ text: '7 lines', leftOut: false });
   expect(weekTotal({ lessons: [], attendance: [] })).toEqual({ text: 'None', leftOut: false });
 });

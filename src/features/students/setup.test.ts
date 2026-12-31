@@ -26,7 +26,7 @@ test('the prints are the ones the database takes', () => {
 test('a new student needs a print and a current juz, and nothing else', () => {
   expect(missingFromSetup(NEW)).toBe('Choose the lines on a page');
   expect(missingFromSetup(from(NEW, { print: 'other' }))).toBe('Choose the current juz');
-  expect(setupToSave(NEW, NEW)).toBeNull();
+  for (const draft of [NEW, from(NEW, { print: 15 }), from(NEW, { current: 1 })]) expect(setupToSave(NEW, draft)).toBeNull();
   expect(setupToSave(NEW, from(NEW, { print: 'other', current: 1 }))).toEqual({
     setup: { lines_per_page: null, print_name: null, current_juz: 1, surah_order: 'forward' },
     finished: [],
