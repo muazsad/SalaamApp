@@ -19,6 +19,7 @@ import { colors, spacing, touch } from '@/theme';
 import { useChangeLesson, useClassDay } from '../hooks';
 import { afterSave, isAway, isNew, partName, partsOf, recordOf, samePart } from '../lesson';
 import type { Part, Student } from '../types';
+import { notDone } from '../problems';
 import { FinishedJuzSheet } from './FinishedJuzSheet';
 import { RecordForm } from './RecordForm';
 
@@ -183,6 +184,7 @@ function Lesson({ classId, day, studentId, part, onGo, school }: Props & { schoo
         }
         sending={change.isPending}
         failed={change.isError ? change.variables.do : null}
+        problem={change.error && notDone(change.error, change.variables.do === 'delete' ? 'deleted' : 'saved')}
         onEdited={setEdited}
         onPart={(to) => guard.askFirst(() => go({ studentId: student.id, part: to }))}
         onAddSecondDhor={
@@ -221,7 +223,7 @@ function Lesson({ classId, day, studentId, part, onGo, school }: Props & { schoo
           student={student}
           juz={finished}
           sending={change.isPending}
-          failed={change.isError}
+          problem={change.error && notDone(change.error, 'saved')}
           onFinish={(nextJuz) => {
             change.mutate({ do: 'finish-juz', studentId: student.id, juz: finished, nextJuz }, { onSuccess: closeFinished });
           }}

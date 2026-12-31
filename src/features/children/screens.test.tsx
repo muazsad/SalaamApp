@@ -168,3 +168,14 @@ test('a child who has left keeps the past, without what is next', async () => {
   expect(screen.queryByText('What is next')).toBeNull();
   expect(server.getNext).not.toHaveBeenCalled();
 });
+
+test('a screen that cannot be drawn says so, and does not leave a blank page', async () => {
+  const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
+  server.getNext.mockResolvedValue([{ kind: 'sabaq', slot: 1 }]); // without a first ayah there is nothing to say
+  await open();
+  await sees(/^Something went wrong in the app/);
+  server.getNext.mockResolvedValue(NEXT);
+  await press('Try again');
+  await sees('What is next');
+  quiet.mockRestore();
+});

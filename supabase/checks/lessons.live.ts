@@ -4,6 +4,7 @@
 import { signOut } from '@/features/auth/api';
 import * as parent from '@/features/children/api';
 import * as api from '@/features/recitations/api';
+import { NotYourStudent } from '@/features/recitations/problems';
 import { edit, saveInput, startDraft, type Draft } from '@/features/recitations/form';
 import { partsLeft, partsOf, recordOf } from '@/features/recitations/lesson';
 import { nextAfterDelete } from '@/features/recitations/next';
@@ -296,14 +297,13 @@ test.each([
   const before = await look();
   if (email === null) await signOut();
   else await signIn(email);
-  const refused = { code: '42501' };
   const dhor = { juz: 30, quarters: [1] };
   const input = { p_student_id: id, p_kind: 'dhor' as const, p_slot: 1, p_portion: dhor, p_mistakes: 1, p_result: 'good' as const, p_note: null, p_next: null };
-  await expect(api.saveRecitation({ ...input, p_day: today }, newId())).rejects.toMatchObject(refused);
-  await expect(api.saveRecitation({ ...input, p_day: past.day }, newId())).rejects.toMatchObject(refused);
-  await expect(api.deleteRecitation(id, past.id, null)).rejects.toMatchObject(refused);
-  await expect(api.bookJuzTest(id, { kind: 'juz_test', ...dhor })).rejects.toMatchObject(refused);
-  await expect(api.finishJuz(id, today, 6, 7)).rejects.toMatchObject(refused);
+  await expect(api.saveRecitation({ ...input, p_day: today }, newId())).rejects.toBeInstanceOf(NotYourStudent);
+  await expect(api.saveRecitation({ ...input, p_day: past.day }, newId())).rejects.toBeInstanceOf(NotYourStudent);
+  await expect(api.deleteRecitation(id, past.id, null)).rejects.toBeInstanceOf(NotYourStudent);
+  await expect(api.bookJuzTest(id, { kind: 'juz_test', ...dhor })).rejects.toBeInstanceOf(NotYourStudent);
+  await expect(api.finishJuz(id, today, 6, 7)).rejects.toBeInstanceOf(NotYourStudent);
   await api.removeSecondDhor(id).catch(() => null); // finds nothing to delete, or is refused
   expect(await look()).toEqual(before);
 });
