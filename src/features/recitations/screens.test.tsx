@@ -1,6 +1,7 @@
 // Goes through the screens the way a teacher does, and counts the taps.
 
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import '../../../jest.app';
 import { getNetworkStateAsync } from 'expo-network';
 
 import * as auth from '@/features/auth/api';

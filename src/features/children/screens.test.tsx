@@ -1,5 +1,6 @@
 // Goes through the parent screens the way a parent does, in the real routes, with the server made up.
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import '../../../jest.app';
 
 import * as auth from '@/features/auth/api';
 import { queryClient } from '@/lib/query';

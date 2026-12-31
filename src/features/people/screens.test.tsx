@@ -1,6 +1,7 @@
 // Goes through Manage the way an admin does, in the real routes, with a school that lives in this
 // file. The first test is the "Done when" of Phase 6.
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import '../../../jest.app';
 import { Share } from 'react-native';
 
 import * as auth from '@/features/auth/api';
