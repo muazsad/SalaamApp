@@ -2,12 +2,16 @@
 // proved by scripts/check-real-build.mjs.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+
+import '../../../jest.app';
 
 import SignIn from '@/app/sign-in';
 import { Sheet } from '@/components/Sheet';
 import * as api from '@/features/auth/api';
 import { SignInError } from '@/features/auth/rules';
 
+import app from '../../../app.json';
 import * as site from './index';
 import { testSite as on } from './on';
 
@@ -22,7 +26,7 @@ const open = (isTestSite: boolean, children = <SignIn />) => {
   return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
 };
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => jest.clearAllMocks());
 
 test('the app itself has nothing of the test site', () => {
   const { testSite } = jest.requireActual<typeof site>('./index');
@@ -49,7 +53,7 @@ test.each([
 });
 
 test('a button that does not work says what to do', async () => {
-  jest.mocked(api.signInWithPassword).mockRejectedValue(new SignInError('refused'));
+  jest.mocked(api.signInWithPassword).mockRejectedValueOnce(new SignInError('refused'));
   await open(true);
   await fireEvent.press(screen.getByRole('button', { name: 'Try as parent' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(/Try once more in a minute/);
@@ -65,4 +69,16 @@ test('a page that covers the screen says that it is the test site too', async ()
   expect(screen.queryByText(BANNER)).toBeNull();
   await open(true, sheet);
   expect(screen.getByText(BANNER)).toBeOnTheScreen();
+});
+
+test('an address that is not in the app shows the test site too', async () => {
+  Object.assign(site, { testSite: on });
+  jest.mocked(api.isConnectedToDatabase).mockReturnValue(true);
+  jest.mocked(api.onUserChange).mockReturnValue(() => {});
+  jest.mocked(api.getUserId).mockResolvedValue(null);
+  await renderRouter('./src/app', { initialUrl: '/nowhere' });
+  expect(await screen.findByRole('button', { name: 'Try as teacher' })).toBeOnTheScreen();
+  expect(screen.getAllByText(BANNER).length).toBeGreaterThan(0);
+  // Expo Router's own list of pages would open without the banner, and is of no use to anyone.
+  expect(app.expo.plugins).toContainEqual(['expo-router', { sitemap: false }]);
 });
