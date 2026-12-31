@@ -53,7 +53,7 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
         emptyText="Not counted"
         widePlus
       />
-      {mistakes !== null && <Button kind="plain" label="Not counted" onPress={() => onChange(edit(draft, { mistakes: null }))} />}
+      {mistakes !== null && <Button kind="plain" label="Clear the count" onPress={() => onChange(edit(draft, { mistakes: null }))} />}
       <View style={styles.part}>
         <AppText variant="label" color={colors.quiet}>
           Note to parents

@@ -29,10 +29,10 @@ export function Pages({ juz, from, to, emptyLast, onJuz, onFrom, onTo }: Props) 
     <View style={styles.box}>
       <Button kind="plain" label={juz === null ? 'Choose a juz' : `Juz ${juz}`} onPress={() => setChoosing(true)} />
       <View style={[styles.pages, !stacked && styles.sideBySide]}>
-        <View style={styles.page}>
+        <View style={!stacked && styles.half}>
           <Stepper label="First page" value={from} onChange={onFrom} min={1} max={MAX_PAGE} emptyText="Enter" keypad />
         </View>
-        <View style={styles.page}>
+        <View style={!stacked && styles.half}>
           <Stepper label="Last page" value={to} onChange={onTo} min={from ?? 1} max={MAX_PAGE} emptyText={emptyLast} keypad />
         </View>
       </View>
@@ -56,5 +56,5 @@ const styles = StyleSheet.create({
   box: { gap: spacing.l },
   pages: { gap: spacing.l },
   sideBySide: { flexDirection: 'row' },
-  page: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
+  half: { flex: 1 },
 });

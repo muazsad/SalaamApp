@@ -13,7 +13,7 @@ type Props = {
   onNo: () => void;
 };
 
-/** One question with two answers. The phone's back button means no. */
+/** Asks before something is lost. "No" stands out, and is also what the phone's back button means. */
 export function Question({ title, message, yes, no, onYes, onNo }: Props) {
   return (
     <Modal transparent animationType="fade" onRequestClose={onNo}>
@@ -23,8 +23,8 @@ export function Question({ title, message, yes, no, onYes, onNo }: Props) {
             {title}
           </AppText>
           {message !== undefined && <AppText>{message}</AppText>}
-          <Button label={yes} onPress={onYes} />
-          <Button kind="plain" label={no} onPress={onNo} />
+          <Button kind="plain" label={yes} onPress={onYes} />
+          <Button label={no} onPress={onNo} />
         </ScrollView>
       </View>
     </Modal>

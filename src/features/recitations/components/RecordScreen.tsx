@@ -43,7 +43,8 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
   const [finished, setFinished] = useState<number | null>(null);
   const [visit, setVisit] = useState(0); // a new number gives a fresh form for the same part
 
-  const stopGuard = usePreventRemove(edited, ({ repeat }) => setLeave(() => repeat));
+  // While something is being saved, leaving waits: the answer decides where to go.
+  const stopGuard = usePreventRemove(edited || change.isPending, ({ repeat }) => !change.isPending && setLeave(() => repeat));
 
   const isTest = part.kind === 'juz_test';
   const list: Href = isTest ? { pathname: '/staff/record/juz-test', params: { classId, day } } : '/staff/record';
@@ -61,6 +62,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={isTest ? 'Back to juz tests' : 'Back to the class'}
+          disabled={change.isPending}
           onPress={() => askFirst(backToList)}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon name="back" color={colors.pen} />
