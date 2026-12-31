@@ -27,13 +27,14 @@ Copied from section 8 of the spec. Change them there first, then here.
 
 - `npm run check`: types, lint and tests. GitHub runs the same on every pull request.
 - `npm run phone`: starts the local database and the app, for Expo Go on a phone on the same Wi-Fi.
-- `npx expo start`: opens the app in Expo Go. No development build is needed until Phase 5.
+- `npx expo start`: opens the app in Expo Go. Only real push messages need a development build. Everything else has to keep working in Expo Go.
 - `npx supabase start` and `npx supabase stop`: the local database. Docker must be running.
 - `npm run db:test`: the pgTAP tests in `supabase/tests`. `npx supabase db reset` rebuilds the local database from the migrations and `supabase/seed.sql`.
 - `npm run auth:test`: checks the sign-in settings on the running local stack.
 - `npm run parent:test`: checks on the running local stack that a parent's phone gets only their own children and no mistake counts.
 - `npm run staff:test`: the same for Students and Attendance: a teacher gets only their own class, and nobody else can save.
 - `npm run people:test`: checks Manage and the two Edge Functions on the running local stack: an admin can set up the school, everyone else is refused, and nothing is left half done.
+- `npm run messages:test`: runs the sender of messages on the running local stack, with the clock moved and a stand-in for Expo's push service. Stop `npm run phone` first, because both use the stand-in's port.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
@@ -48,6 +49,12 @@ Copied from section 8 of the spec. Change them there first, then here.
 - The database refuses to let the last active admin go (migration 0003). So a script or a test that removes admins has to leave one.
 - The packages an Edge Function uses are named twice: with an exact version in its `deno.json`, which is what runs, and in `package.json`, which is what `npm run check` reads. Keep them the same.
 - After changing an Edge Function, run `docker restart supabase_edge_runtime_controlpad`. The local stack goes on using the old code for a while. A new function needs `npx supabase stop` and `npx supabase start`.
+- Nothing on a computer of ours may reach Expo's real push service. `supabase/functions/.env` names the stand-in (`scripts/fake-push.mjs`), and `pushAddress` in `send-messages/push.ts` refuses every other address on a local database. Keep both.
+- `expo-notifications` breaks in Expo Go on Android when it is loaded. Only `features/messages/phone.ts` may load it, with `import()`, and never in Expo Go. There, and in a browser, a made-up phone takes its place, for a local database only.
+- The last message a parent gets must be the true one. Before you change `send-messages/run.ts`, read the tests under "when something breaks" in `supabase/checks/messages.live.ts`. The sender's log may hold numbers and error codes, never a name or a phone's address.
+- `describeDay` writes the message that parents get. It has no field for mistakes, and `queueDailyRecords` does not read them. Keep it that way.
+- The daily record waits until a student's lessons have not changed for 15 minutes, going by `updated_at`. A deleted lesson leaves no time behind. When the lesson screens are connected, the function that deletes one should touch `updated_at` on the student's other lessons of that day.
+- `src/lib/dates.ts` only passes on `supabase/functions/_shared/dates.ts`, so that the app and the sender always agree on what day it is.
 - Asking for a code must never show whether an email has an account. Keep `sendCodeProblem` in `features/auth/rules.ts` strict, and do not make the screen wait for the server's answer.
 - All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
 - When things sit side by side, use `useStacked()` to put them under each other at large text sizes.

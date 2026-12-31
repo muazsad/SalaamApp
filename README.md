@@ -48,6 +48,17 @@ EXPO_PUBLIC_PRACTICE=large npm run phone -- --clear
 
 `src/features/recitations/api.ts` is the only file that knows the students are made up. That is where the database will be connected.
 
+## Try the messages
+
+Expo Go cannot get push messages, so nothing pops up on the phone. `npm run phone` starts a stand-in for Expo's push service instead, and prints the address of a page where the messages arrive. The rest is real: the schedule in the database, the sender, and the times. Nothing leaves your computer.
+
+1. Sign in as `parent01@example.com` and choose "Turn on messages".
+2. Open http://localhost:8081 in the computer's browser. Sign in as `admin@example.com` there and turn on messages too.
+3. As the admin, set the wait under Manage, School to 2 minutes. Then mark Yusuf absent under Students.
+4. Within three minutes the page shows both messages. "Open it in the app" opens the day that a tap on the message would open.
+
+The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day. The lesson screens are not connected yet, so for now only the tests show it.
+
 ## Check the code
 
 ```sh
@@ -90,7 +101,11 @@ npm run staff:test
 npm run people:test
 ```
 
-The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. GitHub runs all of them on every pull request.
+```sh
+npm run messages:test
+```
+
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
 
 ## Set up a hosted project
 
@@ -100,11 +115,24 @@ Staging and production need the same sign-in settings as `supabase/config.jsonc`
 - Put `supabase/templates/code.html` in both the "Magic link" and the "Confirm sign up" email templates.
 - Connect an email service (SMTP). The built-in one sends two emails an hour.
 
-Send the two Edge Functions to it. They need no secrets of ours: Supabase gives them its own.
+Send the Edge Functions to it.
 
 ```sh
-npx supabase functions deploy manage-people delete-my-account
+npx supabase functions deploy manage-people delete-my-account send-messages
 ```
+
+Messages need three things more. Until all are there, nothing is sent:
+
+- Tell the sender to use Expo's push service. Never do this for the local stack, which refuses it.
+
+  ```sh
+  npx supabase secrets set PUSH_SERVICE_URL=https://exp.host
+  ```
+
+- Turn on enhanced push security in the Expo account. Make an access token there, and save it as the secret `EXPO_ACCESS_TOKEN` in the Supabase dashboard, under Edge Functions.
+- Make a secret key named `cron` in the dashboard, under API Keys. Then save the project's address (`https://….supabase.co`) and that key in Vault, under the names `project_url` and `cron_key`. The schedule in the database starts by itself once both are there.
+
+The app on a phone also needs a development or store build with the school's own Expo project (`eas init` writes its id into `app.json`), and the push keys of Apple and Google, which `eas credentials` sets up.
 
 Then make the first admin. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in a file called `.env.admin.local`, which git ignores, and delete the file afterwards.
 

@@ -525,14 +525,15 @@ describe('when something breaks', () => {
     expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today', 'Yusuf Example is at school']);
   });
 
-  test('corrected and marked absent again while it is being sent, the new alert still goes out', async () => {
+  test('corrected and marked absent again while a slow sender is still at it, the new alert still goes out', async () => {
     await run(undefined, meanwhile(async () => {
       await mark(YUSUF, 'present');
+      await run(); // another sender tells parents that Yusuf is at school
       await mark(YUSUF, 'absent');
     }));
     later(2);
     await run();
-    expect((await titlesOn(PHONES.mother)).at(-1)).toBe('Yusuf Example is absent today');
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today', 'Yusuf Example is at school', 'Yusuf Example is absent today']);
     expect((await alerts()).every(({ sent_at }) => sent_at !== null)).toBe(true);
   });
 
