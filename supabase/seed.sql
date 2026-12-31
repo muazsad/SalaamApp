@@ -9,7 +9,8 @@
 --   maryam@example.com      teaches Class 2
 --   parent01@example.com    a parent of two children, one in each class
 --   parent02@example.com    the other parent of the first of them
---   parent03@example.com    a parent of one child, and so on to parent17@example.com
+--   parent03@example.com    a parent of two children in different classes
+--   parent04@example.com    a parent of one child, and so on to parent17@example.com
 --   (no email)              a parent who only gets texts, and cannot sign in
 
 insert into public.school_settings (school_name, time_zone) values ('Made-up Quran School', 'America/New_York');
