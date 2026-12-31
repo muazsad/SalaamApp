@@ -107,9 +107,11 @@ npm run messages:test
 
 The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
 
-## Set up a hosted project
+## Set up the production project
 
-Staging and production need the same sign-in settings as `supabase/config.jsonc`, in the Supabase dashboard under Authentication:
+This is for the school's own database, with real people in it. The test site (section 7 of the spec) is set up in another way: it holds made-up data only, and `send-messages` is never deployed or scheduled there.
+
+Production needs the same sign-in settings as `supabase/config.jsonc`, in the Supabase dashboard under Authentication:
 
 - Turn off "Allow new users to sign up".
 - Put `supabase/templates/code.html` in both the "Magic link" and the "Confirm sign up" email templates.
