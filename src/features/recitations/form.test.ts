@@ -100,7 +100,7 @@ describe('sabaq', () => {
 
   test('a portion to repeat is filled in to its last ayah', () => {
     const repeat = form('sabaq', { next: [{ kind: 'sabaq', slot: 1, start_surah: 4, start_ayah: 75, end_surah: 4, end_ayah: 76, is_repeat: true }] });
-    expect(startDraft(repeat)).toMatchObject({ end: { surah: 4, ayah: 76 }, lines: 6 });
+    expect(startDraft(repeat)).toMatchObject({ end: { surah: 4, ayah: 76 }, ends_partway: false, lines: 6 });
   });
 
   test("the teacher's lines stay until another ayah is tapped", () => {

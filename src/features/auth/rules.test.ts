@@ -76,6 +76,8 @@ test('a wrong code is told apart from a bad connection', () => {
   expect(signInProblem({ status: 400, code: 'invalid_credentials' })).toBe('refused');
   expect(signInProblem({ status: 429, code: 'over_request_rate_limit' })).toBe('too_many_tries');
   expect(signInProblem({ status: 0 })).toBe('unreachable');
+  expect(signInProblem({ status: 429 })).toBe('too_many_tries');
+  expect(signInProblem({ status: 500 })).toBe('unreachable');
   expect(signInProblem({ status: 503 })).toBe('unreachable');
   expect(signInProblem({})).toBe('unreachable');
 });
