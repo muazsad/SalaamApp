@@ -1,6 +1,7 @@
 // Asking for messages, the account screen, signing out, and opening the right day, in the real routes
 // with the server and the phone made up.
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import '../../../jest.app';
 import { Linking } from 'react-native';
 
 import * as auth from '@/features/auth/api';

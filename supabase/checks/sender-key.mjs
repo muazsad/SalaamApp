@@ -28,7 +28,7 @@ test('only the key named "cron" starts the sender', async () => {
 });
 
 test('a hosted project never sends to a stand-in', async () => {
-  env.PUSH_SERVICE_URL = 'http://host.docker.internal:54330';
+  env.PUSH_SERVICE_URL = 'http://host.docker.internal:18330';
   assert.deepEqual(await call(KEYS.cron), STOPPED);
 });
 

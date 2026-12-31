@@ -3,13 +3,13 @@ import { expoPush, fitToPush, isPhone, pushAddress, type PushMessage } from '../
 
 const LOCAL = 'http://kong:8000';
 const HOSTED = 'https://abc.supabase.co';
-const STAND_IN = 'http://host.docker.internal:54330';
+const STAND_IN = 'http://host.docker.internal:18330';
 
 test.each([
   ['a local database, to the stand-in', STAND_IN, LOCAL, STAND_IN],
   ['a local database, to the real service', 'https://exp.host', LOCAL, null],
   ['a local database, to the real service without https', 'http://exp.host', LOCAL, null],
-  ['a local database, to any other computer', 'http://192.168.1.20:54330', LOCAL, null],
+  ['a local database, to any other computer', 'http://192.168.1.20:18330', LOCAL, null],
   ['a local database, to a name that only looks local', 'http://localhost.example.com', LOCAL, null],
   ['a local database, to an address with the stand-in as its user name', 'http://localhost@exp.host', LOCAL, null],
   ['a local database without a setting', undefined, LOCAL, null],
