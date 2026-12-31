@@ -1,0 +1,487 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "attendance": {
+                  Row: {
+                    "day": string,"marked_at": string,"marked_by": string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day": string,"marked_at"?: string,"marked_by"?: string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
+                  }
+                  Update: {
+                    "day"?: string,"marked_at"?: string,"marked_by"?: string | null,"status"?: Database["public"]['Enums']["attendance_status"],"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attendance_marked_by_fkey"
+      columns: ["marked_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attendance_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"class_teachers": {
+                  Row: {
+                    "class_id": string,"teacher_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "class_id": string,"teacher_id": string
+                  }
+                  Update: {
+                    "class_id"?: string,"teacher_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_teachers_class_id_fkey"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "classes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_teachers_teacher_id_fkey"
+      columns: ["teacher_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["profile_id"]
+    }
+                  ]
+                },"classes": {
+                  Row: {
+                    "id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"name": string
+                  }
+                  Update: {
+                    "id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"finished_juz": {
+                  Row: {
+                    "finished_on": string,"juz": number,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "finished_on": string,"juz": number,"student_id": string
+                  }
+                  Update: {
+                    "finished_on"?: string,"juz"?: number,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "finished_juz_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"guardians": {
+                  Row: {
+                    "profile_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "profile_id": string,"student_id": string
+                  }
+                  Update: {
+                    "profile_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "guardians_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "guardians_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"messages": {
+                  Row: {
+                    "attempts": number,"body": string,"day": string,"id": number,"kind": Database["public"]['Enums']["message_kind"],"last_error": string | null,"profile_id": string,"send_after": string,"sent_at": string | null,"student_id": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"body": string,"day": string,"id"?: never,"kind": Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id": string,"send_after"?: string,"sent_at"?: string | null,"student_id": string,"title": string
+                  }
+                  Update: {
+                    "attempts"?: number,"body"?: string,"day"?: string,"id"?: never,"kind"?: Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id"?: string,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "messages_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"next_portions": {
+                  Row: {
+                    "due_on": string | null,"end_ayah": number | null,"end_surah": number | null,"is_repeat": boolean,"juz": number | null,"kind": Database["public"]['Enums']["recitation_kind"],"page_from": number | null,"page_to": number | null,"quarters": (number)[] | null,"slot": number,"start_ayah": number | null,"start_surah": number | null,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "due_on"?: string | null,"end_ayah"?: number | null,"end_surah"?: number | null,"is_repeat"?: boolean,"juz"?: number | null,"kind": Database["public"]['Enums']["recitation_kind"],"page_from"?: number | null,"page_to"?: number | null,"quarters"?: (number)[] | null,"slot"?: number,"start_ayah"?: number | null,"start_surah"?: number | null,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "due_on"?: string | null,"end_ayah"?: number | null,"end_surah"?: number | null,"is_repeat"?: boolean,"juz"?: number | null,"kind"?: Database["public"]['Enums']["recitation_kind"],"page_from"?: number | null,"page_to"?: number | null,"quarters"?: (number)[] | null,"slot"?: number,"start_ayah"?: number | null,"start_surah"?: number | null,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "next_portions_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"email": string | null,"full_name": string,"id": string,"phone": string | null,"sms_agreed_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email"?: string | null,"full_name": string,"id": string,"phone"?: string | null,"sms_agreed_at"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"phone"?: string | null,"sms_agreed_at"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"push_tickets": {
+                  Row: {
+                    "created_at": string,"id": string,"token": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id": string,"token": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"token"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"push_tokens": {
+                  Row: {
+                    "profile_id": string,"token": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "profile_id": string,"token": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "profile_id"?: string,"token"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_tokens_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"recitation_mistakes": {
+                  Row: {
+                    "mistakes": number,"recitation_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "mistakes": number,"recitation_id": string
+                  }
+                  Update: {
+                    "mistakes"?: number,"recitation_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recitation_mistakes_recitation_id_fkey"
+      columns: ["recitation_id"]
+isOneToOne: true
+      referencedRelation: "recitations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"recitations": {
+                  Row: {
+                    "created_at": string,"day": string,"end_ayah": number | null,"end_surah": number | null,"ends_partway": boolean,"id": string,"juz": number | null,"kind": Database["public"]['Enums']["recitation_kind"],"lines": number | null,"note": string | null,"page_from": number | null,"page_to": number | null,"quarters": (number)[] | null,"recorded_by": string | null,"result": Database["public"]['Enums']["recitation_result"],"slot": number,"start_ayah": number | null,"start_surah": number | null,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"day": string,"end_ayah"?: number | null,"end_surah"?: number | null,"ends_partway"?: boolean,"id"?: string,"juz"?: number | null,"kind": Database["public"]['Enums']["recitation_kind"],"lines"?: number | null,"note"?: string | null,"page_from"?: number | null,"page_to"?: number | null,"quarters"?: (number)[] | null,"recorded_by"?: string | null,"result": Database["public"]['Enums']["recitation_result"],"slot"?: number,"start_ayah"?: number | null,"start_surah"?: number | null,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"day"?: string,"end_ayah"?: number | null,"end_surah"?: number | null,"ends_partway"?: boolean,"id"?: string,"juz"?: number | null,"kind"?: Database["public"]['Enums']["recitation_kind"],"lines"?: number | null,"note"?: string | null,"page_from"?: number | null,"page_to"?: number | null,"quarters"?: (number)[] | null,"recorded_by"?: string | null,"result"?: Database["public"]['Enums']["recitation_result"],"slot"?: number,"start_ayah"?: number | null,"start_surah"?: number | null,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recitations_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recitations_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"school_settings": {
+                  Row: {
+                    "absence_alert_minutes": number,"daily_message_at": string,"id": boolean,"school_days": (number)[],"school_name": string,"study_days_per_year": number,"time_zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name": string,"study_days_per_year"?: number,"time_zone": string
+                  }
+                  Update: {
+                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name"?: string,"study_days_per_year"?: number,"time_zone"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"staff": {
+                  Row: {
+                    "display_name": string,"is_active": boolean,"is_admin": boolean,"profile_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "display_name": string,"is_active"?: boolean,"is_admin"?: boolean,"profile_id": string
+                  }
+                  Update: {
+                    "display_name"?: string,"is_active"?: boolean,"is_admin"?: boolean,"profile_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"student_setup": {
+                  Row: {
+                    "current_juz": number,"lines_per_page": number | null,"print_name": string | null,"student_id": string,"surah_order": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "current_juz": number,"lines_per_page"?: number | null,"print_name"?: string | null,"student_id": string,"surah_order"?: string
+                  }
+                  Update: {
+                    "current_juz"?: number,"lines_per_page"?: number | null,"print_name"?: string | null,"student_id"?: string,"surah_order"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_setup_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"students": {
+                  Row: {
+                    "class_id": string,"created_at": string,"full_name": string,"id": string,"left_on": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "class_id": string,"created_at"?: string,"full_name": string,"id"?: string,"left_on"?: string | null
+                  }
+                  Update: {
+                    "class_id"?: string,"created_at"?: string,"full_name"?: string,"id"?: string,"left_on"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "students_class_id_fkey"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "classes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "claim_due_messages":
+{ Args: { "p_limit"?: number }; Returns: {
+              "attempts": number,
+"body": string,
+"day": string,
+"id": number,
+"kind": Database["public"]['Enums']["message_kind"],
+"last_error": string | null,
+"profile_id": string,
+"send_after": string,
+"sent_at": string | null,
+"student_id": string,
+"title": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "messages"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"register_push_token":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
+"save_recitation":
+{ Args: { "p_day": string,"p_kind": Database["public"]['Enums']["recitation_kind"],"p_mistakes": number,"p_next"?: Json,"p_note"?: string,"p_portion": Json,"p_result": Database["public"]['Enums']["recitation_result"],"p_slot": number,"p_student_id": string }; Returns: string
+                           }
+          }
+          Enums: {
+            "attendance_status": "present"|"late"|"absent"|"excused","message_kind": "daily_record"|"absence_review"|"absence"|"absence_correction","recitation_kind": "sabaq"|"sabaq_para"|"dhor"|"juz_test","recitation_result": "good"|"mistakes"|"fail"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "attendance_status": ["present", "late", "absent", "excused"],"message_kind": ["daily_record", "absence_review", "absence", "absence_correction"],"recitation_kind": ["sabaq", "sabaq_para", "dhor", "juz_test"],"recitation_result": ["good", "mistakes", "fail"]
+          }
+        }
+} as const

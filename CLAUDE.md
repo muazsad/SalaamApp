@@ -28,6 +28,8 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run check`: types, lint and tests. GitHub runs the same on every pull request.
 - `npx expo start`: opens the app in Expo Go. No development build is needed until Phase 5.
 - `npx supabase start` and `npx supabase stop`: the local database. Docker must be running.
+- `npm run db:test`: the pgTAP tests in `supabase/tests`. `npx supabase db reset` rebuilds the local database from the migrations and `supabase/seed.sql`.
+- `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
 

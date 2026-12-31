@@ -2,7 +2,7 @@
 -- The clock stands still inside a test, so times can be compared exactly.
 begin;
 \ir helpers.psql
-select plan(38);
+select plan(39);
 
 -- For looking at the queue as the owner.
 create temporary view yusuf_messages as
@@ -175,6 +175,11 @@ select is(pg_temp.queued('absence_correction'), 0::bigint,
 select pg_temp.be_owner();
 select is((select array_agg(distinct send_after) from yusuf_messages where kind = 'absence'),
   array['infinity'::timestamptz], 'excused while the alert is being sent: the alert is never tried again');
+select pg_temp.sign_in('teacher_a');
+select pg_temp.mark('yusuf', 'absent');
+select pg_temp.be_owner();
+select is((select array_agg(distinct send_after) from yusuf_messages where kind = 'absence'),
+  array[now() + interval '2 minutes'], 'absent again after an excused alert was stopped: parents are alerted after all');
 
 -- Late and present send nothing by themselves.
 select pg_temp.sign_in('teacher_a');
