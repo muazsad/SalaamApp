@@ -80,7 +80,7 @@ function StepButton({ icon, accessibilityLabel, disabled, onPress, wide, fill }:
       style={({ pressed }) => [
         styles.button,
         wide && styles.wide,
-        fill && styles.fill,
+        fill && (wide ? styles.fillWide : styles.fill),
         disabled && styles.disabled,
         pressed && styles.pressed,
       ]}>
@@ -106,6 +106,7 @@ const styles = StyleSheet.create({
   },
   wide: { minWidth: touch.target * 2.5 },
   fill: { flexGrow: 1 },
+  fillWide: { flexGrow: 3 },
   disabled: { backgroundColor: colors.paper },
   pressed: { opacity: 0.7 },
 });
