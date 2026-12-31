@@ -1,0 +1,259 @@
+import { useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
+import { Question } from '@/components/Question';
+import { ResultPicker } from '@/components/ResultPicker';
+import { useStacked } from '@/components/useStacked';
+import { dayText } from '@/lib/dates';
+import { colors, spacing } from '@/theme';
+
+import {
+  asksForDate,
+  edit,
+  isChanged,
+  juzChoices,
+  mayBeFinished,
+  missing,
+  recited,
+  saveInput,
+  startDraft,
+  whatNext,
+  withFirstPage,
+  type Draft,
+  type FormFor,
+} from '../form';
+import type { LessonChange } from '../hooks';
+import { recordOf } from '../lesson';
+import { changesNext, nextAfterDelete } from '../next';
+import type { Part } from '../types';
+import { RESULT_WORDS } from '../wording';
+import { DetailsPanel, DetailsRow } from './Details';
+import { NextSheet, TestSheet } from './NextSheet';
+import { Pages } from './Pages';
+import { PartTabs } from './PartTabs';
+import { Quarters } from './Quarters';
+import { SabaqPortion } from './SabaqPortion';
+
+type Props = {
+  form: FormFor;
+  /** The tabs. Empty for a juz test, which is not part of the daily lesson. */
+  parts: readonly Part[];
+  /** What was just saved, when there is no room for it at the top of the screen. */
+  notice: string | null;
+  /** Sends a change. Answers false when it did not get through. */
+  send: (change: LessonChange) => Promise<boolean>;
+  sending: boolean;
+  /** The change that did not get through, until another one does. */
+  failed: LessonChange['do'] | null;
+  onEdited: (edited: boolean) => void;
+  onPart: (part: Part) => void;
+  onAddSecondDhor: (() => void) | null;
+  onRemoveSecondDhor: (() => void) | null;
+  onSaved: (outcome: { finished: number | null }) => void;
+  onDeleted: () => void;
+};
+
+/** One part of one student's lesson. The lower half is the same for every kind, in the same place. */
+export function RecordForm({ form, parts, notice, send, sending, failed, onEdited, onPart, onAddSecondDhor, onRemoveSecondDhor, onSaved, onDeleted }: Props) {
+  const { student, part, day, today } = form;
+  const [opened] = useState(() => startDraft(form));
+  const [draft, setDraft] = useState(opened);
+  const [details, setDetails] = useState(false);
+  const [sheet, setSheet] = useState<'next' | 'date' | 'delete' | 'book' | null>(null);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const oneScroll = useOneScroll();
+
+  const record = recordOf(student, part);
+  const edited = isChanged(opened, draft);
+  const next = whatNext(form, draft);
+  const lacks = missing(part, draft);
+
+  const change = (changed: Draft) => {
+    setDraft(changed);
+    onEdited(isChanged(opened, changed));
+  };
+
+  const save = async (final: Draft) => {
+    const input = saveInput(form, final);
+    if (input === null) return;
+    if (await send({ do: 'save', input })) onSaved({ finished: mayBeFinished(form, final) ? final.juz : null });
+  };
+
+  const pressSave = () => {
+    if (next.state === 'ask') setSheet('next');
+    else if (asksForDate(next) && draft.ownNext === null) setSheet('date');
+    else void save(draft);
+  };
+
+  const remove = async () => {
+    setSheet(null);
+    const deleted = recited(part, opened);
+    const putBack = deleted !== null && changesNext(day, today) ? nextAfterDelete(deleted) : null;
+    if (await send({ do: 'delete', studentId: student.id, part, putBack })) onDeleted();
+  };
+
+  const heading = (
+    <View style={styles.heading}>
+      {notice !== null && (
+        <AppText variant="label" color={colors.quiet} accessibilityLiveRegion="polite">
+          {notice}
+        </AppText>
+      )}
+      <AppText variant="studentName" weight="semibold" accessibilityRole="header">
+        {student.full_name}
+      </AppText>
+      {day !== today && (
+        <AppText variant="label" weight="medium" color={colors.pen}>
+          {`Earlier day: ${dayText(day)}`}
+        </AppText>
+      )}
+      {part.kind === 'juz_test' ? (
+        <AppText variant="heading" color={colors.quiet}>
+          Juz test
+        </AppText>
+      ) : (
+        <PartTabs student={student} parts={parts} current={part} onChoose={onPart} />
+      )}
+    </View>
+  );
+
+  const booked = part.kind === 'juz_test' ? student.next.find(({ kind }) => kind === 'juz_test') : undefined;
+  const upper = (
+    <>
+      {record !== null && (
+        <AppText variant="label" color={colors.quiet}>
+          {`Already recorded: ${RESULT_WORDS[record.result].teachers}. Change it here, or delete it below.`}
+        </AppText>
+      )}
+      {booked?.due_on && record === null && (
+        <AppText variant="label" color={colors.quiet}>
+          {`Booked: Juz ${booked.juz}, ${dayText(booked.due_on)}`}
+        </AppText>
+      )}
+      {part.kind === 'sabaq' && <SabaqPortion student={student} draft={draft} onChange={change} />}
+      {part.kind === 'sabaq_para' && (
+        <Pages
+          juz={draft.juz}
+          from={draft.page_from}
+          to={draft.page_to}
+          emptyLast="Enter"
+          onJuz={(juz) => change(edit(draft, { juz }))}
+          onFrom={(page) => change(edit(draft, withFirstPage(draft, page)))}
+          onTo={(page_to) => change(edit(draft, { page_to }))}
+        />
+      )}
+      {(part.kind === 'dhor' || part.kind === 'juz_test') && (
+        <Quarters juz={draft.juz} quarters={draft.quarters} choices={juzChoices(form)} onChange={(portion) => change(edit(draft, portion))} />
+      )}
+      {onAddSecondDhor && <Button kind="plain" label="Add a second dhor" onPress={onAddSecondDhor} />}
+      {onRemoveSecondDhor && <Button kind="plain" label="Stop the second dhor" onPress={onRemoveSecondDhor} />}
+      {part.kind === 'juz_test' && day === today && record === null && draft.result === null && (
+        <Button kind="plain" label={booked ? 'Change the booking' : 'Book a test for another day'} onPress={() => setSheet('book')} />
+      )}
+      {record !== null && <Button kind="plain" label="Delete this record" onPress={() => setSheet('delete')} />}
+      {details && <DetailsPanel next={next} draft={draft} onChange={change} onChangeNext={() => setSheet('next')} />}
+    </>
+  );
+
+  const label = sending ? 'Saving' : (lacks ?? (next.state === 'ask' ? 'Choose what is next' : failed === 'save' ? 'Retry' : record && !edited ? 'Saved' : 'Save'));
+  const lower = (
+    <View style={styles.lower}>
+      <DetailsRow next={next} draft={draft} open={details} onPress={() => setDetails(!details)} />
+      <ResultPicker value={draft.result} onChange={(result) => change(edit(draft, { result }))} />
+      {failed && (
+        <AppText accessibilityRole="alert" weight="medium">
+          {`Not ${failed === 'delete' ? 'deleted' : 'saved'}. Check the connection and try again.`}
+        </AppText>
+      )}
+      <Button label={label} disabled={sending || lacks !== null || (record !== null && !edited)} onPress={pressSave} />
+    </View>
+  );
+
+  return (
+    <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
+      {!oneScroll && <View style={styles.fixed}>{heading}</View>}
+      <ScrollView
+        ref={scroller}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        // Opening the details brings them into view, just above their row.
+        onContentSizeChange={() => details && !oneScroll && scroller.current?.scrollToEnd({ animated: true })}>
+        {oneScroll && heading}
+        {upper}
+        {oneScroll && lower}
+      </ScrollView>
+      {!oneScroll && <View style={styles.fixedLower}>{lower}</View>}
+
+      {sheet === 'next' && (
+        <NextSheet
+          form={form}
+          draft={draft}
+          next={next.state === 'set' ? next.next : null}
+          onChoose={(ownNext) => {
+            change(edit(draft, { ownNext }));
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'date' && (
+        <TestSheet
+          form={form}
+          juz={draft.juz}
+          dueOn={null}
+          again
+          onChoose={(ownNext) => {
+            const dated = edit(draft, { ownNext });
+            change(dated);
+            setSheet(null);
+            void save(dated);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'book' && (
+        <TestSheet
+          form={form}
+          juz={draft.juz}
+          dueOn={booked?.due_on ?? null}
+          onChoose={async (test) => {
+            setSheet(null);
+            if (await send({ do: 'book', studentId: student.id, test })) onSaved({ finished: null });
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'delete' && (
+        <Question
+          title="Delete this record?"
+          message={changesNext(day, today) ? 'The same portion will be next again.' : 'What is next does not change.'}
+          yes="Delete"
+          no="Keep it"
+          onYes={() => void remove()}
+          onNo={() => setSheet(null)}
+        />
+      )}
+    </View>
+  );
+}
+
+const LOWER_NEEDS = 600; // in normal-size text: room for the lower half and a few rows above it
+
+/** With large text or a very short screen everything scrolls together, so that nothing is squeezed. */
+export function useOneScroll(): boolean {
+  const { height, fontScale } = useWindowDimensions();
+  const stacked = useStacked();
+  return stacked || height / fontScale < LOWER_NEEDS;
+}
+
+const styles = StyleSheet.create({
+  form: { flex: 1 },
+  fixed: { paddingHorizontal: spacing.l, paddingBottom: spacing.s },
+  heading: { gap: spacing.s },
+  scroll: { flex: 1 },
+  content: { paddingHorizontal: spacing.l, paddingVertical: spacing.s, gap: spacing.l },
+  fixedLower: { paddingHorizontal: spacing.l, paddingVertical: spacing.m, borderTopWidth: 1, borderColor: colors.rule },
+  lower: { gap: spacing.s },
+});

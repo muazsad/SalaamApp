@@ -30,3 +30,13 @@ export function addDays(day: Day, days: number): Day {
 export function daysBetween(from: Day, to: Day): number {
   return (Date.parse(to) - Date.parse(from)) / MS_PER_DAY; // both are midnight UTC, so always whole
 }
+
+/** 1 for Monday to 7 for Sunday, as in `school_settings.school_days`. */
+export const weekday = (day: Day): number => new Date(day).getUTCDay() || 7;
+
+/** "Wednesday 30 December" */
+export function dayText(day: Day): string {
+  const date = new Date(day); // midnight UTC, so it is read back in UTC
+  const name = (part: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { ...part, timeZone: 'UTC' }).format(date);
+  return `${name({ weekday: 'long' })} ${date.getUTCDate()} ${name({ month: 'long' })}`;
+}

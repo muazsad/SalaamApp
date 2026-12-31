@@ -1,4 +1,4 @@
-import { addDays, daysBetween, schoolToday } from './dates';
+import { addDays, dayText, daysBetween, schoolToday, weekday } from './dates';
 
 const NEW_YORK = 'America/New_York';
 
@@ -37,4 +37,10 @@ test('counting days is not thrown off by months, leap days or the clocks changin
   expect(daysBetween('2027-03-13', '2027-03-15')).toBe(2);
   expect(daysBetween('2027-11-06', '2027-11-08')).toBe(2);
   expect(daysBetween('2027-01-06', '2027-01-06')).toBe(0);
+});
+
+test('days in words, and the number of the weekday', () => {
+  expect(dayText('2027-01-06')).toBe('Wednesday 6 January');
+  expect(dayText('2026-12-31')).toBe('Thursday 31 December');
+  expect([weekday('2026-12-28'), weekday('2027-01-03')]).toEqual([1, 7]); // Monday, Sunday
 });

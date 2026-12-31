@@ -68,6 +68,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   thirdButton: { flex: 1 },
-  wideButton: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  wideButton: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', gap: spacing.s },
   pressed: { opacity: 0.7 },
 });

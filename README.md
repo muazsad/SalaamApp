@@ -36,6 +36,18 @@ Expo Go must support the app's Expo SDK, which is 58. An iPhone can only have th
 npx supabase start && npx supabase status -o env --override-name api.url=EXPO_PUBLIC_SUPABASE_URL --override-name auth.publishable_key=EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY | grep EXPO_PUBLIC > .env.local
 ```
 
+## Try the lesson screens
+
+A teacher or an admin who signs in lands on a practice class of 15 made-up students, already filled in with a few weeks of lessons. It is not connected to the database yet, so that a teacher can try the screens first. Nothing recorded there is sent anywhere, and no parent sees it: it stays in the phone's memory, and closing the app starts the class again. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved.
+
+To see a second class of 50, with the class picker and the search box:
+
+```sh
+EXPO_PUBLIC_PRACTICE=large npm run phone -- --clear
+```
+
+`src/features/recitations/api.ts` is the only file that knows the students are made up. That is where the database will be connected.
+
 ## Check the code
 
 ```sh
