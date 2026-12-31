@@ -12,11 +12,17 @@ import SignIn from '@/app/sign-in';
 import StaffLayout from '@/app/staff/_layout';
 import * as StaffTabs from '@/app/staff/(tabs)/_layout';
 import StaffHome from '@/app/staff/(tabs)/record/index';
+import StaffManage from '@/app/staff/(tabs)/manage/index';
 import StaffStudents from '@/app/staff/(tabs)/students/index';
 import StaffAttendance from '@/app/staff/attendance';
+import ManageLayout from '@/app/staff/manage/_layout';
+import ManagePeople from '@/app/staff/manage/people/index';
 import StaffStudent from '@/app/staff/students/[studentId]';
 import * as children from '@/features/children/api';
+import * as people from '@/features/people/api';
 import * as students from '@/features/students/api';
+
+import { Refused } from '@/lib/supabase';
 
 import * as api from './api';
 import { AppStack } from './components/AppStack';
@@ -25,10 +31,12 @@ import { type Me, SignInError } from './rules';
 
 jest.mock('./api');
 jest.mock('@/features/children/api');
+jest.mock('@/features/people/api');
 jest.mock('@/features/students/api');
 
 const server = jest.mocked(api);
 const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isAdmin: false, isParent: false };
+const ADMIN: Me = { ...TEACHER, isAdmin: true };
 const PARENT: Me = { fullName: 'Amina Example', email: 'parent01@example.com', staffName: null, isAdmin: false, isParent: true };
 const BOTH: Me = { fullName: 'Kareem Example', email: 'kareem@example.com', staffName: 'Ustadh Kareem', isAdmin: false, isParent: true };
 const NEITHER: Me = { ...TEACHER, staffName: null };
@@ -41,6 +49,7 @@ beforeEach(() => {
   lastView.forget();
   // What the screens show is not tested here.
   jest.mocked(children.getParentHome).mockReturnValue(new Promise(() => {}));
+  jest.mocked(people.getEveryone).mockReturnValue(new Promise(() => {}));
   jest.mocked(students.getSchool).mockReturnValue(new Promise(() => {}));
   server.isConnectedToDatabase.mockReturnValue(true);
   server.onUserChange.mockImplementation((callback) => {
@@ -66,6 +75,9 @@ const ROUTES = {
   'staff/(tabs)/_layout': StaffTabs,
   'staff/(tabs)/record/index': StaffHome,
   'staff/(tabs)/students/index': StaffStudents,
+  'staff/(tabs)/manage/index': StaffManage,
+  'staff/manage/_layout': ManageLayout,
+  'staff/manage/people/index': ManagePeople,
   'staff/students/[studentId]': StaffStudent,
   'staff/attendance': StaffAttendance,
   'parent/_layout': ParentLayout,
@@ -81,13 +93,14 @@ async function open(address: string, me: Me | null | 'signed out') {
 const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
-test.each(['/', '/staff/record', '/staff/students', '/staff/attendance?classId=class-1', '/parent/record', '/account'])(
+test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/manage/people', '/staff/attendance?classId=class-1', '/parent/record', '/account'])(
   'someone signed out who opens %s has to sign in',
   async (address) => {
     await open(address, 'signed out');
     await lands('/sign-in');
     expect(server.getMe).not.toHaveBeenCalled();
     expect(students.getSchool).not.toHaveBeenCalled();
+    expect(people.getEveryone).not.toHaveBeenCalled();
   },
 );
 
@@ -102,6 +115,11 @@ test.each([
   ['a parent', PARENT, '/staff/attendance?classId=class-1', '/parent/record'],
   ['a teacher', TEACHER, '/staff/students/yusuf', '/staff/students/yusuf'],
   ['a teacher', TEACHER, '/staff/attendance?classId=class-1', '/staff/attendance'],
+  ['an admin', ADMIN, '/', '/staff/record'],
+  ['an admin', ADMIN, '/staff/manage', '/staff/manage'],
+  ['an admin', ADMIN, '/staff/manage/people', '/staff/manage/people'],
+  ['a parent', PARENT, '/staff/manage', '/parent/record'],
+  ['a parent', PARENT, '/staff/manage/people', '/parent/record'],
   ['a parent', PARENT, '/parent/progress', '/parent/progress'],
   ['a teacher', TEACHER, '/parent/progress', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/', '/staff/record'],
@@ -128,6 +146,40 @@ test('a teacher made inactive is moved out of the staff view', async () => {
   await act(() => client.refetchQueries());
   expect(await screen.findByText('There is nothing here for you yet')).toBeOnTheScreen();
   expect(screen).toHavePathname('/');
+});
+
+test.each(['/staff/manage', '/staff/manage/people'])('a teacher who opens %s does not get to see or load it', async (address) => {
+  await open(address, TEACHER);
+  await lands('/staff/record');
+  expect(screen.queryByRole('tab', { name: 'Manage' })).toBeNull();
+  expect(people.getEveryone).not.toHaveBeenCalled();
+});
+
+test('an admin who is made an ordinary teacher is moved out of Manage', async () => {
+  await open('/staff/manage/people', ADMIN);
+  await lands('/staff/manage/people');
+  server.getMe.mockResolvedValue(TEACHER);
+  await act(() => client.refetchQueries());
+  await lands('/staff/record');
+  expect(screen.queryByRole('tab', { name: 'Manage' })).toBeNull();
+});
+
+test('someone deletes their own account, but not without being asked, and the only admin cannot', async () => {
+  await open('/account', PARENT);
+  await press('Delete my account');
+  await press('Keep my account');
+  expect(server.deleteMyAccount).not.toHaveBeenCalled();
+
+  const sure = async () => {
+    await press('Delete my account');
+    await fireEvent.press((await screen.findAllByRole('button', { name: 'Delete my account' })).at(-1)!);
+  };
+  server.deleteMyAccount.mockRejectedValueOnce(new Refused('last_admin'));
+  await sure();
+  expect(await screen.findByText(/You are the only admin/)).toBeOnTheScreen();
+  server.deleteMyAccount.mockResolvedValue();
+  await sure();
+  await lands('/sign-in');
 });
 
 test('a teacher who is a parent can switch views, and the app remembers', async () => {

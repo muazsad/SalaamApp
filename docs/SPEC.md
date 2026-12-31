@@ -1271,6 +1271,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
   end if;
 ```
 
+`0003_keep_an_admin.sql` adds a trigger on `staff`. It refuses to delete the last active admin, or to make them inactive or an ordinary teacher, because nobody could add people or change anything after that.
+
 ---
 
 ## Appendix B: Quran index script

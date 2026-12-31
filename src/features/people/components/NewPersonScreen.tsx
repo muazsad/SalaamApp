@@ -50,7 +50,7 @@ function NewPersonForm({ title, role, childId, everyone, today }: Props & Manage
   const read = readDetails(draft, { email: isTeacher });
   const lacks = isTeacher
     ? tidyName(draft.display_name) === '' && 'Enter the name that parents see'
-    : draft.child_ids.length === 0 && 'Choose the children';
+    : draft.child_ids.length === 0 && 'No child is chosen yet';
 
   const send = () => {
     setTried(true);

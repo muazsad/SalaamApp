@@ -1,0 +1,308 @@
+// Goes through Manage the way an admin does, in the real routes, with a school that lives in this
+// file. The first test is the "Done when" of Phase 6.
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { Share } from 'react-native';
+
+import * as auth from '@/features/auth/api';
+import { queryClient } from '@/lib/query';
+import { Refused } from '@/lib/supabase';
+
+import * as api from './api';
+import type { Everyone, Person } from './types';
+
+jest.mock('@/features/auth/api');
+jest.mock('./api');
+jest.mock('expo-network', () => ({ getNetworkStateAsync: async () => ({ isConnected: true }) }));
+
+const server = jest.mocked(api);
+const ME: Person = {
+  id: 'me',
+  full_name: 'Salma Example',
+  email: 'admin@example.com',
+  phone: null,
+  staff: { display_name: 'Ustadha Salma', is_admin: true, is_active: true, class_ids: [] },
+  child_ids: [],
+  messages_on: false,
+};
+const EMPTY: Everyone = {
+  me: 'me',
+  settings: { school_name: 'Made-up School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 },
+  classes: [],
+  students: [],
+  people: [ME],
+};
+let school: Everyone;
+const change = (id: string, changes: Partial<Person>) => {
+  school = { ...school, people: school.people.map((one) => (one.id === id ? { ...one, ...changes } : one)) };
+};
+const NO_CONNECTION = new Error('no connection');
+const NOT_SAVED = 'Not saved. Check the connection and try again.';
+
+const find = (name: string | RegExp, role = 'button') => waitFor(() => screen.getAllByRole(role, { name }).at(-1)!);
+const tap = async (name: string | RegExp, role = 'button') => fireEvent.press(await find(name, role));
+const type = async (label: string, text: string) => fireEvent.changeText((await screen.findAllByLabelText(label)).at(-1)!, text);
+const sees = async (text: string | RegExp) => waitFor(() => expect(screen.getAllByText(text).length).toBeGreaterThan(0));
+
+async function open(address: string) {
+  await renderRouter('./src/app', { initialUrl: address });
+}
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-12-30T17:00:00Z'), advanceTimers: true });
+  jest.clearAllMocks();
+  queryClient.clear();
+  school = EMPTY;
+  jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
+  jest.mocked(auth.onUserChange).mockReturnValue(() => {});
+  jest.mocked(auth.getUserId).mockResolvedValue('me');
+  jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Salma Example', email: 'admin@example.com', staffName: 'Ustadha Salma', isAdmin: true, isParent: false });
+  server.getEveryone.mockImplementation(async () => school);
+  server.saveClass.mockImplementation(async (id, name) => {
+    school = { ...school, classes: [...school.classes.filter((one) => one.id !== id), { id, name }] };
+  });
+  server.saveStudent.mockImplementation(async (student) => {
+    school = { ...school, students: [...school.students.filter(({ id }) => id !== student.id), { left_on: null, ...student }] };
+  });
+  server.addPerson.mockImplementation(async ({ details, staff, child_ids }) => {
+    const id = `person-${school.people.length}`;
+    school = { ...school, people: [...school.people, { id, ...details, staff: staff && { ...staff, is_active: true }, child_ids, messages_on: false }] };
+    return id;
+  });
+});
+afterEach(() => jest.useRealTimers());
+
+/** A school with one class, a student and a parent. */
+const SMALL: Everyone = {
+  ...EMPTY,
+  classes: [{ id: 'a', name: 'Class A' }, { id: 'b', name: 'Class B' }],
+  students: [{ id: 'yusuf', full_name: 'Yusuf Example', class_id: 'a', left_on: null }],
+  people: [ME, { id: 'amina', full_name: 'Amina Example', email: 'amina@example.com', phone: null, staff: null, child_ids: ['yusuf'], messages_on: true }],
+};
+
+test('an admin sets up a class, a teacher, two students and their parents using only the app', async () => {
+  await open('/staff/record');
+  await tap('Manage', 'tab');
+  await sees(/add a class first/);
+  await tap(/^Classes/);
+  await tap('Add a class');
+  expect(await find('Enter the name of the class')).toBeDisabled();
+  await type('Name of the class', ' Class A ');
+  await tap('Save the class');
+  await find('Class A, No teacher yet. 0 students');
+  await tap('Back');
+
+  await tap(/^People/);
+  await tap('Add a teacher');
+  await type('Full name', 'Bilal Example');
+  await type('Email', 'Bilal@Example.com');
+  await type('Name that parents see', 'Ustadh Bilal');
+  await tap('Class A');
+  await tap('Add the teacher');
+  await sees('Teaches Class A');
+  await tap('Back');
+  await tap('Back');
+
+  await tap(/^Students/);
+  for (const name of ['Yusuf Example', 'Safiya Example']) {
+    await tap('Add a student');
+    await type('Name of the student', name); // the only class is chosen already
+    await tap('Add the student');
+    await sees('Nobody gets messages about this student yet.');
+    if (name === 'Yusuf Example') await tap('Back');
+  }
+  await tap('Add a parent');
+  await type('Full name', 'Amina Example');
+  await type('Email', 'amina@example.com');
+  await type('Phone number, for texts', '(413) 555-0123');
+  await sees('Safiya Example'); // came along from the student's page
+  await tap('Change the children');
+  await tap('Yusuf Example, Class A');
+  await tap('Done');
+  await tap('Add the parent');
+  await sees('(413) 555-0123');
+
+  const [classA] = school.classes;
+  expect(server.addPerson.mock.calls.map(([person]) => person)).toEqual([
+    { details: { full_name: 'Bilal Example', email: 'bilal@example.com', phone: null }, staff: { display_name: 'Ustadh Bilal', is_admin: false, class_ids: [classA.id] }, child_ids: [] },
+    { details: { full_name: 'Amina Example', email: 'amina@example.com', phone: '+14135550123' }, staff: null, child_ids: expect.arrayContaining(school.students.map(({ id }) => id)) },
+  ]);
+  expect(school.students.map(({ full_name, class_id }) => [full_name, class_id])).toEqual([['Yusuf Example', classA.id], ['Safiya Example', classA.id]]);
+
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  await tap('Share invitation');
+  expect(share.mock.calls[0][0]).toEqual({ message: expect.stringContaining('Sign in with this email: amina@example.com') });
+});
+
+test('what is wrong with a new person is said at once, and whose email it already is', async () => {
+  school = SMALL;
+  await open('/staff/manage/people/new?role=parent&childId=yusuf');
+  await type('Phone number, for texts', '12');
+  await tap('Add the parent');
+  await sees('Enter a name.');
+  await sees('Enter ten digits, or a plus and the country code first.');
+  expect(server.addPerson).not.toHaveBeenCalled();
+
+  server.addPerson.mockRejectedValueOnce(new Refused('email_taken'));
+  await type('Full name', 'Another Example');
+  await type('Phone number, for texts', '');
+  await type('Email', 'Amina@example.com');
+  await tap('Add the parent');
+  await sees(/^Amina Example already has this email\./);
+  expect((await screen.findAllByDisplayValue('Another Example')).length).toBe(1);
+  await tap('Back');
+  await tap('Leave');
+  await find('People', 'header');
+});
+
+test('a student is renamed and moved, and a save that failed keeps what was entered', async () => {
+  school = SMALL;
+  await open('/staff/manage/students/yusuf');
+  server.saveStudent.mockRejectedValueOnce(NO_CONNECTION);
+  await type('Name of the student', 'Yusuf  Ahmed ');
+  await tap('Class B');
+  await tap('Save');
+  await sees(NOT_SAVED);
+  await tap('Save');
+  await find('Yusuf Ahmed', 'header');
+  expect(server.saveStudent).toHaveBeenLastCalledWith({ id: 'yusuf', full_name: 'Yusuf Ahmed', class_id: 'b' }, false);
+  expect(await find('Saved')).toBeDisabled();
+});
+
+test('a student is marked as left, and comes back', async () => {
+  school = SMALL;
+  server.setLeft.mockImplementation(async (_id, left_on) => {
+    school = { ...school, students: [{ ...school.students[0], left_on }] };
+  });
+  await open('/staff/manage/students/yusuf');
+  await tap('Mark as left');
+  await sees(/^Marked as left on Wednesday 30 December\./);
+  expect(server.setLeft).toHaveBeenLastCalledWith('yusuf', '2026-12-30');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Back at the school' })).toBeEnabled()); // the save is over
+  await tap('Back');
+  await sees('Left the school (1)');
+  await tap('Yusuf Example, Amina Example');
+  await tap('Back at the school');
+  await find('Mark as left');
+  expect(server.setLeft).toHaveBeenLastCalledWith('yusuf', null);
+});
+
+test('deleting a student asks twice, and either no keeps every record', async () => {
+  school = SMALL;
+  server.deleteStudent.mockImplementation(async () => {
+    school = { ...school, students: [] };
+  });
+  await open('/staff/manage/students/yusuf');
+  await tap('Delete for good');
+  await tap('Keep the student');
+  await tap('Delete for good');
+  await tap('Delete for good'); // the first question
+  await sees('Are you sure?');
+  await tap('Keep the student');
+  expect(server.deleteStudent).not.toHaveBeenCalled();
+
+  await tap('Delete for good');
+  await tap('Delete for good');
+  await tap('Yes, delete every record');
+  await sees('There are no students yet.');
+  expect(server.deleteStudent).toHaveBeenCalledWith('yusuf');
+});
+
+test('a parent becomes a teacher too, stops teaching, and is removed', async () => {
+  school = SMALL;
+  server.saveStaff.mockImplementation(async (id, staff) => change(id, { staff }));
+  server.removePerson.mockImplementation(async (id) => {
+    school = { ...school, people: school.people.filter((one) => one.id !== id) };
+    return id;
+  });
+  await open('/staff/manage/people/amina');
+  await sees('Messages on');
+  await tap('Make this person a teacher');
+  await type('Name that parents see', 'Ustadha Amina');
+  await tap('Class B');
+  await tap('Make this person a teacher');
+  await sees('Teaches Class B');
+  expect(server.saveStaff).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true, class_ids: ['b'] }, { add: ['b'], remove: [] });
+
+  await tap('Change the teaching');
+  await tap('Admin too, Sees every class, adds people, and changes the school');
+  await tap('Cancel');
+  await tap('Leave');
+  await tap('Change the teaching');
+  await tap('No, Closes the staff view for them');
+  await tap('Save the teaching');
+  await sees(/^Does not work at the school now/);
+  expect(school.people.find(({ id }) => id === 'amina')?.staff).toMatchObject({ is_admin: false, is_active: false });
+
+  await tap('Remove this login');
+  await tap('Remove the login');
+  await find('People', 'header');
+  expect(screen.queryByRole('button', { name: /^Amina/ })).toBeNull();
+});
+
+test('a parent without an email cannot become a teacher, and gets one first', async () => {
+  school = SMALL;
+  change('amina', { email: null, phone: '+14135550123' });
+  server.changeDetails.mockImplementation(async (id, details) => {
+    change(id, details);
+    return id;
+  });
+  await open('/staff/manage/people/amina');
+  await sees('Cannot sign in without an email.');
+  expect(screen.queryByRole('button', { name: 'Share invitation' })).toBeNull();
+  await tap('Make this person a teacher');
+  expect(await find('Add an email first')).toBeDisabled();
+  await tap('Cancel');
+  await tap('Change the name or contact');
+  await type('Email', 'amina@example.com');
+  await tap('Save the changes');
+  await find('Share invitation');
+  expect(server.changeDetails).toHaveBeenCalledWith('amina', { full_name: 'Amina Example', email: 'amina@example.com', phone: '+14135550123' });
+});
+
+test('admins cannot take their own access away here', async () => {
+  school = SMALL;
+  await open('/staff/manage/people/me');
+  await sees(/^This is you\./);
+  expect(screen.queryByRole('button', { name: 'Remove this login' })).toBeNull();
+  await tap('Change the teaching');
+  await find('Class A');
+  expect(screen.queryByRole('button', { name: 'Teacher only' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
+});
+
+test('the school settings are changed, but not to a school without a day', async () => {
+  school = SMALL;
+  await open('/staff/manage/school');
+  for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday']) await tap(day);
+  expect(await find('Choose the school days')).toBeDisabled();
+  await tap('Sunday');
+  await tap("The day's record goes out at, one less");
+  await sees('4:45 pm');
+  await tap('Minutes before parents are told of an absence, one more');
+  await tap('Central');
+  await tap('Save the settings');
+  await waitFor(() => expect(server.saveSettings).toHaveBeenCalledWith({ ...EMPTY.settings, school_days: [7], daily_message_at: '16:45:00', absence_alert_minutes: 61, time_zone: 'America/Chicago' }));
+  await find('Manage', 'header');
+});
+
+test('a class name that is taken is not saved, and leaving asks first', async () => {
+  school = SMALL;
+  await open('/staff/manage/classes/b');
+  server.saveClass.mockRejectedValueOnce(new Refused('name_taken'));
+  await type('Name of the class', 'Class A');
+  await tap('Ustadha Salma, Salma Example');
+  await tap('Save the class');
+  await sees('There is already a class with this name.');
+  expect(server.saveClass).toHaveBeenCalledWith('b', 'Class A', { add: ['me'], remove: [] });
+  await tap('Back');
+  await tap('Leave');
+  await find('Class B, No teacher yet. 0 students');
+});
+
+test('a load that fails offers to try again, and what is gone says so', async () => {
+  server.getEveryone.mockRejectedValueOnce(NO_CONNECTION).mockRejectedValueOnce(NO_CONNECTION);
+  await open('/staff/manage/people/nobody');
+  expect(await screen.findByText(/^Could not load the school\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
+  await tap('Try again');
+  await sees('This login is not there any more.');
+});

@@ -131,11 +131,10 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
           edited={form.edited}
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
-          onSave={() =>
-            save.mutate([{ id: student.id, full_name: tidyName(form.draft.name), class_id: form.draft.classId ?? student.class_id }, false], {
-              onSuccess: form.saved,
-            })
-          }
+          onSave={() => {
+            const now = { name: tidyName(form.draft.name), classId: form.draft.classId ?? student.class_id };
+            save.mutate([{ id: student.id, full_name: now.name, class_id: now.classId }, false], { onSuccess: () => form.saved(now) });
+          }}
         />
       </Card>
       <Parents student={student} people={everyone.people} />

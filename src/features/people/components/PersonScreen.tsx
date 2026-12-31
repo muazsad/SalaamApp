@@ -83,7 +83,7 @@ function PersonPage({ person, everyone, today }: ManageProps & { person: Person 
             {person.email === null && <AppText>Cannot sign in without an email.</AppText>}
             <AppText color={colors.quiet}>{messagesText(person)}</AppText>
             {person.email !== null && !isMe && <ShareInvitation school={everyone.settings.school_name} email={person.email} />}
-            {changeButton('details', 'Change the contact details')}
+            {changeButton('details', 'Change the name or contact')}
           </>
         )}
       </Card>
@@ -177,7 +177,7 @@ function DetailsForm({ person, people, onEdited, onSaving, onClose, onSaved }: F
         <AppText>From now on they sign in with the new email. A phone that is signed in with the old one is signed out within an hour.</AppText>
       )}
       <SaveArea
-        label="Save the contact details"
+        label="Save the changes"
         edited={form.edited}
         saving={save.isPending}
         problem={save.error && notSaved(save.error, { people, typed: details ?? undefined })}

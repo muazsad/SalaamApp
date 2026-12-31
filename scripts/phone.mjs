@@ -50,7 +50,19 @@ if (needsSchool.text === 't') supabase('db', 'reset'); // loads the made-up scho
 const status = run('npx', ['supabase', 'status', '--output', 'json']);
 const key = status.ok && JSON.parse(status.text).PUBLISHABLE_KEY;
 if (!key) stop('The local database did not start. Run "npx supabase start" to see why.');
-await reloadEmailTemplate('http://127.0.0.1:54321');
+const api = 'http://127.0.0.1:54321';
+await reloadEmailTemplate(api);
+
+// The first call to a function downloads the packages it needs, so make it now and not on the phone.
+// Without a login it answers 401, which means that it runs.
+const functions = await Promise.all(
+  ['manage-people', 'delete-my-account'].map((name) =>
+    fetch(`${api}/functions/v1/${name}`, { method: 'POST', headers: { apikey: key } }).then(({ status }) => status === 401, () => false),
+  ),
+);
+if (functions.includes(false)) {
+  console.error('\nThe server functions did not start, so adding people and deleting an account will not work. To see why:\n  docker logs supabase_edge_runtime_controlpad\n');
+}
 
 console.log(`
 The database is ready. Sign in on the phone with one of these made-up emails:

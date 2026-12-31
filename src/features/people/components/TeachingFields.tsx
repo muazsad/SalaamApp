@@ -21,12 +21,14 @@ export function TeachingFields({ draft, onChange, classes, isMe = false }: Props
     <>
       <Field
         label="Name that parents see"
-        placeholder="Such as Ustadh Kareem"
         value={draft.display_name}
         onChangeText={(display_name) => onChange({ display_name })}
         maxLength={MAX_NAME}
         autoCorrect={false}
       />
+      <AppText variant="label" color={colors.quiet}>
+        Such as Ustadh Kareem.
+      </AppText>
       <FormPart title="Classes">
         {classes.length === 0 && <AppText>There are no classes yet. You can add one under Classes, and choose the teacher there.</AppText>}
         <Choices

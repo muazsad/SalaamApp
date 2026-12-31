@@ -54,7 +54,10 @@ export function useDraft<Draft extends object>(start: () => Draft, onEdited?: (e
       setDraft(changed);
       onEdited?.(isChanged(opened, changed));
     },
-    /** After a save, for a form that stays open. */
-    saved: () => setOpened(draft),
+    /** After a save, for a form that stays open: what it holds now is what was saved. */
+    saved: (now: Draft) => {
+      setOpened(now);
+      setDraft(now);
+    },
   };
 }

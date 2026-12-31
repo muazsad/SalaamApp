@@ -53,9 +53,11 @@ let before: Awaited<ReturnType<typeof everything>>;
 const removeLogin = (id: string) => realFetch(`${url}/auth/v1/admin/users/${id}`, { method: 'DELETE', headers: { apikey: process.env.LOCAL_SECRET_KEY ?? '' } });
 
 beforeAll(async () => {
+  // The first call to a function downloads the packages it needs.
+  await Promise.all(['manage-people', 'delete-my-account'].map((name) => realFetch(`${url}/functions/v1/${name}`, { method: 'POST' })));
   await startWatching();
   before = await everything();
-});
+}, 60_000);
 /** Everything a test added goes again, by its name. */
 afterEach(async () => {
   for (const { id, email, phone } of await logins()) if (email.startsWith('new-') || phone.startsWith('141355509')) await removeLogin(id);
@@ -238,13 +240,17 @@ describe('changing someone', () => {
   test('a new email moves the login to it, and signs out whoever used the old one', async () => {
     await signIn('admin@example.com');
     const id = await people.addPerson(parentOf('Mover', [YUSUF]));
-    await signIn('new-mover@example.com');
-    const oldSession = (await supabase.auth.getSession()).data.session?.refresh_token ?? '';
-    await signIn('admin@example.com');
+    // Another phone, which stays signed in with the old email.
+    const { email_otp } = await asServer<{ email_otp: string }>('/auth/v1/admin/generate_link', 'POST', { type: 'magiclink', email: 'new-mover@example.com' });
+    const phone = (path: string, body: object) =>
+      realFetch(`${url}/auth/v1/${path}`, { method: 'POST', headers: { apikey: publicKey }, body: JSON.stringify(body) }).then((answer) => answer.json());
+    const { refresh_token } = await phone('verify', { type: 'email', email: 'new-mover@example.com', token: email_otp });
+    const stillIn = await phone('token?grant_type=refresh_token', { refresh_token });
+    expect(stillIn.refresh_token).toEqual(expect.any(String));
     await people.changeDetails(id, { full_name: 'Renamed New', email: 'new-moved@example.com', phone: null });
     expect(await personNow(id)).toMatchObject({ full_name: 'Renamed New', email: 'new-moved@example.com', child_ids: [YUSUF] });
     expect((await logins()).find((one) => one.id === id)?.email).toBe('new-moved@example.com');
-    expect((await supabase.auth.refreshSession({ refresh_token: oldSession })).error).not.toBeNull();
+    expect(await phone('token?grant_type=refresh_token', { refresh_token: stillIn.refresh_token })).toMatchObject({ code: 400 });
     await signIn('new-moved@example.com');
     expect(await getUserId()).toBe(id);
   });
