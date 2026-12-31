@@ -1,0 +1,84 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect } from 'react';
+
+import * as api from './api';
+import { lastView } from './lastView';
+import { homeView, type Me, type View, viewsFor } from './rules';
+
+const USER = ['user'] as const;
+const ONE_MINUTE = 60 * 1000;
+
+/** Keeps the app in step with who is signed in. Used once, by the root layout. */
+export function useFollowUser(): void {
+  const client = useQueryClient();
+  useEffect(
+    () =>
+      api.onUserChange((userId) => {
+        if (userId === client.getQueryData(USER)) return;
+        client.setQueryData(USER, userId);
+        // Nothing that one person loaded may be left for the next.
+        client.removeQueries({ predicate: (query) => query.queryKey[0] !== USER[0] });
+        if (userId === null) lastView.forget();
+      }),
+    [client],
+  );
+}
+
+function useUserId() {
+  // useFollowUser keeps this up to date, so it is only asked for once.
+  return useQuery({ queryKey: USER, queryFn: api.getUserId, staleTime: Infinity, gcTime: Infinity });
+}
+
+/** The signed-in person. It is checked again every minute, so a teacher made inactive is let out. */
+export function useMe() {
+  const userId = useUserId().data ?? null;
+  return useQuery({
+    queryKey: ['me', userId],
+    queryFn: () => (userId === null ? null : api.getMe(userId)),
+    enabled: userId !== null,
+    refetchInterval: ONE_MINUTE,
+  });
+}
+
+export type Access =
+  | { status: 'no_database' }
+  | { status: 'loading' }
+  | { status: 'failed'; retry: () => void }
+  | { status: 'signed_out' }
+  | { status: 'signed_in'; me: Me | null };
+
+/** What the root layout needs to know before it can open any screen. */
+export function useAccess(): Access {
+  const user = useUserId();
+  const me = useMe();
+  if (!api.isConnectedToDatabase()) return { status: 'no_database' };
+  if (user.data === undefined) {
+    return user.isError && !user.isFetching
+      ? { status: 'failed', retry: () => void user.refetch() }
+      : { status: 'loading' };
+  }
+  if (user.data === null) return { status: 'signed_out' };
+  if (me.data === undefined) {
+    return me.isError && !me.isFetching
+      ? { status: 'failed', retry: () => void me.refetch() }
+      : { status: 'loading' };
+  }
+  return { status: 'signed_in', me: me.data };
+}
+
+/** The view the app opens in, or null for a login that has none. */
+export function useHomeView() {
+  const me = useMe().data;
+  return me ? homeView(viewsFor(me), lastView.read()) : null;
+}
+
+/** Remembers the view someone is in, so that the app opens there next time. */
+export function useRememberView(view: View): void {
+  useFocusEffect(useCallback(() => void lastView.save(view), [view]));
+}
+
+export const useSendCode = () => useMutation({ mutationFn: api.sendCode });
+export const useSignInWithCode = () => useMutation({ mutationFn: api.signInWithCode });
+export const useSignInWithPassword = () => useMutation({ mutationFn: api.signInWithPassword });
+export const useSignOut = () => useMutation({ mutationFn: api.signOut });

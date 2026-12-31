@@ -2,11 +2,13 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Platform, useWindowDimensions } from 'react-native';
 
 const NAMES = {
+  account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
   tick: { ios: 'checkmark', android: 'check', web: 'check' },
   exclamation: { ios: 'exclamationmark', android: 'priority_high', web: 'priority_high' },
   repeat: { ios: 'arrow.counterclockwise', android: 'replay', web: 'replay' },
   plus: { ios: 'plus', android: 'add', web: 'add' },
   minus: { ios: 'minus', android: 'remove', web: 'remove' },
+  back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 type Props = { name: keyof typeof NAMES; color: string; size?: number };

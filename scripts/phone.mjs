@@ -1,0 +1,69 @@
+// Starts the local database and the app, so that a phone on the same Wi-Fi can use both.
+// Run it with `npm run phone`. Stop the app with Ctrl+C, and the database with `npx supabase stop`.
+import { spawnSync } from 'node:child_process';
+import { networkInterfaces } from 'node:os';
+
+import { reloadEmailTemplate } from './reload-email-template.mjs';
+
+// Parts of Supabase that the app does not use yet. Without them it starts faster.
+const NOT_NEEDED = 'studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime,edge-runtime';
+const COUNT_LOGINS = ['exec', 'supabase_db_controlpad', 'psql', '-U', 'postgres', '-Atc', 'select count(*) from auth.users'];
+
+function run(command, args, options = {}) {
+  const { status, stdout } = spawnSync(command, args, { encoding: 'utf8', ...options });
+  return { ok: status === 0, text: stdout?.trim() ?? '' };
+}
+
+function stop(message) {
+  console.error(`\n${message}\n`);
+  process.exit(1);
+}
+
+function supabase(...args) {
+  if (!run('npx', ['supabase', ...args], { stdio: ['ignore', 'ignore', 'inherit'] }).ok) {
+    stop(`"npx supabase ${args.join(' ')}" did not work. What it said is above.`);
+  }
+}
+
+/** This computer's address on the Wi-Fi. A Mac calls its Wi-Fi en0. */
+function wifiAddress() {
+  const all = Object.entries(networkInterfaces())
+    .filter(([name]) => !/^(docker|br-|veth|bridge|utun|vmnet)/.test(name))
+    .flatMap(([name, addresses]) => addresses.map((address) => ({ name, ...address })))
+    .filter(({ family, internal, address }) => family === 'IPv4' && !internal && !address.startsWith('169.254.'));
+  return (all.find(({ name }) => name === 'en0') ?? all[0])?.address;
+}
+
+if (!run('docker', ['info']).ok) stop('Docker is not running. Open Docker Desktop, wait until it says it is running, then try again.');
+const address = wifiAddress();
+if (!address) stop('This computer is not on a network. Join the same Wi-Fi as the phone, then try again.');
+
+console.log('Starting the local database. The first time, it downloads for a few minutes.');
+supabase('stop'); // keeps the data. A database that is already running would miss new settings.
+supabase('start', '--exclude', NOT_NEEDED);
+supabase('migration', 'up');
+if (run('docker', COUNT_LOGINS).text === '0') supabase('db', 'reset'); // loads the made-up school
+
+const status = run('npx', ['supabase', 'status', '--output', 'json']);
+const key = status.ok && JSON.parse(status.text).PUBLISHABLE_KEY;
+if (!key) stop('The local database did not start. Run "npx supabase start" to see why.');
+await reloadEmailTemplate('http://127.0.0.1:54321');
+
+console.log(`
+The database is ready. Sign in on the phone with one of these made-up emails:
+  maryam@example.com    a teacher
+  parent01@example.com  a parent
+  kareem@example.com    a teacher who is also a parent
+  admin@example.com     an admin
+The code arrives in the test inbox: http://127.0.0.1:54324 on this computer, or http://${address}:54324 on the phone.
+`);
+
+const app = spawnSync('npx', ['expo', 'start', ...process.argv.slice(2)], {
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    EXPO_PUBLIC_SUPABASE_URL: `http://${address}:54321`,
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
+  },
+});
+process.exitCode = app.status ?? 1;

@@ -4,12 +4,15 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "@tanstack/react-query": "^5.109.0",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.18",
     "expo-router": "~58.1.2",
     "expo-splash-screen": "~58.0.16",
+    "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
@@ -21,7 +24,8 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.3"
+    "react-native-worklets": "0.13.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.2.0",
@@ -38,6 +42,7 @@
   },
   "scripts": {
     "start": "expo start",
+    "phone": "node scripts/phone.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
@@ -46,6 +51,7 @@
     "test": "jest",
     "check": "npm run types && npm run lint && npm test",
     "db:test": "supabase test db",
+    "auth:test": "node --test supabase/checks/sign-in.mjs",
     "db:types": "supabase gen types --schema public > src/types/database.ts"
   },
   "private": true,
@@ -53,6 +59,9 @@
     "node": ">=22.13"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "setupFiles": [
+      "./jest.setup.js"
+    ]
   }
 }

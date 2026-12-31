@@ -26,13 +26,17 @@ Copied from section 8 of the spec. Change them there first, then here.
 ## Commands
 
 - `npm run check`: types, lint and tests. GitHub runs the same on every pull request.
+- `npm run phone`: starts the local database and the app, for Expo Go on a phone on the same Wi-Fi.
 - `npx expo start`: opens the app in Expo Go. No development build is needed until Phase 5.
 - `npx supabase start` and `npx supabase stop`: the local database. Docker must be running.
 - `npm run db:test`: the pgTAP tests in `supabase/tests`. `npx supabase db reset` rebuilds the local database from the migrations and `supabase/seed.sql`.
+- `npm run auth:test`: checks the sign-in settings on the running local stack.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
 
+- Who may open which screen is decided in `features/auth/components/AppStack.tsx`. A new staff or parent screen is guarded if its file is in `src/app/staff` or `src/app/parent`. A screen anywhere else is open to everyone until it is added there.
+- Asking for a code must never show whether an email has an account. Keep `sendCodeProblem` in `features/auth/rules.ts` strict, and do not make the screen wait for the server's answer.
 - All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
 - When things sit side by side, use `useStacked()` to put them under each other at large text sizes.
 - `com.example.controlpad` in `app.json` is a placeholder. The school chooses the real bundle ID before the first store build (A9 in the spec), because it is permanent after that.
