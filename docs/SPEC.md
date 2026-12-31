@@ -121,7 +121,7 @@ Dhor, after Good or Mistakes:
 2. Otherwise move to the finished juz that has waited longest since it was last heard, starting at its 1st quarter, with the same number of quarters. Skip the juz just heard and the juz set for the other dhor. A juz never heard has waited longest. On a tie, take the lower number.
 3. If no other juz is left to choose, repeat the same one.
 
-When a teacher fills in or corrects a **past** day, do not touch what is set as next (send `p_next` as null).
+When a teacher fills in or corrects a **past** day, do not touch what is set as next (send `p_next` as null). The one exception is a juz test filled in late: it clears a booking that was due by that day.
 
 ### Estimating lines for any mushaf
 
@@ -629,7 +629,7 @@ Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every sessi
 - Someone signed out can read nothing.
 - Saving twice corrects the record and does not duplicate it. Leaving `p_next` empty keeps the old next portion.
 - These are refused: a future date, a dhor without quarters, a fifth quarter, and a last page before the first page.
-- Taking a juz test clears its booking. A Fail books it again.
+- Taking a juz test clears its booking. A Fail books it again. Saving one for a past day leaves an upcoming booking alone.
 - Marking absent queues a notice for each active admin and, after the school's wait, one alert per parent. Undoing it in time removes both. Saving twice or filling in a past day adds none. A late arrival after the alert sends a follow-up.
 - Marking absent again after a correction alerts parents again. Undoing an alert while it is being sent still sends the correction, and never sends the alert afterwards. Excused sends nothing.
 - Saving without a mistake count stores no count, and removes an earlier one.
@@ -694,7 +694,7 @@ ControlPad does more than version 1 covers. Until a feature moves, it stays on t
 
 ## Appendix A: Database
 
-The first migration. Appendix C lists what changed from the first draft.
+The first migration. Appendix C lists what changed from the first draft. Later migrations are in `supabase/migrations`, and the end of this appendix lists them.
 
 ```sql
 -- supabase/migrations/0001_initial.sql
@@ -1259,6 +1259,18 @@ to authenticated;
 grant execute on function public.claim_due_messages(integer) to service_role;
 ```
 
+### Later migrations
+
+`0002_keep_upcoming_juz_test.sql` replaces `save_recitation`. Only the part that clears a juz test's booking is different:
+
+```sql
+  if p_kind = 'juz_test' then
+    delete from public.next_portions
+    where student_id = p_student_id and kind = 'juz_test'
+      and (p_day = private.school_today() or due_on <= p_day);
+  end if;
+```
+
 ---
 
 ## Appendix B: Quran index script
@@ -1325,6 +1337,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Admins hear of an absence first, parents an hour later. It was parents after two minutes. | Muaz's decision, and how the website works. |
 | Texting is now Phase 8, with phone numbers and consent in the database from the start. | The school wants it soon, and some parents will never install the app. |
 | Working name is ControlPad. | The bundle ID is permanent, and the app will cover more than Hifdh. |
+| Saving a juz test for a past day leaves an upcoming booking alone (migration 0002). | Correcting an old test deleted the booking for the next one. Decided by Muaz. |
 
 ---
 

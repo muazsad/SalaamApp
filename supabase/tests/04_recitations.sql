@@ -1,7 +1,7 @@
 -- Section 10: saving a recitation, what is next, juz tests and mistake counts.
 begin;
 \ir helpers.psql
-select plan(39);
+select plan(44);
 
 -- Fixed names for today's sabaq and for the calls below.
 create function pg_temp.save(kind public.recitation_kind, portion jsonb, day date default private.school_today(),
@@ -131,6 +131,32 @@ select results_eq($$
   select juz::integer, is_repeat, due_on from public.next_portions
   where student_id = pg_temp.id('yusuf') and kind = 'juz_test'
 $$, $$ values (2, true, private.school_today() + 7) $$, 'a Fail books the juz test again, for the new date');
+
+-- "Saving one for a past day leaves an upcoming booking alone." The booking from the Fail above is due
+-- in seven days.
+create function pg_temp.booked_for() returns date language sql as $$
+  select due_on from public.next_portions where student_id = pg_temp.id('yusuf') and kind = 'juz_test';
+$$;
+select pg_temp.save('juz_test', '{"juz": 1, "quarters": [1, 2, 3, 4]}', private.school_today() - 14);
+select is(pg_temp.booked_for(), private.school_today() + 7, 'filling in a past juz test keeps the upcoming booking');
+select pg_temp.save('juz_test', '{"juz": 1, "quarters": [1, 2, 3, 4]}', private.school_today() - 14, result => 'fail');
+select is(pg_temp.booked_for(), private.school_today() + 7, 'correcting a past juz test keeps the upcoming booking');
+update public.next_portions set due_on = null where student_id = pg_temp.id('yusuf') and kind = 'juz_test';
+select pg_temp.save('juz_test', '{"juz": 1, "quarters": [1, 2, 3, 4]}', private.school_today() - 14);
+select is((select count(*) from public.next_portions where student_id = pg_temp.id('yusuf') and kind = 'juz_test'),
+  1::bigint, 'filling in a past juz test keeps a booking that has no date yet');
+-- A booked test that was taken, but only saved the day after.
+update public.next_portions set due_on = private.school_today() - 1
+where student_id = pg_temp.id('yusuf') and kind = 'juz_test';
+select pg_temp.save('juz_test', '{"juz": 2, "quarters": [1, 2, 3, 4]}', private.school_today() - 1);
+select is((select count(*) from public.next_portions where student_id = pg_temp.id('yusuf') and kind = 'juz_test'),
+  0::bigint, 'filling in the booked juz test itself, a day late, clears its booking');
+-- A booked test that was taken early.
+insert into public.next_portions (student_id, kind, juz, quarters, due_on)
+values (pg_temp.id('yusuf'), 'juz_test', 2, '{1,2,3,4}', private.school_today() + 7);
+select pg_temp.save('juz_test', '{"juz": 2, "quarters": [1, 2, 3, 4]}');
+select is((select count(*) from public.next_portions where student_id = pg_temp.id('yusuf') and kind = 'juz_test'),
+  0::bigint, 'taking a juz test today clears a booking for a later day');
 
 -- One call does everything or nothing.
 select throws_ok($$
