@@ -1,6 +1,7 @@
 // Goes through Students and Attendance the way a teacher does, in the real routes, with the server
 // made up. It counts the taps for each "Done when" of Phase 3.
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import '../../../jest.app';
 
 import * as attendance from '@/features/attendance/api';
 import type { RollRow } from '@/features/attendance/status';

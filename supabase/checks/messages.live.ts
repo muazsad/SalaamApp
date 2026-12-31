@@ -29,7 +29,7 @@ const { realFetch, runProgram, startScript } = globalThis as unknown as {
   startScript: (path: string) => () => void;
 };
 
-const FAKE = 'http://127.0.0.1:54330';
+const FAKE = 'http://127.0.0.1:18330';
 const person = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
 const ADMIN = '00000000-0000-4000-8000-000000000001';
 const KAREEM = '00000000-0000-4000-8000-000000000002'; // teaches Class 1, and is a parent of Idris
@@ -98,7 +98,10 @@ let settings: Record<string, unknown>;
 
 beforeAll(async () => {
   stopFake = startScript('scripts/fake-push.mjs');
-  for (let tries = 0; tries < 50 && !(await fake('GET').catch(() => null)); tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+  for (let tries = 0; !(await fake('GET').catch(() => null)); tries++) {
+    if (tries === 40) throw new Error('The stand-in for the push service did not start.');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   await startWatching(); // gives every mistake count a number that is easy to spot
   globalThis.fetch = realFetch;
   [settings] = await asServer<Record<string, unknown>[]>('/rest/v1/school_settings');
@@ -762,7 +765,7 @@ describe('the Edge Function and its schedule', () => {
 
   test('on this computer it is set to the stand-in, and that is where its messages arrive', async () => {
     const env = runProgram('docker', ['exec', 'supabase_edge_runtime_controlpad', 'printenv', 'PUSH_SERVICE_URL']);
-    expect(env).toBe('http://host.docker.internal:54330');
+    expect(env).toBe('http://host.docker.internal:18330');
     await signIn('kareem@example.com');
     await Promise.all([give(ADMIN, 'admin'), give(MOTHER, 'mother')]);
     await mark(YUSUF, 'absent');

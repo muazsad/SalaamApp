@@ -4,7 +4,9 @@
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
-export const FAKE_PUSH_PORT = 54330; // also in supabase/functions/.env
+// Also in supabase/functions/.env. Below 32768, because a computer gives higher ports to its own outgoing
+// connections, and the stand-in cannot start while one of them has its port.
+export const FAKE_PUSH_PORT = 18330;
 
 const KEPT = 500;
 const NORMAL = {
