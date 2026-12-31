@@ -19,9 +19,9 @@ export function SignInForm() {
     <>
       <View style={styles.top}>
         <AppText variant="title" weight="semibold" accessibilityRole="header">
-          ControlPad
+          Sign in
         </AppText>
-        <AppText color={colors.quiet}>Sign in with the email address the school has for you.</AppText>
+        <AppText color={colors.quiet}>Use the email address the school has for you.</AppText>
       </View>
       {step === 'email' && (
         <EmailStep

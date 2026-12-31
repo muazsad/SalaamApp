@@ -12,21 +12,29 @@ npm ci
 
 ## Open it on a phone
 
-Install Expo Go from the phone's app store, and put the phone on the same Wi-Fi as the computer. On an iPhone, Expo Go only opens the app when the computer and the phone are signed in to the same free Expo account. On the computer, that is:
+Put the phone on the same Wi-Fi as the computer, install Expo Go from the phone's app store, and open Docker Desktop on the computer. On an iPhone, Expo Go only opens the app when the computer and the phone are signed in to the same free Expo account. On the computer, that is:
 
 ```sh
 npx expo login
 ```
 
-On the iPhone, tap the account icon at the top right of Expo Go. Then start the app:
+On the iPhone, tap the account icon at the top right of Expo Go. Then one command starts the local database and the app:
 
 ```sh
-npx expo start
+npm run phone
 ```
 
-Scan the code it prints with the Camera app on an iPhone, or from inside Expo Go on Android.
+The first time, it downloads the database for a few minutes. Scan the code it prints with the Camera app on an iPhone, or from inside Expo Go on Android. It also prints the made-up emails to sign in with, and the address of the test inbox where the codes arrive. If the iPhone asks whether Expo Go may find devices on the local network, allow it.
 
 Expo Go must support the app's Expo SDK, which is 58. An iPhone can only have the newest Expo Go, so once the App Store moves to SDK 59 the app has to be upgraded to open there. Android can install an older Expo Go from [expo.dev/go](https://expo.dev/go).
+
+## Connect the app to the local database
+
+`npm run phone` does this by itself. To run the app another way, such as `npx expo start --web`, start the database and write its address into `.env.local`, which git ignores. Both values are public.
+
+```sh
+npx supabase start && npx supabase status -o env --override-name api.url=EXPO_PUBLIC_SUPABASE_URL --override-name auth.publishable_key=EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY | grep EXPO_PUBLIC > .env.local
+```
 
 ## Check the code
 
@@ -54,7 +62,27 @@ npx supabase db reset
 npm run db:test
 ```
 
-The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. GitHub runs them on every pull request.
+```sh
+npm run auth:test
+```
+
+The first needs the local database, and the second also its sign-in service, which `npx supabase start` starts. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. GitHub runs all of them on every pull request.
+
+## Set up a hosted project
+
+Staging and production need the same sign-in settings as `supabase/config.jsonc`, in the Supabase dashboard under Authentication:
+
+- Turn off "Allow new users to sign up".
+- Put `supabase/templates/code.html` in both the "Magic link" and the "Confirm sign up" email templates.
+- Connect an email service (SMTP). The built-in one sends two emails an hour.
+
+Then make the first admin. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in a file called `.env.admin.local`, which git ignores, and delete the file afterwards.
+
+```sh
+node --env-file=.env.admin.local scripts/create-first-admin.mjs --email EMAIL --name "FULL NAME" --display-name "WHAT PARENTS SEE" --school "SCHOOL NAME"
+```
+
+It stops if the school already has an admin, and leaves nothing behind if something fails.
 
 ## Before the first store build
 

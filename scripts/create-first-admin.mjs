@@ -63,7 +63,7 @@ async function createFirstAdmin(input) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const admins = check('look for admins', await supabase.from('staff').select('profile_id').eq('is_admin', true));
+  const admins = check('look for admins with this key', await supabase.from('staff').select('profile_id').eq('is_admin', true));
   if (admins.length > 0) throw new Error('This school already has an admin, who can add others in the app.');
 
   // Already confirmed, so that the first code can be sent straight away. There is no password.
