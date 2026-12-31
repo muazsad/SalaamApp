@@ -3,6 +3,7 @@
 // adds is taken away again.
 import { deleteMyAccount, getMe, getUserId, signOut } from '@/features/auth/api';
 import { getParentHome } from '@/features/children/api';
+import { TIME_ZONES } from '@/features/people/form';
 import * as people from '@/features/people/api';
 import type { NewPerson, Person } from '@/features/people/types';
 import * as students from '@/features/students/api';
@@ -430,6 +431,8 @@ test('an admin changes the school settings, and they come back as they were save
     await people.saveSettings(changed);
     expect((await people.getEveryone()).settings).toEqual(changed);
     expect(await students.getSchool()).toMatchObject({ time_zone: 'America/Chicago', school_days: [1, 7], study_days_per_year: 180 });
+    // Every zone that the app offers is one that the database takes.
+    for (const { zone } of TIME_ZONES) await people.saveSettings({ ...changed, time_zone: zone });
   } finally {
     await people.saveSettings(settings);
   }
