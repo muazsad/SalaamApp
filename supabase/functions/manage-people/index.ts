@@ -120,7 +120,7 @@ async function change(server: Server, id: string, details: Details): Promise<Res
   try {
     if (details.email !== null && details.email !== before.email) {
       // The new password, which nobody knows, signs out whoever used the old address. Everyone signs
-      // in with a code, so nobody misses it.
+      // in with a code, so nobody misses it. Only the app stores' reviewers have a password.
       const password = crypto.randomUUID();
       must(await server.auth.admin.updateUserById(id, { email: details.email, email_confirm: true, password }));
     }

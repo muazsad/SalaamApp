@@ -16,7 +16,7 @@ import { colors, spacing } from '@/theme';
 
 import { useRefreshEveryone } from '../hooks';
 import { messagesText, roleText } from '../wording';
-import { type ManageProps, WithEveryone } from './WithEveryone';
+import { LoadProblem, type ManageProps, WithEveryone } from './WithEveryone';
 
 const MANAGE = '/staff/manage';
 
@@ -43,6 +43,7 @@ function People({ everyone: { people, students } }: ManageProps) {
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title="People" before={<BackButton to={MANAGE} />} />
+      <LoadProblem />
       <View style={[styles.buttons, !stacked && styles.sideBySide]}>
         <View style={!stacked && styles.half}>
           <Button label="Add a parent" onPress={add('parent')} />

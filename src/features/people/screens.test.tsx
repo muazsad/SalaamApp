@@ -306,3 +306,13 @@ test('a load that fails offers to try again, and what is gone says so', async ()
   await tap('Try again');
   await sees('This login is not there any more.');
 });
+
+test('says so when a page that is already open could not load again', async () => {
+  school = SMALL;
+  await open('/staff/manage/people');
+  await sees('Amina Example');
+  server.getEveryone.mockRejectedValue(NO_CONNECTION);
+  void queryClient.refetchQueries({ queryKey: ['everyone'] });
+  expect(await screen.findByText(/^Could not load the school\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
+  await sees('Amina Example');
+});

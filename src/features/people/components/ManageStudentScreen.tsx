@@ -24,7 +24,7 @@ import type { Everyone, ManagedClass, ManagedStudent } from '../types';
 import { messagesText, notSaved } from '../wording';
 import { Choices } from './Choices';
 import { SaveArea } from './SaveArea';
-import { type ManageProps, WithEveryone } from './WithEveryone';
+import { LoadProblem, type ManageProps, WithEveryone } from './WithEveryone';
 
 const LIST = '/staff/manage/students';
 
@@ -123,6 +123,7 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title={student.full_name} before={<BackButton to={LIST} />} />
+      <LoadProblem />
       <Card>
         <StudentFields {...form} classes={everyone.classes} />
         <SaveArea

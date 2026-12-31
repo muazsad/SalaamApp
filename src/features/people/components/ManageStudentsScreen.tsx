@@ -17,7 +17,7 @@ import { hasLeft } from '../form';
 import { useRefreshEveryone } from '../hooks';
 import type { ManagedStudent } from '../types';
 import { listed } from '../wording';
-import { type ManageProps, WithEveryone } from './WithEveryone';
+import { LoadProblem, type ManageProps, WithEveryone } from './WithEveryone';
 
 const MANAGE = '/staff/manage';
 
@@ -45,6 +45,7 @@ function Students({ everyone: { classes, students, people }, today }: ManageProp
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title="Manage students" before={<BackButton to={MANAGE} />} />
+      <LoadProblem />
       {classes.length === 0 ? (
         <>
           <EmptyState title="Every student is in a class, so add a class first." />

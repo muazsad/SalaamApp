@@ -18,17 +18,22 @@ type Props = { title: string; back: Href; children: (props: ManageProps) => Reac
 
 /** Loads the whole school, which every Manage screen works with. */
 export function WithEveryone({ title, back, children }: Props) {
-  const { data, isError, refetch } = useEveryone();
+  const { data, isError } = useEveryone();
   if (data) return <Ready everyone={data}>{children}</Ready>;
   return (
     <Screen>
       <Header title={title} before={<BackButton to={back} />} />
-      {isError ? <ErrorState message={NOT_LOADED} onRetry={() => void refetch()} /> : <Loading />}
+      <LoadProblem />
+      {!isError && <Loading />}
     </Screen>
   );
 }
 
-export const NOT_LOADED = 'Could not load the school. Check the connection and try again.';
+/** Also for a page that already shows the school, when loading it again did not work. */
+export function LoadProblem() {
+  const { isError, refetch } = useEveryone();
+  return isError && <ErrorState message="Could not load the school. Check the connection and try again." onRetry={() => void refetch()} />;
+}
 
 function Ready({ everyone, children }: { everyone: Everyone; children: Props['children'] }) {
   const today = useToday(everyone.settings.time_zone);

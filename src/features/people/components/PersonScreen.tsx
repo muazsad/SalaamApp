@@ -21,7 +21,7 @@ import { ChildrenField } from './ChildrenField';
 import { DetailsFields } from './DetailsFields';
 import { SaveArea } from './SaveArea';
 import { ActiveChoice, TeachingFields } from './TeachingFields';
-import { type ManageProps, WithEveryone } from './WithEveryone';
+import { LoadProblem, type ManageProps, WithEveryone } from './WithEveryone';
 
 const LIST = '/staff/manage/people';
 
@@ -73,6 +73,7 @@ function PersonPage({ person, everyone, today }: ManageProps & { person: Person 
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title={person.full_name} before={<BackButton to={LIST} />} />
+      <LoadProblem />
       <Card title="Contact">
         {open === 'details' ? (
           <DetailsForm person={person} people={everyone.people} {...form} />

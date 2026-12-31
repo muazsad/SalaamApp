@@ -1,7 +1,6 @@
 import { type Href, useRouter } from 'expo-router';
 
 import { AppText } from '@/components/AppText';
-import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
@@ -13,16 +12,16 @@ import { hasLeft } from '../form';
 import { useEveryone, useRefreshEveryone } from '../hooks';
 import type { Everyone } from '../types';
 import { count } from '../wording';
-import { NOT_LOADED } from './WithEveryone';
+import { LoadProblem } from './WithEveryone';
 
 /** The admin's own tab: the school's students, people, classes and settings. */
 export function ManageScreen() {
-  const { data, isPending, isError, refetch } = useEveryone();
+  const { data, isPending } = useEveryone();
   const { refreshing, onRefresh } = useRefreshEveryone();
   return (
     <Screen aboveTabs onRefresh={onRefresh} refreshing={refreshing}>
       <Header title="Manage" after={<AccountButton />} />
-      {isError && <ErrorState message={NOT_LOADED} onRetry={() => void refetch()} />}
+      <LoadProblem />
       {isPending && <Loading />}
       {data && <Menu everyone={data} />}
     </Screen>

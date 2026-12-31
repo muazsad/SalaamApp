@@ -9,7 +9,7 @@ import { NameRow } from '@/features/recitations/components/StudentRow';
 
 import { useRefreshEveryone } from '../hooks';
 import { classText } from '../wording';
-import { type ManageProps, WithEveryone } from './WithEveryone';
+import { LoadProblem, type ManageProps, WithEveryone } from './WithEveryone';
 
 const MANAGE = '/staff/manage';
 
@@ -27,6 +27,7 @@ function Classes({ everyone, today }: ManageProps) {
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title="Classes" before={<BackButton to={MANAGE} />} />
+      <LoadProblem />
       <Button label="Add a class" onPress={() => router.push('/staff/manage/classes/new')} />
       {everyone.classes.length === 0 && <EmptyState title="There are no classes yet." />}
       {everyone.classes.map(({ id, name }) => (
