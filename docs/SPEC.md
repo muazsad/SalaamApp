@@ -519,7 +519,7 @@ Set `verify_jwt = false` for `send-messages` only, and accept only that key, usi
 ### Environments and keys
 
 - Three places: your computer (Supabase CLI with Docker), the test site, and production. Real students exist only in production.
-- **The test site** is the free Supabase project `controlpad-test` in US East, and the web version of the app on the free Vercel project `salaamapp-test`, published from the branch `next`. Anyone with the link can sign in there as a teacher, a parent or an admin, so its database only ever holds made-up data. It sends no messages.
+- **The test site** is the free Supabase project `controlpad-test` in US East, and the web version of the app on the free Vercel project `salaamapp-test`, published from the branch `next`. Anyone with the link can sign in there as a teacher, a parent or an admin, so its database only ever holds made-up data. Every screen says so. It sends no messages, asks search engines not to list it, and starts again every night. A build for a phone never contains these logins, and a test proves it. `supabase/test-site/README.md` explains the rest.
 - The old website's Supabase project, Vercel project and repository are not part of this app. Never touch them.
 - `eas integrations:supabase:connect` links Expo and Supabase. The app gets only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 - Use publishable and secret keys. The older `anon` and `service_role` keys are being retired.

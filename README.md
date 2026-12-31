@@ -59,6 +59,10 @@ Expo Go cannot get push messages, so nothing pops up on the phone. `npm run phon
 
 The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day. The lesson screens are not connected yet, so for now only the tests show it.
 
+## The test site
+
+<https://controlpad-test.vercel.app> is the app in a browser, with a made-up school that starts again every night. Anyone can try it as a teacher, a parent or an admin. It is published from the branch `next`. [supabase/test-site](supabase/test-site/README.md) explains how it works and how to change it.
+
 ## Check the code
 
 ```sh

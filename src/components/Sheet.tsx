@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
+import { testSite } from '@/features/test-site';
 import { colors, spacing, touch } from '@/theme';
 
 type Props = PropsWithChildren<{
@@ -18,6 +19,7 @@ type Props = PropsWithChildren<{
 export function Sheet({ title, onClose, onShow, footer, children }: Props) {
   return (
     <Modal animationType="slide" onRequestClose={onClose} onShow={onShow}>
+      {testSite && <testSite.Banner />}
       <SafeAreaProvider>
         <SafeAreaView style={styles.screen}>
           <View style={styles.header}>

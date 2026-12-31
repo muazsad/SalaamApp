@@ -1,6 +1,7 @@
 import { AppText } from '@/components/AppText';
 import { Field } from '@/components/Field';
 import { EmailField } from '@/features/auth/components/EmailField';
+import { testSite } from '@/features/test-site';
 import { colors } from '@/theme';
 
 import { type DetailsDraft, type DetailsProblems, MAX_NAME } from '../form';
@@ -27,6 +28,7 @@ export function DetailsFields({ draft, onChange, problems, withPhone }: Props) {
           </AppText>
         </>
       )}
+      {testSite && <testSite.MadeUpOnly />}
     </>
   );
 }
