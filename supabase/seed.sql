@@ -4,12 +4,15 @@
 -- Nobody here is real. The email addresses end in example.com and the phone numbers are 555-01xx,
 -- both of which are set aside so that they never reach anyone.
 --
+-- Yusuf, Safiya and Idris have lessons up to the last school day, so that a parent has something to
+-- read. The other students are new: they have no set-up and no lessons yet.
+--
 --   admin@example.com       admin
 --   kareem@example.com      teaches Class 1, and is a parent of Idris in Class 2
 --   maryam@example.com      teaches Class 2
---   parent01@example.com    a parent of two children, one in each class
---   parent02@example.com    the other parent of the first of them
---   parent03@example.com    a parent of two children in different classes
+--   parent01@example.com    a parent of two children, one in each class: Yusuf and Safiya
+--   parent02@example.com    the other parent of Yusuf
+--   parent03@example.com    a parent of two children in different classes, both new
 --   parent04@example.com    a parent of one child, and so on to parent17@example.com
 --   (no email)              a parent who only gets texts, and cannot sign in
 
@@ -73,8 +76,7 @@ insert into public.class_teachers (class_id, teacher_id) values
   ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000002'),
   ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000003');
 
--- Students 1 to 10 are in Class 1, and 11 to 20 in Class 2. They have no set-up yet, like any new
--- student.
+-- Students 1 to 10 are in Class 1, and 11 to 20 in Class 2.
 insert into public.students (id, full_name, class_id)
 select ('00000000-0000-4000-8000-0000000003' || to_char(n, 'FM00'))::uuid,
        name || ' Example',
@@ -98,3 +100,139 @@ from (values
   ('109', '09'), ('110', '10'), ('111', '13'), ('112', '14'), ('113', '15'), ('114', '16'),
   ('115', '17'), ('116', '18'), ('117', '19'), ('103', '20')
 ) as links (parent, student);
+
+-- Lessons --------------------------------------------------------------------
+-- Made up like everything else, and dated back from today, so that they never grow old. The first
+-- school day back is 1. What happens on a day is written next to its number.
+
+insert into public.student_setup (student_id, lines_per_page, print_name, current_juz, surah_order) values
+  ('00000000-0000-4000-8000-000000000301', 15, 'Made-up Madani print', 5,  'forward'),
+  ('00000000-0000-4000-8000-000000000312', 13, 'Made-up 13-line print', 30, 'backward'),
+  ('00000000-0000-4000-8000-000000000311', 15, null,                    1,  'forward');
+
+insert into public.finished_juz (student_id, juz, finished_on)
+select student::uuid, juz, private.school_today() - days_ago
+from (values
+  ('00000000-0000-4000-8000-000000000301', 1, 610), ('00000000-0000-4000-8000-000000000301', 2, 430),
+  ('00000000-0000-4000-8000-000000000301', 3, 260), ('00000000-0000-4000-8000-000000000301', 30, 800),
+  ('00000000-0000-4000-8000-000000000311', 30, 40)
+) as finished (student, juz, days_ago);
+
+create temporary table seed_days on commit drop as
+select row_number() over (order by day desc) as back, day
+from (select private.school_today() - n as day from generate_series(1, 90) as n) as days
+where extract(isodow from day) = any ((select school_days from public.school_settings)::integer[]);
+
+create function pg_temp.seed_lesson(
+  student uuid, teacher uuid, on_day date, which public.recitation_kind, dhor smallint, portion jsonb,
+  how public.recitation_result, counted integer default null, teacher_note text default null
+) returns void language plpgsql as $$
+declare
+  r public.recitations := jsonb_populate_record(null::public.recitations, portion);
+  saved uuid;
+begin
+  insert into public.recitations (
+    student_id, day, kind, slot, juz, start_surah, start_ayah, end_surah, end_ayah, lines,
+    page_from, page_to, quarters, result, note, recorded_by
+  ) values (
+    student, on_day, which, dhor, r.juz, r.start_surah, r.start_ayah, r.end_surah, r.end_ayah, r.lines,
+    r.page_from, r.page_to, r.quarters, how, teacher_note, teacher
+  ) returning id into saved;
+  if counted is not null then
+    insert into public.recitation_mistakes (recitation_id, mistakes) values (saved, counted);
+  end if;
+  insert into public.attendance (student_id, day, status, marked_by) values (student, on_day, 'present', teacher)
+  on conflict do nothing;
+end $$;
+
+do $$
+declare
+  yusuf  constant uuid := '00000000-0000-4000-8000-000000000301';
+  idris  constant uuid := '00000000-0000-4000-8000-000000000311';
+  safiya constant uuid := '00000000-0000-4000-8000-000000000312';
+  kareem constant uuid := '00000000-0000-4000-8000-000000000002';
+  maryam constant uuid := '00000000-0000-4000-8000-000000000003';
+  -- Whole short surahs, from the end of the Quran backwards, each with its last ayah.
+  short_surahs constant integer[] := '{{114,6},{113,5},{112,4},{111,5},{110,3},{109,6},{108,3},{107,7},{106,4},{105,5},{104,9},{103,3}}';
+  one record;
+  ayah integer := 24;       -- where Yusuf's sabaq is, in An-Nisa
+  idris_ayah integer := 1;  -- where Idris's is, in Al-Baqarah
+  how public.recitation_result;
+  friday date := private.school_today() - 14 - (extract(isodow from private.school_today())::integer + 2) % 7;
+begin
+  for one in select back, day from seed_days where back <= 45 order by back desc loop
+    -- Yusuf, taught by Ustadh Kareem
+    if one.back = 3 then      -- absent
+      insert into public.attendance values (yusuf, one.day, 'absent', kareem);
+    elsif one.back = 5 then   -- excused
+      insert into public.attendance values (yusuf, one.day, 'excused', kareem);
+    elsif one.back <> 8 then  -- on day 8 nothing was recorded at all
+      if one.back in (2, 17) then
+        insert into public.attendance values (yusuf, one.day, 'late', kareem);
+      end if;
+      how := case when one.back % 9 = 7 then 'fail' when one.back % 4 = 2 then 'mistakes' else 'good' end;
+      perform pg_temp.seed_lesson(yusuf, kareem, one.day, 'sabaq', 1::smallint,
+        jsonb_build_object('start_surah', 4, 'start_ayah', ayah, 'end_surah', 4, 'end_ayah', ayah + 1, 'lines', 6 + one.back % 3),
+        how, case when how <> 'good' then 4 end,
+        case one.back when 1 then 'Fluent sabaq today. Please listen to the first half of Juz 2 at home tonight.' end);
+      if how <> 'fail' then
+        ayah := ayah + 2;
+      end if;
+      if one.back <> 12 then  -- only a sabaq on day 12
+        perform pg_temp.seed_lesson(yusuf, kareem, one.day, 'sabaq_para', 1::smallint,
+          jsonb_build_object('juz', 5, 'page_from', 82, 'page_to', 83 + (ayah - 24) / 8),
+          case when one.back % 5 = 1 then 'mistakes' else 'good' end::public.recitation_result,
+          case when one.back % 5 = 1 then 3 end);
+        perform pg_temp.seed_lesson(yusuf, kareem, one.day, 'dhor', 1::smallint,
+          jsonb_build_object('juz', case when one.back <= 2 then 2 else one.back / 2 % 4 + 1 end,
+                             'quarters', case when one.back = 1 or one.back > 2 and one.back % 2 = 0 then '[1, 2]' else '[3, 4]' end::jsonb),
+          case when one.back = 1 then 'fail' else 'good' end::public.recitation_result,
+          case when one.back = 1 then 11 end,
+          case one.back when 2 then 'The second half of Juz 2 was much better than last week.' end);
+      end if;
+      if one.back <= 10 then  -- lately also a second dhor
+        perform pg_temp.seed_lesson(yusuf, kareem, one.day, 'dhor', 2::smallint,
+          jsonb_build_object('juz', case when one.back = 1 then 3 else 30 end, 'quarters', '[1, 2, 3, 4]'::jsonb), 'good', 0);
+      end if;
+    end if;
+
+    -- Idris, taught by Ustadha Maryam
+    if one.back <= 25 then
+      how := case when one.back % 6 = 1 then 'mistakes' else 'good' end;
+      perform pg_temp.seed_lesson(idris, maryam, one.day, 'sabaq', 1::smallint,
+        jsonb_build_object('start_surah', 2, 'start_ayah', idris_ayah, 'end_surah', 2, 'end_ayah', idris_ayah + 2, 'lines', 5),
+        how, case when how = 'mistakes' then 5 end,
+        case one.back when 1 then 'Please practise the last ayah slowly.' end);
+      idris_ayah := idris_ayah + 3;
+      perform pg_temp.seed_lesson(idris, maryam, one.day, 'dhor', 1::smallint,
+        jsonb_build_object('juz', 30, 'quarters', jsonb_build_array(4 - one.back % 4)), 'good', 1);
+    end if;
+
+    -- Safiya, taught by Ustadha Maryam. New this month, without a finished juz.
+    if one.back <= 12 then
+      perform pg_temp.seed_lesson(safiya, maryam, one.day, 'sabaq', 1::smallint,
+        jsonb_build_object('start_surah', short_surahs[13 - one.back][1], 'start_ayah', 1,
+                           'end_surah', short_surahs[13 - one.back][1], 'end_ayah', short_surahs[13 - one.back][2], 'lines', 3),
+        'good', null, case one.back when 1 then 'A lovely, clear lesson.' end);
+    end if;
+  end loop;
+
+  -- Yusuf's tests on Juz 4: one to repeat, then one passed on a Friday, which is not a school day.
+  perform pg_temp.seed_lesson(yusuf, kareem, (select day from seed_days where back = 40), 'juz_test', 1::smallint,
+    '{"juz": 4, "quarters": [1, 2, 3, 4]}', 'fail', 14);
+  perform pg_temp.seed_lesson(yusuf, kareem, friday, 'juz_test', 1::smallint,
+    '{"juz": 4, "quarters": [1, 2, 3, 4]}', 'good', 1, 'Yusuf came in on a Friday for this test. Well done.');
+  insert into public.finished_juz values (yusuf, 4, friday);
+
+  insert into public.next_portions (student_id, kind, slot, juz, start_surah, start_ayah, page_from, quarters, is_repeat, due_on) values
+    (yusuf,  'sabaq',      1, null, 4,    ayah, null, null,        false, null),
+    (yusuf,  'sabaq_para', 1, 5,    null, null, 82,   null,        false, null),
+    (yusuf,  'dhor',       1, 2,    null, null, null, '{1,2}',     true,  null),
+    (yusuf,  'dhor',       2, 4,    null, null, null, '{1,2,3,4}', false, null),
+    (yusuf,  'juz_test',   1, 1,    null, null, null, '{1,2,3,4}', false,
+      (select min(d) from generate_series(private.school_today() + 5, private.school_today() + 12, interval '1 day') as d
+       where extract(isodow from d) = 6)),
+    (idris,  'sabaq',      1, null, 2,    idris_ayah, null, null,  false, null),
+    (idris,  'dhor',       1, 30,   null, null, null, '{4}',       false, null),
+    (safiya, 'sabaq',      1, null, 102,  1,    null, null,        false, null);
+end $$;

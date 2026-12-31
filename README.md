@@ -36,6 +36,18 @@ Expo Go must support the app's Expo SDK, which is 58. An iPhone can only have th
 npx supabase start && npx supabase status -o env --override-name api.url=EXPO_PUBLIC_SUPABASE_URL --override-name auth.publishable_key=EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY | grep EXPO_PUBLIC > .env.local
 ```
 
+## Try the lesson screens
+
+A teacher or an admin who signs in lands on a practice class of 15 made-up students, already filled in with a few weeks of lessons. It is not connected to the database yet, so that a teacher can try the screens first. Nothing recorded there is sent anywhere, and no parent sees it: it stays in the phone's memory, and closing the app starts the class again. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved.
+
+To see a second class of 50, with the class picker and the search box:
+
+```sh
+EXPO_PUBLIC_PRACTICE=large npm run phone -- --clear
+```
+
+`src/features/recitations/api.ts` is the only file that knows the students are made up. That is where the database will be connected.
+
 ## Check the code
 
 ```sh
@@ -50,7 +62,7 @@ This runs types, lint and tests. GitHub runs the same on every pull request.
 npx supabase start
 ```
 
-It comes with a made-up school: two classes, 20 students, three staff and their parents. The list of logins is at the top of `supabase/seed.sql`. To go back to that school after trying things out:
+It comes with a made-up school: two classes, 20 students, three staff and their parents. Three of the students have lessons up to the last school day, so that a parent has something to read: sign in as `parent01@example.com` for two of them. The list of logins is at the top of `supabase/seed.sql`. To go back to that school after trying things out:
 
 ```sh
 npx supabase db reset
@@ -66,7 +78,11 @@ npm run db:test
 npm run auth:test
 ```
 
-The first needs the local database, and the second also its sign-in service, which `npx supabase start` starts. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. GitHub runs all of them on every pull request.
+```sh
+npm run parent:test
+```
+
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. The last one signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. GitHub runs all of them on every pull request.
 
 ## Set up a hosted project
 

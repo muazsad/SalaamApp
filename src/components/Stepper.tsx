@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
+import { NumberSheet } from '@/components/NumberSheet';
 import { stepDown, stepUp, type Range } from '@/components/step';
 import { useStacked } from '@/components/useStacked';
 import { colors, corners, spacing, touch } from '@/theme';
@@ -15,21 +17,35 @@ type Props = Range & {
   emptyText: string;
   /** For counting while listening: a plus button that is hard to miss. */
   widePlus?: boolean;
+  /** Tapping the number opens the keypad. */
+  keypad?: boolean;
 };
 
-export function Stepper({ label, value, onChange, emptyText, widePlus = false, min, max }: Props) {
+export function Stepper({ label, value, onChange, emptyText, widePlus = false, keypad = false, min, max }: Props) {
   const stacked = useStacked();
+  const [typing, setTyping] = useState(false);
   const shown = value === null ? emptyText : String(value);
-  const valueText = (
+  const text = (
     <AppText
       variant={value === null ? 'control' : 'studentName'}
       weight={value === null ? 'regular' : 'semibold'}
       color={value === null ? colors.quiet : colors.pen}
       accessibilityLabel={`${label}, ${shown}`}
       accessibilityLiveRegion="polite"
-      style={[styles.value, !stacked && styles.valueBetween]}>
+      style={[styles.value, !stacked && !keypad && styles.valueBetween]}>
       {shown}
     </AppText>
+  );
+  const valueText = keypad ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${shown}, type a number`}
+      onPress={() => setTyping(true)}
+      style={({ pressed }) => [styles.typed, !stacked && styles.valueBetween, pressed && styles.pressed]}>
+      {text}
+    </Pressable>
+  ) : (
+    text
   );
   return (
     <View style={styles.stepper}>
@@ -55,6 +71,9 @@ export function Stepper({ label, value, onChange, emptyText, widePlus = false, m
           fill={stacked}
         />
       </View>
+      {typing && (
+        <NumberSheet label={label} value={value} min={min} max={max} onChange={onChange} onClose={() => setTyping(false)} />
+      )}
     </View>
   );
 }
@@ -94,6 +113,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   value: { textAlign: 'center' },
   valueBetween: { flex: 1 },
+  typed: {
+    minHeight: touch.target,
+    justifyContent: 'center',
+    borderBottomWidth: 1,
+    borderColor: colors.edge,
+  },
   button: {
     minWidth: touch.target,
     minHeight: touch.target,

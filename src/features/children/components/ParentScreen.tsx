@@ -1,0 +1,53 @@
+import type { ReactNode } from 'react';
+
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { Header } from '@/components/Header';
+import { Loading } from '@/components/Loading';
+import { Screen } from '@/components/Screen';
+import { AccountButton } from '@/features/auth/components/AccountButton';
+import type { Day } from '@/lib/dates';
+import { useToday } from '@/lib/useToday';
+
+import { useParentHome, usePullToRefresh } from '../hooks';
+import type { Child, ParentHome } from '../types';
+import { ChildSwitcher } from './ChildSwitcher';
+import { useChosenChild } from './ChosenChild';
+
+export type ChildViewProps = { child: Child; schoolDays: number[]; today: Day };
+
+type Props = { title: string; view: (props: ChildViewProps) => ReactNode };
+
+/** What both parent screens share: the title, the child, and everything that can go wrong first. */
+export function ParentScreen({ title, view }: Props) {
+  const home = useParentHome();
+  const { refreshing, refresh } = usePullToRefresh();
+  return (
+    <Screen aboveTabs onRefresh={refresh} refreshing={refreshing}>
+      <Header title={title} after={<AccountButton />} />
+      {home.data ? (
+        <ChildView home={home.data} view={view} />
+      ) : home.isError ? (
+        <ErrorState message="Could not load your children. Check the connection and try again." onRetry={() => void home.refetch()} />
+      ) : (
+        <Loading />
+      )}
+    </Screen>
+  );
+}
+
+function ChildView({ home, view: View }: { home: ParentHome; view: Props['view'] }) {
+  const today = useToday(home.time_zone);
+  const [chosen, choose] = useChosenChild();
+  const child = home.children.find(({ id }) => id === chosen) ?? home.children[0];
+  if (!child) {
+    return <EmptyState title="No child is linked to your login yet." message="Please ask the school." />;
+  }
+  return (
+    <>
+      <ChildSwitcher all={home.children} child={child} onChoose={choose} />
+      {/* The key makes everything below start again for another child. */}
+      <View key={child.id} child={child} schoolDays={home.school_days} today={today} />
+    </>
+  );
+}
