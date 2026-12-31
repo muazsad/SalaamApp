@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Question } from '@/components/Question';
+import { useOneScroll } from '@/components/useStacked';
 import type { Day } from '@/lib/dates';
 import { useToday } from '@/lib/useToday';
 import { colors, spacing, touch } from '@/theme';
@@ -17,7 +18,7 @@ import { useChangeLesson, useClassDay, useStaffHome } from '../hooks';
 import { afterSave, isAway, partName, partsOf, recordOf, samePart } from '../lesson';
 import type { Part, Student } from '../types';
 import { FinishedJuzSheet } from './FinishedJuzSheet';
-import { RecordForm, useOneScroll } from './RecordForm';
+import { RecordForm } from './RecordForm';
 
 export type RecordParams = { classId: string; day: Day; studentId: string; part: Part };
 
@@ -63,13 +64,14 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={isTest ? 'Back to juz tests' : 'Back to the class'}
+          accessibilityLabel={isTest ? 'Back to practice juz tests' : 'Back to the practice class'}
           disabled={change.isPending}
           onPress={() => askFirst(backToList)}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon name="back" color={colors.pen} />
           <AppText variant="control" weight="semibold" color={colors.pen}>
-            {isTest ? 'Juz tests' : 'Class'}
+            {/* Without "practice" once api.ts is connected to the database. */}
+            {isTest ? 'Practice juz tests' : 'Practice class'}
           </AppText>
         </Pressable>
         {saved !== null && !oneScroll && (

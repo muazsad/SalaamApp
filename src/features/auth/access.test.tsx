@@ -10,8 +10,13 @@ import ParentProgress from '@/app/parent/progress';
 import ParentHome from '@/app/parent/record/index';
 import SignIn from '@/app/sign-in';
 import StaffLayout from '@/app/staff/_layout';
-import StaffHome from '@/app/staff/record/index';
+import * as StaffTabs from '@/app/staff/(tabs)/_layout';
+import StaffHome from '@/app/staff/(tabs)/record/index';
+import StaffStudents from '@/app/staff/(tabs)/students/index';
+import StaffAttendance from '@/app/staff/attendance';
+import StaffStudent from '@/app/staff/students/[studentId]';
 import * as children from '@/features/children/api';
+import * as students from '@/features/students/api';
 
 import * as api from './api';
 import { AppStack } from './components/AppStack';
@@ -20,6 +25,7 @@ import { type Me, SignInError } from './rules';
 
 jest.mock('./api');
 jest.mock('@/features/children/api');
+jest.mock('@/features/students/api');
 
 const server = jest.mocked(api);
 const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isParent: false };
@@ -33,7 +39,9 @@ let client: QueryClient;
 beforeEach(() => {
   jest.resetAllMocks();
   lastView.forget();
-  jest.mocked(children.getParentHome).mockReturnValue(new Promise(() => {})); // not what is tested here
+  // What the screens show is not tested here.
+  jest.mocked(children.getParentHome).mockReturnValue(new Promise(() => {}));
+  jest.mocked(students.getSchool).mockReturnValue(new Promise(() => {}));
   server.isConnectedToDatabase.mockReturnValue(true);
   server.onUserChange.mockImplementation((callback) => {
     tellApp = callback;
@@ -55,7 +63,11 @@ const ROUTES = {
   'sign-in': SignIn,
   account: Account,
   'staff/_layout': StaffLayout,
-  'staff/record/index': StaffHome,
+  'staff/(tabs)/_layout': StaffTabs,
+  'staff/(tabs)/record/index': StaffHome,
+  'staff/(tabs)/students/index': StaffStudents,
+  'staff/students/[studentId]': StaffStudent,
+  'staff/attendance': StaffAttendance,
   'parent/_layout': ParentLayout,
   'parent/record/index': ParentHome,
   'parent/progress': ParentProgress,
@@ -69,12 +81,13 @@ async function open(address: string, me: Me | null | 'signed out') {
 const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
-test.each(['/', '/staff/record', '/parent/record', '/account'])(
+test.each(['/', '/staff/record', '/staff/students', '/staff/attendance?classId=class-1', '/parent/record', '/account'])(
   'someone signed out who opens %s has to sign in',
   async (address) => {
     await open(address, 'signed out');
     await lands('/sign-in');
     expect(server.getMe).not.toHaveBeenCalled();
+    expect(students.getSchool).not.toHaveBeenCalled();
   },
 );
 
@@ -84,6 +97,11 @@ test.each([
   ['a teacher', TEACHER, '/sign-in', '/staff/record'],
   ['a parent', PARENT, '/', '/parent/record'],
   ['a parent', PARENT, '/staff/record', '/parent/record'],
+  ['a parent', PARENT, '/staff/students', '/parent/record'],
+  ['a parent', PARENT, '/staff/students/yusuf', '/parent/record'],
+  ['a parent', PARENT, '/staff/attendance?classId=class-1', '/parent/record'],
+  ['a teacher', TEACHER, '/staff/students/yusuf', '/staff/students/yusuf'],
+  ['a teacher', TEACHER, '/staff/attendance?classId=class-1', '/staff/attendance'],
   ['a parent', PARENT, '/parent/progress', '/parent/progress'],
   ['a teacher', TEACHER, '/parent/progress', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/', '/staff/record'],

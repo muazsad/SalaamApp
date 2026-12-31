@@ -9,19 +9,12 @@
 
 import { getUserId } from '@/features/auth/api';
 import type { Day } from '@/lib/dates';
-import { supabase } from '@/lib/supabase';
+import { rows, supabase } from '@/lib/supabase';
 
 import type { Next, ParentHome, Progress, Week } from './types';
 
 const PORTION = 'kind, juz, start_surah, start_ayah, end_surah, end_ayah, ends_partway, page_from, page_to, quarters';
 const NEXT = 'kind, slot, juz, start_surah, start_ayah, end_surah, end_ayah, page_from, page_to, quarters, is_repeat, due_on';
-
-/** Gives the rows, or fails the way TanStack Query expects. */
-function rows<T>({ data, error }: { data: T; error: Error | null }): NonNullable<T> {
-  if (error) throw error;
-  if (data == null) throw new Error('The server sent nothing.');
-  return data;
-}
 
 export async function getParentHome(): Promise<ParentHome> {
   const parentId = await getUserId();

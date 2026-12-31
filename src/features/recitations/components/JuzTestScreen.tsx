@@ -31,12 +31,12 @@ export function JuzTestScreen({ classId, day }: { classId: string; day: Day }) {
       <View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to the class"
+          accessibilityLabel="Back to the practice class"
           onPress={() => (router.canDismiss() ? router.dismissTo('/staff/record') : router.replace('/staff/record'))}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon name="back" color={colors.pen} />
           <AppText variant="control" weight="semibold" color={colors.pen}>
-            Class
+            Practice class
           </AppText>
         </Pressable>
         <AppText variant="title" weight="semibold" accessibilityRole="header">

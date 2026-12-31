@@ -22,18 +22,7 @@ type Props = {
 export function WeekPicker({ monday, days, chosen, today, onChooseDay, onChooseWeek }: Props) {
   return (
     <View style={styles.box}>
-      <View style={styles.row}>
-        <IconButton name="back" label="The week before" onPress={() => onChooseWeek(addDays(monday, -7))} />
-        <AppText weight="medium" style={styles.week}>
-          {`${shortDate(monday)} to ${shortDate(sundayOf(monday))}`}
-        </AppText>
-        <IconButton
-          name="forward"
-          label="The week after"
-          disabled={monday >= mondayOf(today)}
-          onPress={() => onChooseWeek(addDays(monday, 7))}
-        />
-      </View>
+      <WeekArrows monday={monday} today={today} onChoose={onChooseWeek} />
       <Grid cell={touch.target} most={7}>
         {days.map((day) => (
           <Tile
@@ -47,6 +36,26 @@ export function WeekPicker({ monday, days, chosen, today, onChooseDay, onChooseW
           />
         ))}
       </Grid>
+    </View>
+  );
+}
+
+type ArrowsProps = { monday: Day; today: Day; onChoose: (monday: Day) => void };
+
+/** The dates of a week, between an arrow to the week before and one to the week after. */
+export function WeekArrows({ monday, today, onChoose }: ArrowsProps) {
+  return (
+    <View style={styles.row}>
+      <IconButton name="back" label="The week before" onPress={() => onChoose(addDays(monday, -7))} />
+      <AppText weight="medium" style={styles.week}>
+        {`${shortDate(monday)} to ${shortDate(sundayOf(monday))}`}
+      </AppText>
+      <IconButton
+        name="forward"
+        label="The week after"
+        disabled={monday >= mondayOf(today)}
+        onPress={() => onChoose(addDays(monday, 7))}
+      />
     </View>
   );
 }

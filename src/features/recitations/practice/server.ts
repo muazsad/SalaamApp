@@ -3,10 +3,11 @@
 //
 // Saving does what the database function `save_recitation` does, including what it refuses.
 
+import type { AttendanceStatus } from '@/features/attendance/status';
 import { addDays, dayText, schoolToday, weekday, type Day } from '@/lib/dates';
 
 import { ALL_QUARTERS, ayahTiles, chooseEnd, edit, saveInput, startDraft, type FormFor } from '../form';
-import type { AbsenceAlert, AttendanceStatus, Part, Recitation, SaveInput, StaffHome, Student } from '../types';
+import type { AbsenceAlert, Part, Recitation, SaveInput, StaffHome, Student } from '../types';
 import type { NextPortion, Result } from '../wording';
 import { CLASS, LARGE_CLASS, type MadeUpStudent } from './school';
 

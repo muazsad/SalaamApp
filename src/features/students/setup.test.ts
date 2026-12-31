@@ -1,0 +1,79 @@
+import {
+  finishBeforeText,
+  isSetupChanged,
+  mayBeFinished,
+  missingFromSetup,
+  orderText,
+  PRINTS,
+  printText,
+  type SetupDraft,
+  setupToSave,
+  startSetup,
+  withAllBefore,
+  withCurrent,
+  withFinished,
+} from './setup';
+import type { Setup } from './types';
+
+const SAVED: Setup = { lines_per_page: 15, print_name: 'Taj Company', current_juz: 5, surah_order: 'forward' };
+const NEW = startSetup(null, []);
+const from = (draft: SetupDraft, more: Partial<SetupDraft>): SetupDraft => ({ ...draft, ...more });
+
+test('the prints are the ones the database takes', () => {
+  expect(PRINTS).toEqual([9, 13, 14, 15, 16, 17]);
+});
+
+test('a new student needs a print and a current juz, and nothing else', () => {
+  expect(missingFromSetup(NEW)).toBe('Choose the lines on a page');
+  expect(missingFromSetup(from(NEW, { print: 'other' }))).toBe('Choose the current juz');
+  expect(setupToSave(NEW, NEW)).toBeNull();
+  expect(setupToSave(NEW, from(NEW, { print: 'other', current: 1 }))).toEqual({
+    setup: { lines_per_page: null, print_name: null, current_juz: 1, surah_order: 'forward' },
+    finished: [],
+    notFinished: [],
+  });
+});
+
+test('the juz before the current one can be finished at once, in the order the student works', () => {
+  const forward = from(NEW, { current: 5, finished: [2, 30] });
+  expect(finishBeforeText(forward)).toBe('Juz 1 to 4 are finished');
+  expect(withAllBefore(forward).finished).toEqual([1, 2, 3, 4, 30]);
+  expect(finishBeforeText(withAllBefore(forward))).toBeNull();
+
+  expect(finishBeforeText(from(forward, { order: 'backward', current: 28, finished: [] }))).toBe('Juz 29 to 30 are finished');
+  expect(finishBeforeText(from(NEW, { current: 2 }))).toBe('Juz 1 is finished');
+  expect(finishBeforeText(from(NEW, { current: 1 }))).toBeNull();
+  expect(finishBeforeText(NEW)).toBeNull();
+});
+
+test('the current juz is not finished, unless all the others are', () => {
+  const draft = from(NEW, { current: 5, finished: [4] });
+  expect(mayBeFinished(draft, 5)).toBe(false);
+  expect(mayBeFinished(draft, 6)).toBe(true);
+  expect(withCurrent(draft, 4)).toMatchObject({ current: 4, finished: [] });
+
+  const almost = from(draft, { finished: Array.from({ length: 30 }, (_, n) => n + 1).filter((juz) => juz !== 5) });
+  expect(mayBeFinished(almost, 5)).toBe(true);
+  const all = withFinished(almost, 5);
+  expect(all.finished).toHaveLength(30);
+  expect(withCurrent(all, 1).finished).toHaveLength(30);
+});
+
+test('a change sends the new set-up, and only the juz that changed', () => {
+  const opened = startSetup(SAVED, [30, 1, 2]);
+  expect(opened.finished).toEqual([1, 2, 30]);
+  const draft = withFinished(withFinished(from(opened, { publisher: ' Qudratullah ' }), 30), 3);
+  expect(isSetupChanged(opened, draft)).toBe(true);
+  expect(setupToSave(opened, draft)).toEqual({ setup: { ...SAVED, print_name: 'Qudratullah' }, finished: [3], notFinished: [30] });
+  expect(isSetupChanged(opened, withFinished(withFinished(opened, 3), 3))).toBe(false);
+});
+
+test('the print in words', () => {
+  expect(printText(SAVED)).toBe('15 lines a page, Taj Company');
+  expect(printText({ ...SAVED, lines_per_page: null, print_name: null })).toBe('Another print');
+});
+
+test('the order in words', () => {
+  expect(orderText('forward')).toBe('Forwards, from Al-Fatihah to An-Nas');
+  expect(orderText('backward')).toBe('Backwards, from An-Nas to Al-Fatihah');
+});

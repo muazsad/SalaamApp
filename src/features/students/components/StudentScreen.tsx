@@ -1,0 +1,149 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/AppText';
+import { BackButton } from '@/components/BackButton';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { Header } from '@/components/Header';
+import { useLeaveGuard } from '@/components/LeaveGuard';
+import { Loading } from '@/components/Loading';
+import { Screen } from '@/components/Screen';
+import { JuzSquares } from '@/features/children/components/JuzSquares';
+import type { Day } from '@/lib/dates';
+import { colors, spacing } from '@/theme';
+
+import { paceAndFinish } from '../finish';
+import { useDetails, usePullToRefresh, useSaveSetup, useStudents } from '../hooks';
+import { orderText, printText } from '../setup';
+import type { ListedStudent, School, Setup, StudentDetails } from '../types';
+import { History } from './History';
+import { JuzTests } from './JuzTests';
+import { SetupForm } from './SetupForm';
+import { type SchoolProps, WithSchool } from './WithSchool';
+
+const LIST = '/staff/students';
+
+/** One student: the set-up, the lessons week by week, the juz, the tests and the pace. */
+export function StudentScreen({ studentId }: { studentId: string }) {
+  return (
+    <WithSchool title="Student" before={<BackButton otherwise={LIST} />}>
+      {(props) => <FindStudent studentId={studentId} {...props} />}
+    </WithSchool>
+  );
+}
+
+/** Only opens for a student in the list. A teacher may read their own child in another class as well. */
+function FindStudent({ studentId, school, today }: SchoolProps & { studentId: string }) {
+  const students = useStudents(school, today);
+  const student = students.data?.find(({ id }) => id === studentId);
+  if (student) return <StudentPage student={student} school={school} today={today} />;
+  return (
+    <Screen>
+      <Header title="Student" before={<BackButton otherwise={LIST} />} />
+      {students.isPending && <Loading />}
+      {students.isError && (
+        <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void students.refetch()} />
+      )}
+      {students.data && <EmptyState title="This student is not in your class." />}
+    </Screen>
+  );
+}
+
+function StudentPage({ student, school, today }: { student: ListedStudent; school: School; today: Day }) {
+  const details = useDetails(student.id, today);
+  const saveSetup = useSaveSetup(student.id, today);
+  const { refreshing, refresh } = usePullToRefresh();
+  const [changing, setChanging] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const closeForm = () => {
+    setChanging(false);
+    setEdited(false);
+    saveSetup.reset();
+  };
+  const guard = useLeaveGuard({
+    edited,
+    saving: saveSetup.isPending,
+    message: `What you entered for ${student.full_name} will be lost.`,
+    onLeave: closeForm,
+  });
+  const setup = details.data?.setup;
+
+  return (
+    <Screen onRefresh={refresh} refreshing={refreshing}>
+      <View>
+        <Header title={student.full_name} before={<BackButton otherwise={LIST} />} />
+        <AppText color={colors.quiet}>{school.classes.find(({ id }) => id === student.class_id)?.name}</AppText>
+      </View>
+      {details.isError && (
+        <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void details.refetch()} />
+      )}
+      {details.isPending && <Loading />}
+      {details.data &&
+        (setup && !changing ? (
+          <SetupCard setup={setup} onChange={() => setChanging(true)} />
+        ) : (
+          <SetupForm
+            name={student.full_name}
+            setup={details.data.setup}
+            finished={details.data.finished.map(({ juz }) => juz)}
+            sending={saveSetup.isPending}
+            failed={saveSetup.isError}
+            onEdited={setEdited}
+            onSave={(toSave) => saveSetup.mutate(toSave, { onSuccess: closeForm })}
+            onCancel={setup ? () => guard.askFirst(closeForm) : null}
+          />
+        ))}
+      <History studentId={student.id} schoolDays={school.school_days} today={today} />
+      {details.data && setup && (
+        <>
+          <JuzSquares childId={student.id} progress={{ finished: details.data.finished, current_juz: setup.current_juz }} today={today} />
+          <JuzTests tests={details.data.tests} booked={details.data.booked} today={today} />
+          <Pace details={details.data} setup={setup} studyDaysPerYear={school.study_days_per_year} today={today} />
+        </>
+      )}
+      {guard.question}
+    </Screen>
+  );
+}
+
+function SetupCard({ setup, onChange }: { setup: Setup; onChange: () => void }) {
+  return (
+    <Card title="Set-up">
+      <View>
+        <AppText>{printText(setup)}</AppText>
+        <AppText>{`Now in Juz ${setup.current_juz}`}</AppText>
+        <AppText>{orderText(setup.surah_order)}</AppText>
+      </View>
+      <Button kind="plain" label="Change the set-up" onPress={onChange} />
+    </Card>
+  );
+}
+
+type PaceProps = { details: StudentDetails; setup: Setup; studyDaysPerYear: number; today: Day };
+
+function Pace({ details, setup, studyDaysPerYear, today }: PaceProps) {
+  const { pace, finish } = paceAndFinish({ ...details, setup, studyDaysPerYear, today });
+  return (
+    <Card title="Pace and estimated finish">
+      {[
+        ['Pace', pace],
+        ['Estimated finish', finish],
+      ].map(([label, text]) => (
+        <View key={label} accessible accessibilityLabel={`${label}: ${text}`} style={styles.fact}>
+          <AppText variant="label" weight="medium" color={colors.quiet}>
+            {label}
+          </AppText>
+          <AppText>{text}</AppText>
+        </View>
+      ))}
+      <AppText variant="label" color={colors.quiet}>
+        Parents do not see this.
+      </AppText>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({ fact: { gap: spacing.xs } });

@@ -1,6 +1,7 @@
 // What the screens are given. The names are the database's own column names, so that real rows can
 // take the place of the made-up ones without touching a screen.
 
+import type { AttendanceStatus } from '@/features/attendance/status';
 import type { Day } from '@/lib/dates';
 
 import type { SabaqPara, SurahOrder } from './next';
@@ -19,8 +20,6 @@ export type Recitation = Portion & {
   /** Null means the teacher did not count, which is not zero. */
   mistakes: number | null;
 };
-
-export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
 
 /** How telling the parents about an absence went. */
 export type AbsenceAlert = { state: 'waiting'; at: string } | { state: 'told' | 'not_reached' | 'nobody' };
