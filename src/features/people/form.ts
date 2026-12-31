@@ -1,0 +1,150 @@
+// The rules of the Manage forms: what may be saved, and what a change comes down to.
+
+import { emailInput } from '@/features/auth/rules';
+
+import { PHONE } from '../../../supabase/functions/_shared/people';
+import type { Links } from './api';
+import type { Details, ManagedClass, ManagedStudent, Person, Settings, Staff } from './types';
+
+export const MAX_NAME = 100;
+
+/** Such as "Yusuf Ahmed", without spaces around it or double ones inside. */
+export const tidyName = (text: string): string => text.trim().replace(/\s+/g, ' ');
+
+/** "+14135550123" out of "(413) 555-0123". A number from another country starts with a plus. */
+export function readPhone(text: string): string | null {
+  if (/[^0-9+().\-\s]/.test(text)) return null;
+  const digits = text.replace(/[^0-9]/g, '');
+  if (!text.trim().startsWith('+') && !/^1?[2-9][0-9]{9}$/.test(digits)) return null; // ten digits, for the US and Canada
+  const phone = text.trim().startsWith('+') || digits.length === 11 ? `+${digits}` : `+1${digits}`;
+  return PHONE.test(phone) ? phone : null;
+}
+
+/** "(413) 555-0123", or the whole number when it is from another country. */
+export const phoneText = (phone: string): string => phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3');
+
+// Who someone is ----------------------------------------------------------------
+
+export type DetailsDraft = { name: string; email: string; phone: string };
+
+export const startDetails = (person?: Details): DetailsDraft => ({
+  name: person?.full_name ?? '',
+  email: person?.email ?? '',
+  phone: person?.phone ? phoneText(person.phone) : '',
+});
+
+export type DetailsProblems = { name?: string; email?: string; phone?: string };
+
+type Needs = {
+  /** Staff work in the app, and a login that has an email cannot lose it again. */
+  email: boolean;
+};
+
+/** What was typed, ready to save, or what is wrong with it. */
+export function readDetails(draft: DetailsDraft, needs: Needs): { details: Details } | { problems: DetailsProblems } {
+  const full_name = tidyName(draft.name);
+  const typedEmail = draft.email.trim() !== '';
+  const typedPhone = draft.phone.trim() !== '';
+  const email = emailInput.safeParse(draft.email);
+  const phone = readPhone(draft.phone);
+
+  const problems: DetailsProblems = {};
+  if (full_name === '') problems.name = 'Enter a name.';
+  if (typedEmail && !email.success) problems.email = 'Enter an email address, such as name@example.com.';
+  if (!typedEmail && needs.email) problems.email = 'An email is needed to sign in.';
+  if (typedPhone && phone === null) problems.phone = 'Enter ten digits, or a plus and the country code first.';
+  if (!typedEmail && !typedPhone && !needs.email) problems.email = 'Enter an email, or a phone number for someone who only gets texts.';
+  if (Object.keys(problems).length > 0) return { problems };
+  return { details: { full_name, email: typedEmail && email.success ? email.data : null, phone } };
+}
+
+// Choices ---------------------------------------------------------------------
+
+export const toggled = (chosen: readonly string[], id: string): string[] =>
+  chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id];
+
+/** What to add and what to take away to get from one set to the other. */
+export const linksToSave = (before: readonly string[], after: readonly string[]): Links => ({
+  add: after.filter((id) => !before.includes(id)),
+  remove: before.filter((id) => !after.includes(id)),
+});
+
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((one) => b.includes(one));
+
+/** Whether a form differs from how it was opened. The order in which things were chosen does not count. */
+export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean =>
+  (Object.keys(draft) as (keyof Draft)[]).some((key) => {
+    const [before, after] = [opened[key], draft[key]];
+    return Array.isArray(before) && Array.isArray(after) ? !sameSet(before.map(String), after.map(String)) : before !== after;
+  });
+
+/** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */
+export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>
+  people.filter(({ id, staff }) => staff !== null && (staff.is_active || chosen.includes(id)));
+
+/** The children a parent can be given: everyone at the school now, and whoever is already linked. */
+export const childrenToChoose = (students: readonly ManagedStudent[], chosen: readonly string[], today: string): ManagedStudent[] =>
+  students.filter((student) => !hasLeft(student, today) || chosen.includes(student.id));
+
+export const hasLeft = ({ left_on }: ManagedStudent, today: string): boolean => left_on !== null && left_on <= today;
+
+/** The only class there is, so that a small school does not have to choose it each time. */
+export const onlyClass = (classes: readonly ManagedClass[]): string | null => (classes.length === 1 ? classes[0].id : null);
+
+export type TeachingDraft = Staff & { is_active: boolean };
+
+export const startTeaching = (person?: Person): TeachingDraft =>
+  person?.staff ?? { display_name: '', is_admin: false, is_active: true, class_ids: [] };
+
+// School settings ---------------------------------------------------------------
+
+/** The zones of the United States. The school is in Massachusetts, so this is more than enough. */
+export const TIME_ZONES = [
+  { zone: 'America/New_York', name: 'Eastern' },
+  { zone: 'America/Chicago', name: 'Central' },
+  { zone: 'America/Denver', name: 'Mountain' },
+  { zone: 'America/Phoenix', name: 'Arizona' },
+  { zone: 'America/Los_Angeles', name: 'Pacific' },
+  { zone: 'America/Anchorage', name: 'Alaska' },
+  { zone: 'Pacific/Honolulu', name: 'Hawaii' },
+];
+
+/** The choices, with the school's own zone among them when it is another one. */
+export const zonesToChoose = (current: string) =>
+  TIME_ZONES.some(({ zone }) => zone === current) ? TIME_ZONES : [{ zone: current, name: current.replace(/_/g, ' ') }, ...TIME_ZONES];
+
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, n) => ({ day: n + 1, name }));
+
+/** The message time goes up and down by a quarter of an hour. */
+const QUARTER = 15;
+export const LAST_QUARTER = (24 * 60) / QUARTER - 1;
+
+/** "17:00:00" is 68 quarters of an hour after midnight. */
+export function quartersOf(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number);
+  return (hours * 60 + minutes) / QUARTER;
+}
+
+export function timeOf(quarters: number): string {
+  const minutes = Math.round(quarters * QUARTER);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}:00`;
+}
+
+/** "5:00 pm" */
+export function clockText(time: string): string {
+  const [hours, minutes] = time.split(':');
+  return `${Number(hours) % 12 || 12}:${minutes} ${Number(hours) < 12 ? 'am' : 'pm'}`;
+}
+
+/** What is still missing, in the words of the Save button. Null when it can be saved. */
+export function missingFromSettings({ school_name, school_days }: Settings): string | null {
+  if (tidyName(school_name) === '') return 'Enter the name of the school';
+  return school_days.length === 0 ? 'Choose the school days' : null;
+}
+
+export const settingsToSave = (draft: Settings): Settings => ({
+  ...draft,
+  school_name: tidyName(draft.school_name),
+  school_days: [...draft.school_days].sort(),
+});

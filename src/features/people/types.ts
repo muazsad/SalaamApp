@@ -1,0 +1,41 @@
+// What the Manage screens are given: the whole school, for admins only. The names are the database's
+// own column names.
+
+import type { Day } from '@/lib/dates';
+
+import type { Details, Staff } from '../../../supabase/functions/_shared/people';
+
+export type { Details, NewPerson, Staff } from '../../../supabase/functions/_shared/people';
+
+export type ManagedClass = { id: string; name: string };
+
+export type ManagedStudent = { id: string; full_name: string; class_id: string; left_on: Day | null };
+
+export type Person = Details & {
+  id: string;
+  /** Null for someone who is only a parent. */
+  staff: (Staff & { is_active: boolean }) | null;
+  child_ids: string[];
+  /** Whether a phone of theirs gets the app's messages. */
+  messages_on: boolean;
+};
+
+export type Settings = {
+  school_name: string;
+  time_zone: string;
+  /** 1 is Monday. */
+  school_days: number[];
+  /** Such as "17:00:00". */
+  daily_message_at: string;
+  absence_alert_minutes: number;
+  study_days_per_year: number;
+};
+
+export type Everyone = {
+  /** The admin who is looking. */
+  me: string;
+  settings: Settings;
+  classes: ManagedClass[];
+  students: ManagedStudent[];
+  people: Person[];
+};

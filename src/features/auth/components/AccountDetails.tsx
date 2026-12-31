@@ -11,6 +11,7 @@ import { HOMES } from '../homes';
 import { useMe, useSignOut } from '../hooks';
 import { lastView } from '../lastView';
 import { homeView, otherView, type View, viewsFor } from '../rules';
+import { DeleteAccount } from './DeleteAccount';
 
 export function AccountDetails() {
   const router = useRouter();
@@ -39,9 +40,7 @@ export function AccountDetails() {
       <Card title="Messages">
         <AppText>Messages are off. This version of the app cannot get them yet.</AppText>
       </Card>
-      <Card title="Delete account">
-        <AppText>To delete your account, please ask the school.</AppText>
-      </Card>
+      <DeleteAccount />
       <Card title="Privacy policy">
         <AppText>The school has not published it yet. Please ask the school for it.</AppText>
       </Card>

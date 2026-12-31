@@ -11,10 +11,13 @@ type Props = {
   no: string;
   onYes: () => void;
   onNo: () => void;
+  /** Puts "no" first. For a second question, so that a double tap cannot answer both. */
+  noFirst?: boolean;
 };
 
 /** Asks before something is lost. "No" stands out, and is also what the phone's back button means. */
-export function Question({ title, message, yes, no, onYes, onNo }: Props) {
+export function Question({ title, message, yes, no, onYes, onNo, noFirst = false }: Props) {
+  const answers = [<Button key="yes" kind="plain" label={yes} onPress={onYes} />, <Button key="no" label={no} onPress={onNo} />];
   return (
     <Modal transparent animationType="fade" onRequestClose={onNo}>
       <View style={styles.shade}>
@@ -23,8 +26,7 @@ export function Question({ title, message, yes, no, onYes, onNo }: Props) {
             {title}
           </AppText>
           {message !== undefined && <AppText>{message}</AppText>}
-          <Button kind="plain" label={yes} onPress={onYes} />
-          <Button label={no} onPress={onNo} />
+          {noFirst ? answers.reverse() : answers}
         </ScrollView>
       </View>
     </Modal>

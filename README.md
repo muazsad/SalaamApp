@@ -86,7 +86,11 @@ npm run parent:test
 npm run staff:test
 ```
 
-The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. GitHub runs all of them on every pull request.
+```sh
+npm run people:test
+```
+
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. GitHub runs all of them on every pull request.
 
 ## Set up a hosted project
 
@@ -96,14 +100,22 @@ Staging and production need the same sign-in settings as `supabase/config.jsonc`
 - Put `supabase/templates/code.html` in both the "Magic link" and the "Confirm sign up" email templates.
 - Connect an email service (SMTP). The built-in one sends two emails an hour.
 
+Send the two Edge Functions to it. They need no secrets of ours: Supabase gives them its own.
+
+```sh
+npx supabase functions deploy manage-people delete-my-account
+```
+
 Then make the first admin. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in a file called `.env.admin.local`, which git ignores, and delete the file afterwards.
 
 ```sh
 node --env-file=.env.admin.local scripts/create-first-admin.mjs --email EMAIL --name "FULL NAME" --display-name "WHAT PARENTS SEE" --school "SCHOOL NAME"
 ```
 
-It stops if the school already has an admin, and leaves nothing behind if something fails.
+It stops if the school already has an admin, and leaves no half-made login behind if something fails.
 
 ## Before the first store build
+
+Set `EXPO_PUBLIC_APP_LINK` to the address where people get the app. It goes into the invitations that an admin shares. Without it, they say that the school will tell people where to get the app.
 
 Replace `com.example.controlpad` in `app.json`. It is a placeholder, and the real one is permanent once the app is in a store.

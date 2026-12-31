@@ -1,15 +1,16 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { FormPart } from '@/components/FormPart';
 import { Grid } from '@/components/Grid';
 import { TextField } from '@/components/TextField';
 import { Tile } from '@/components/Tile';
 import { ALL_JUZ, JuzPicker } from '@/features/recitations/components/JuzPicker';
 import type { SurahOrder } from '@/features/recitations/next';
-import { colors, spacing } from '@/theme';
+import { spacing } from '@/theme';
 
 import {
   finishBeforeText,
@@ -58,7 +59,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
   return (
     <Card title={setup ? 'Change the set-up' : `Set up ${name} first`}>
       <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
-        <Part title="Lines on a page of the student's mushaf">
+        <FormPart title="Lines on a page of the student's mushaf">
           <Grid cell={48} most={PRINTS.length} even>
             {PRINTS.map((lines) => (
               <Tile
@@ -71,8 +72,8 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
             ))}
           </Grid>
           <Tile label="Another print" accessibilityLabel="Another print" selected={draft.print === 'other'} onPress={() => change({ ...draft, print: 'other' })} />
-        </Part>
-        <Part title="Publisher, if you know it">
+        </FormPart>
+        <FormPart title="Publisher, if you know it">
           <TextField
             accessibilityLabel="Publisher, if you know it"
             placeholder="On the cover or the first page"
@@ -81,18 +82,18 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
             maxLength={100}
             autoCorrect={false}
           />
-        </Part>
-        <Part title="Order of the surahs">
+        </FormPart>
+        <FormPart title="Order of the surahs">
           <View style={styles.orders}>
             {ORDERS.map((order) => (
               <Tile key={order} label={orderText(order)} accessibilityLabel={orderText(order)} selected={draft.order === order} onPress={() => change({ ...draft, order })} />
             ))}
           </View>
-        </Part>
-        <Part title="Current juz">
+        </FormPart>
+        <FormPart title="Current juz">
           <JuzPicker say={(juz) => `Current juz ${juz}`} choices={ALL_JUZ} chosen={draft.current} onChoose={(juz) => change(withCurrent(draft, juz))} />
-        </Part>
-        <Part title="Finished juz">
+        </FormPart>
+        <FormPart title="Finished juz">
           {before !== null && <Button kind="plain" label={before} onPress={() => change(withAllBefore(draft))} />}
           <JuzPicker
             say={(juz) => `Finished juz ${juz}`}
@@ -101,7 +102,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
             canChoose={(juz) => mayBeFinished(draft, juz)}
             onChoose={(juz) => change(withFinished(draft, juz))}
           />
-        </Part>
+        </FormPart>
       </View>
       {failed && (
         <AppText accessibilityRole="alert" weight="medium">
@@ -118,19 +119,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
   );
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={styles.part}>
-      <AppText variant="control" weight="semibold" color={colors.quiet}>
-        {title}
-      </AppText>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   form: { gap: spacing.xl },
-  part: { gap: spacing.s },
   orders: { gap: spacing.s },
 });

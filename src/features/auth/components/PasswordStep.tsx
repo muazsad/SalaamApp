@@ -9,7 +9,7 @@ import { useSignInWithPassword } from '../hooks';
 import { emailInput } from '../rules';
 import { NOT_AN_EMAIL, notSignedIn, WRONG_PASSWORD } from '../wording';
 import { EmailField } from './EmailField';
-import { Field } from './Field';
+import { Field } from '@/components/Field';
 
 /** For the app stores' reviewers. Everyone else signs in with a code. */
 export function PasswordStep({ onUseCode }: { onUseCode: () => void }) {

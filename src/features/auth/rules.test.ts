@@ -14,6 +14,7 @@ const person = (staffName: string | null, isParent: boolean): Me => ({
   fullName: 'Made Up',
   email: 'made.up@example.com',
   staffName,
+  isAdmin: false,
   isParent,
 });
 

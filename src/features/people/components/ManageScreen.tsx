@@ -1,0 +1,50 @@
+import { type Href, useRouter } from 'expo-router';
+
+import { AppText } from '@/components/AppText';
+import { Header } from '@/components/Header';
+import { Loading } from '@/components/Loading';
+import { Screen } from '@/components/Screen';
+import { AccountButton } from '@/features/auth/components/AccountButton';
+import { NameRow } from '@/features/recitations/components/StudentRow';
+import { useToday } from '@/lib/useToday';
+
+import { hasLeft } from '../form';
+import { useEveryone, useRefreshEveryone } from '../hooks';
+import type { Everyone } from '../types';
+import { count } from '../wording';
+import { LoadProblem } from './WithEveryone';
+
+/** The admin's own tab: the school's students, people, classes and settings. */
+export function ManageScreen() {
+  const { data, isPending } = useEveryone();
+  const { refreshing, onRefresh } = useRefreshEveryone();
+  return (
+    <Screen aboveTabs onRefresh={onRefresh} refreshing={refreshing}>
+      <Header title="Manage" after={<AccountButton />} />
+      <LoadProblem />
+      {isPending && <Loading />}
+      {data && <Menu everyone={data} />}
+    </Screen>
+  );
+}
+
+function Menu({ everyone: { settings, classes, students, people } }: { everyone: Everyone }) {
+  const router = useRouter();
+  const today = useToday(settings.time_zone);
+  const here = students.filter((student) => !hasLeft(student, today));
+  const on = people.filter(({ messages_on }) => messages_on);
+  const rows: { name: string; line: string; href: Href }[] = [
+    { name: 'Students', line: count(here.length, 'student'), href: '/staff/manage/students' },
+    { name: 'People', line: `${count(people.length, 'person', 'people')}, ${on.length} with messages on`, href: '/staff/manage/people' },
+    { name: 'Classes', line: count(classes.length, 'class', 'classes'), href: '/staff/manage/classes' },
+    { name: 'School', line: settings.school_name, href: '/staff/manage/school' },
+  ];
+  return (
+    <>
+      {classes.length === 0 && <AppText>To set up the school, add a class first. Then add its teacher, the students, and their parents.</AppText>}
+      {rows.map(({ href, ...row }) => (
+        <NameRow key={row.name} {...row} onPress={() => router.push(href)} />
+      ))}
+    </>
+  );
+}

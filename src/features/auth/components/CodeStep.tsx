@@ -10,7 +10,7 @@ import { colors } from '@/theme';
 import { useSignInWithCode } from '../hooks';
 import { codeInput, digitsOfCode } from '../rules';
 import { CODE_ANSWER, codeNotSent, NOT_A_CODE, notSignedIn, WRONG_CODE } from '../wording';
-import { Field } from './Field';
+import { Field } from '@/components/Field';
 
 /** Supabase sends one email a minute to the same address, and ignores the rest. */
 const WAIT_BEFORE_NEXT_CODE = 60 * 1000;

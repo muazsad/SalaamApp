@@ -1,5 +1,6 @@
-// Runs the app's own code against the running local stack: `npm run parent:test` and `npm run staff:test`. These files end in
-// .live.ts, so that `npm test`, which needs no database, leaves them out.
+// Runs the app's own code against the running local stack: `npm run parent:test`, `npm run staff:test`
+// and `npm run people:test`. These files end in .live.ts, so that `npm test`, which needs no database,
+// leaves them out.
 const { execFileSync } = require('node:child_process');
 
 const status = JSON.parse(execFileSync('npx', ['supabase', 'status', '--output', 'json'], { encoding: 'utf8' }));

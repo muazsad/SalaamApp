@@ -1,0 +1,125 @@
+// What an admin reads and changes about the school. Logins, and the names, emails and phone numbers
+// that belong to them, are changed by the Edge Function manage-people. Everything else goes straight
+// to the database, whose rules let only an active admin do it. `npm run people:test` checks both.
+
+import { getUserId } from '@/features/auth/api';
+import type { Day } from '@/lib/dates';
+import { callFunction, Refused, rows, supabase } from '@/lib/supabase';
+
+import { LAST_ADMIN } from '../../../supabase/functions/_shared/people';
+import type { Details, Everyone, NewPerson, Settings, Staff } from './types';
+
+const byName = (a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name);
+
+export async function getEveryone(): Promise<Everyone> {
+  const [me, settings, classes, students, people] = await Promise.all([
+    getUserId(),
+    supabase
+      .from('school_settings')
+      .select('school_name, time_zone, school_days, daily_message_at, absence_alert_minutes, study_days_per_year')
+      .single(),
+    supabase.from('classes').select('id, name'),
+    supabase.from('students').select('id, full_name, class_id, left_on'),
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, phone, staff(display_name, is_admin, is_active, class_teachers(class_id)), guardians(student_id), push_tokens(profile_id)'),
+  ]);
+  if (me === null) throw new Error('Nobody is signed in.');
+  return {
+    me,
+    settings: rows(settings),
+    classes: rows(classes).sort((a, b) => a.name.localeCompare(b.name)),
+    students: rows(students).sort(byName),
+    people: rows(people)
+      .map(({ staff, guardians, push_tokens, ...person }) => ({
+        ...person,
+        staff: staff && {
+          display_name: staff.display_name,
+          is_admin: staff.is_admin,
+          is_active: staff.is_active,
+          class_ids: staff.class_teachers.map(({ class_id }) => class_id),
+        },
+        child_ids: guardians.map(({ student_id }) => student_id),
+        messages_on: push_tokens.length > 0,
+      }))
+      .sort(byName),
+  };
+}
+
+// Logins ----------------------------------------------------------------------
+
+/** Gives the id of the new person. */
+export const addPerson = (person: NewPerson): Promise<string> => callFunction('manage-people', { action: 'add', ...person });
+
+export const changeDetails = (personId: string, details: Details): Promise<string> =>
+  callFunction('manage-people', { action: 'change', person_id: personId, details });
+
+export const removePerson = (personId: string): Promise<string> => callFunction('manage-people', { action: 'remove', person_id: personId });
+
+// Rows ------------------------------------------------------------------------
+
+type Answer = { data: unknown[] | null; error: (Error & { code?: string }) | null };
+
+/** Turns the database's own reasons for refusing something into ours. */
+function check({ error }: Pick<Answer, 'error'>): void {
+  if (!error) return;
+  if (error.code === LAST_ADMIN) throw new Refused('last_admin');
+  if (error.code === '23505') throw new Refused('name_taken'); // only class names have to differ
+  if (error.code === '23503') throw new Refused('not_found'); // it names something that was deleted meanwhile
+  throw error;
+}
+
+/** The database does not complain about a change to a row that is gone or may not be changed: it changes nothing. */
+function checkChanged({ data, error }: Answer): void {
+  check({ error });
+  if (data?.length === 0) throw new Refused('not_found');
+}
+
+/** Which classes a teacher has, which teachers a class has, or which children a parent has. */
+export type Links = { add: string[]; remove: string[] };
+
+/** The class first and its teachers after. Saving again repeats both without harm. */
+export async function saveClass(id: string, name: string, teachers: Links): Promise<void> {
+  check(await supabase.from('classes').upsert({ id, name }));
+  if (teachers.add.length > 0) {
+    check(await supabase.from('class_teachers').upsert(teachers.add.map((teacher_id) => ({ class_id: id, teacher_id })), { ignoreDuplicates: true }));
+  }
+  if (teachers.remove.length > 0) check(await supabase.from('class_teachers').delete().eq('class_id', id).in('teacher_id', teachers.remove));
+}
+
+/** Also makes a teacher of someone who was not one yet. */
+export async function saveStaff(personId: string, { class_ids: _, ...staff }: Staff & { is_active: boolean }, classes: Links): Promise<void> {
+  check(await supabase.from('staff').upsert({ profile_id: personId, ...staff }));
+  if (classes.add.length > 0) {
+    check(await supabase.from('class_teachers').upsert(classes.add.map((class_id) => ({ class_id, teacher_id: personId })), { ignoreDuplicates: true }));
+  }
+  if (classes.remove.length > 0) check(await supabase.from('class_teachers').delete().eq('teacher_id', personId).in('class_id', classes.remove));
+}
+
+export async function saveChildren(personId: string, children: Links): Promise<void> {
+  if (children.add.length > 0) {
+    check(await supabase.from('guardians').upsert(children.add.map((student_id) => ({ profile_id: personId, student_id })), { ignoreDuplicates: true }));
+  }
+  if (children.remove.length > 0) check(await supabase.from('guardians').delete().eq('profile_id', personId).in('student_id', children.remove));
+}
+
+/** Adds a student, or changes the name and class of one. */
+export async function saveStudent(student: { id: string; full_name: string; class_id: string }, isNew: boolean): Promise<void> {
+  const { id, ...changes } = student;
+  if (isNew) check(await supabase.from('students').upsert(student));
+  else checkChanged(await supabase.from('students').update(changes).eq('id', id).select('id'));
+}
+
+/** Null brings the student back. */
+export async function setLeft(studentId: string, leftOn: Day | null): Promise<void> {
+  checkChanged(await supabase.from('students').update({ left_on: leftOn }).eq('id', studentId).select('id'));
+}
+
+/** Deletes every record of the student as well. */
+export async function deleteStudent(studentId: string): Promise<void> {
+  checkChanged(await supabase.from('students').delete().eq('id', studentId).select('id'));
+}
+
+export async function saveSettings(settings: Settings): Promise<void> {
+  checkChanged(await supabase.from('school_settings').update(settings).eq('id', true).select('id'));
+}

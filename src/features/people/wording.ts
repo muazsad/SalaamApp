@@ -1,0 +1,83 @@
+// The words of the Manage screens.
+
+import { Refused } from '@/lib/supabase';
+
+import { hasLeft } from './form';
+import type { Details, Everyone, ManagedStudent, Person } from './types';
+
+/** "1 student", "2 students" */
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "Yusuf, Safiya and Idris" */
+export const listed = (names: readonly string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+type NotDone = {
+  done?: 'saved' | 'deleted' | 'removed';
+  /** To say whose the email or the phone number already is. */
+  people?: readonly Person[];
+  typed?: Partial<Details>;
+};
+
+/** Why something was not saved, and what to do about it. */
+export function notSaved(error: Error, { done = 'saved', people = [], typed = {} }: NotDone = {}): string {
+  const tryAgain = `Not ${done}. Check the connection and try again.`;
+  if (!(error instanceof Refused)) return tryAgain;
+  switch (error.problem) {
+    case 'email_taken': {
+      const owner = people.find(({ email }) => email !== null && email === typed.email);
+      return owner
+        ? `${owner.full_name} already has this email. Someone who is both a teacher and a parent has one login: open ${owner.full_name} under People and add the rest there.`
+        : 'This email already has a login.';
+    }
+    case 'phone_taken': {
+      const owner = people.find(({ phone }) => phone !== null && phone === typed.phone);
+      return owner ? `${owner.full_name} already has this phone number.` : 'This phone number already has a login.';
+    }
+    case 'name_taken':
+      return 'There is already a class with this name.';
+    case 'email_needed':
+      return 'This login needs an email. To stop someone from signing in, remove the login.';
+    case 'last_admin':
+      return 'This is the only admin. Make someone else an admin first.';
+    case 'not_admin':
+      return 'Only an admin can do this, and you are not one any more.';
+    case 'not_found':
+      return `Not ${done}. Someone else has just changed or deleted this. Go back and open it again.`;
+    case 'invalid':
+      return `Not ${done}. Check what you entered.`;
+    case 'failed':
+      return tryAgain;
+  }
+}
+
+/** "Teacher, parent of Idris Example" */
+export function roleText({ staff, child_ids }: Person, students: readonly ManagedStudent[]): string {
+  const roles: string[] = [];
+  if (staff) roles.push(`${staff.is_admin ? 'Admin' : 'Teacher'}${staff.is_active ? '' : ' (not active)'}`);
+  const children = students.filter(({ id }) => child_ids.includes(id)).map(({ full_name }) => full_name);
+  if (children.length > 0) roles.push(`${staff ? 'parent' : 'Parent'} of ${listed(children)}`);
+  return roles.join(', ') || 'Not linked to a child yet';
+}
+
+export const messagesText = ({ messages_on }: Person): string => (messages_on ? 'Messages on' : 'No messages yet');
+
+/** "Ustadh Kareem and Ustadha Maryam. 10 students" */
+export function classText(classId: string, { people, students }: Everyone, today: string): string {
+  const teachers = people.flatMap(({ staff }) => (staff?.is_active && staff.class_ids.includes(classId) ? [staff.display_name] : []));
+  const here = students.filter((student) => student.class_id === classId && !hasLeft(student, today));
+  return `${listed(teachers) || 'No teacher yet'}. ${count(here.length, 'student')}`;
+}
+
+/** The app's address in the stores, or the page that leads there. There is none before the release. */
+const APP_LINK = process.env.EXPO_PUBLIC_APP_LINK || null;
+
+/** What "Share invitation" puts in the message, ready to send. */
+export function invitationText({ school, email, link = APP_LINK }: { school: string; email: string; link?: string | null }): string {
+  return [
+    `${school} uses the ControlPad app.`,
+    link ? `Get the app: ${link}` : 'The school will tell you where to get the app.',
+    `Sign in with this email: ${email}`,
+    'There is no password. The app sends a 6-digit code to that email.',
+  ].join('\n');
+}

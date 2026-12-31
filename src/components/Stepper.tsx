@@ -14,17 +14,19 @@ type Props = Range & {
   value: number | null;
   onChange: (value: number | null) => void;
   /** Shown when the value is null, such as "Not counted". */
-  emptyText: string;
+  emptyText?: string;
+  /** The words for a value, such as "5:00 pm". The number itself by default. */
+  say?: (value: number) => string;
   /** For counting while listening: a plus button that is hard to miss. */
   widePlus?: boolean;
   /** Tapping the number opens the keypad. */
   keypad?: boolean;
 };
 
-export function Stepper({ label, value, onChange, emptyText, widePlus = false, keypad = false, min, max }: Props) {
+export function Stepper({ label, value, onChange, emptyText = '', say = String, widePlus = false, keypad = false, min, max }: Props) {
   const stacked = useStacked();
   const [typing, setTyping] = useState(false);
-  const shown = value === null ? emptyText : String(value);
+  const shown = value === null ? emptyText : say(value);
   const text = (
     <AppText
       variant={value === null ? 'control' : 'studentName'}

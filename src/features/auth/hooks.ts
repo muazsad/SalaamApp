@@ -73,6 +73,9 @@ export function useHomeView() {
   return me ? homeView(viewsFor(me), lastView.read()) : null;
 }
 
+/** Whether to show Manage. What an admin may really do is decided by the server. */
+export const useIsAdmin = () => useMe().data?.isAdmin ?? false;
+
 /** Remembers the view someone is in, so that the app opens there next time. */
 export function useRememberView(view: View): void {
   useFocusEffect(useCallback(() => void lastView.save(view), [view]));
@@ -82,3 +85,6 @@ export const useSendCode = () => useMutation({ mutationFn: api.sendCode });
 export const useSignInWithCode = () => useMutation({ mutationFn: api.signInWithCode });
 export const useSignInWithPassword = () => useMutation({ mutationFn: api.signInWithPassword });
 export const useSignOut = () => useMutation({ mutationFn: api.signOut });
+
+/** Deletes the account, then signs out. */
+export const useDeleteMyAccount = () => useMutation({ mutationFn: api.deleteMyAccount, onSuccess: api.signOut });

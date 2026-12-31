@@ -1271,6 +1271,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
   end if;
 ```
 
+`0003_keep_an_admin.sql` adds a trigger on `staff`. It refuses to delete the last active admin, or to make them inactive or an ordinary teacher, because nobody could add people or change anything after that.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1338,6 +1340,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Texting is now Phase 8, with phone numbers and consent in the database from the start. | The school wants it soon, and some parents will never install the app. |
 | Working name is ControlPad. | The bundle ID is permanent, and the app will cover more than Hifdh. |
 | Saving a juz test for a past day leaves an upcoming booking alone (migration 0002). | Correcting an old test deleted the booking for the next one. Decided by Muaz. |
+| The last active admin cannot be removed, made inactive or made an ordinary teacher (migration 0003). | Nobody could add people or change the school after that. Not decided by Muaz yet. |
 
 ---
 

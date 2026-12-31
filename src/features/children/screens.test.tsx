@@ -54,7 +54,7 @@ beforeEach(() => {
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
   jest.mocked(auth.getUserId).mockResolvedValue('parent');
-  jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Amina Example', email: null, staffName: null, isParent: true });
+  jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Amina Example', email: null, staffName: null, isAdmin: false, isParent: true });
   server.getParentHome.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], children: [YUSUF] });
   server.getWeek.mockImplementation(async (id, from, to) => {
     const inWeek = ({ day }: { day: string }) => id === 'yusuf' && day >= from && day <= to;

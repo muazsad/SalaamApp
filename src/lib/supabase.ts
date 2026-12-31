@@ -1,9 +1,10 @@
 // The one connection to Supabase. Only features/*/api.ts may import this file.
 import 'expo-sqlite/localStorage/install'; // gives the phone a localStorage, where the session is kept
-import { createClient } from '@supabase/supabase-js';
+import { createClient, FunctionsHttpError } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
 import type { Database } from '@/types/database';
+import type { PeopleProblem, PeopleRequest } from '../../supabase/functions/_shared/people';
 
 // Both values are public. What a person can read is decided by the rules in the database.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -29,6 +30,26 @@ export function rows<T>({ data, error }: { data: T; error: Error | null }): NonN
   if (error) throw error;
   if (data == null) throw new Error('The server sent nothing.');
   return data;
+}
+
+/** Something the server refused, with the reason. */
+export class Refused extends Error {
+  constructor(readonly problem: PeopleProblem | 'name_taken') {
+    super(problem);
+  }
+}
+
+/** Calls one of our own Edge Functions, and gives the id of the person it was about. */
+export async function callFunction(name: 'manage-people' | 'delete-my-account', body?: PeopleRequest): Promise<string> {
+  const { data, error } = await supabase.functions.invoke<{ person_id: string }>(name, { body });
+  if (error instanceof FunctionsHttpError) {
+    // Without a reason of ours, it is the server around the function that failed.
+    const answer: { problem?: PeopleProblem } | null = await error.context.json().catch(() => null);
+    if (answer?.problem) throw new Refused(answer.problem);
+  }
+  if (error) throw error;
+  if (!data) throw new Error('The server sent nothing.');
+  return data.person_id;
 }
 
 // Keep the session fresh only while the app is open in front of someone.

@@ -1,3 +1,5 @@
+import { Refused } from '@/lib/supabase';
+
 import { SignInError } from './rules';
 
 /** Section 4 of the spec. The same words for every email, so nobody can find out who has an account. */
@@ -23,4 +25,10 @@ export function notSignedIn(error: Error, refused: string): string {
   if (problem === 'refused') return refused;
   if (problem === 'too_many_tries') return TOO_MANY_TRIES;
   return 'Not signed in. Check the connection and try again.';
+}
+
+export function notDeleted(error: Error): string {
+  return error instanceof Refused && error.problem === 'last_admin'
+    ? 'You are the only admin, and the school needs one. Make someone else an admin first: Manage, People, and then their teaching.'
+    : 'Your account was not deleted. Check the connection and try again.';
 }
