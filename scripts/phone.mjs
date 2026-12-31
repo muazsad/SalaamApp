@@ -6,7 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { reloadEmailTemplate } from './reload-email-template.mjs';
 
 // Parts of Supabase that the app does not use yet. Without them it starts faster.
-const NOT_NEEDED = 'studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime,edge-runtime';
+const NOT_NEEDED = 'studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime';
 // An empty database, or the made-up school as it was before its students had lessons.
 const NEEDS_SCHOOL = `select not exists (select from auth.users)
   or (exists (select from auth.users where email = 'kareem@example.com') and not exists (select from public.recitations))`;

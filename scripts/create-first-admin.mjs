@@ -74,13 +74,14 @@ async function createFirstAdmin(input) {
   try {
     const profile = { id: user.id, full_name: input['--name'], email: input['--email'] };
     check('save the profile', await supabase.from('profiles').insert(profile));
-    const staff = { profile_id: user.id, display_name: input['--display-name'], is_admin: true };
-    check('make them an admin', await supabase.from('staff').insert(staff));
     // If the settings are already there, they are left as they are.
     const settings = { id: true, school_name: input['--school'], time_zone: input['--time-zone'] };
     check('save the school settings', await supabase.from('school_settings').upsert(settings, { ignoreDuplicates: true }));
+    // This comes last: once there is an admin, the database does not let the only one be deleted.
+    const staff = { profile_id: user.id, display_name: input['--display-name'], is_admin: true };
+    check('make them an admin', await supabase.from('staff').insert(staff));
   } catch (error) {
-    // Leave nothing half done. Deleting the login also deletes the profile and the staff row.
+    // Leave no half-made login. Deleting it also deletes the profile.
     const { error: notRemoved } = await supabase.auth.admin.deleteUser(user.id);
     if (notRemoved) throw new Error(`${error.message}\nThe login could not be removed again: ${notRemoved.message}`);
     throw error;

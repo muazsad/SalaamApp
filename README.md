@@ -102,7 +102,7 @@ Then make the first admin. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in a fil
 node --env-file=.env.admin.local scripts/create-first-admin.mjs --email EMAIL --name "FULL NAME" --display-name "WHAT PARENTS SEE" --school "SCHOOL NAME"
 ```
 
-It stops if the school already has an admin, and leaves nothing behind if something fails.
+It stops if the school already has an admin, and leaves no half-made login behind if something fails.
 
 ## Before the first store build
 

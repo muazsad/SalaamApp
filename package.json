@@ -29,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@supabase/server": "1.10.0",
     "@testing-library/react-native": "^14.2.0",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
@@ -55,6 +56,7 @@
     "auth:test": "node --test supabase/checks/sign-in.mjs",
     "parent:test": "jest --config supabase/checks/jest.config.js parent-view",
     "staff:test": "jest --config supabase/checks/jest.config.js staff",
+    "people:test": "jest --config supabase/checks/jest.config.js people",
     "db:types": "supabase gen types --schema public > src/types/database.ts"
   },
   "private": true,
