@@ -3,6 +3,8 @@
 import { spawnSync } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 
+import { reloadEmailTemplate } from './reload-email-template.mjs';
+
 // Parts of Supabase that the app does not use yet. Without them it starts faster.
 const NOT_NEEDED = 'studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime,edge-runtime';
 const COUNT_LOGINS = ['exec', 'supabase_db_controlpad', 'psql', '-U', 'postgres', '-Atc', 'select count(*) from auth.users'];
@@ -45,6 +47,7 @@ if (run('docker', COUNT_LOGINS).text === '0') supabase('db', 'reset'); // loads 
 const status = run('npx', ['supabase', 'status', '--output', 'json']);
 const key = status.ok && JSON.parse(status.text).PUBLISHABLE_KEY;
 if (!key) stop('The local database did not start. Run "npx supabase start" to see why.');
+await reloadEmailTemplate('http://127.0.0.1:54321');
 
 console.log(`
 The database is ready. Sign in on the phone with one of these made-up emails:

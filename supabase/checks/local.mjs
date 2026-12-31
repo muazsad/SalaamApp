@@ -1,9 +1,12 @@
 // For the checks in this folder: the running local stack, and its test inbox.
 import { execFileSync } from 'node:child_process';
 
+import { reloadEmailTemplate } from '../../scripts/reload-email-template.mjs';
+
 const status = JSON.parse(execFileSync('npx', ['supabase', 'status', '--output', 'json'], { encoding: 'utf8' }));
 export const url = status.API_URL;
 export const secretKey = status.SECRET_KEY;
+await reloadEmailTemplate(url);
 
 /** Calls the server the way a stranger can: with nothing but the app's public key. */
 export async function ask(path, body, token) {
