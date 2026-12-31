@@ -178,6 +178,51 @@ test('signing out takes the phone off the list first, and works without a connec
   await lands('/sign-in');
 });
 
+describe('a phone that the last person signed out on without a connection', () => {
+  // As on the real server: a phone moves to whoever saves it, and only its owner can take it off the list.
+  const PARENT_ID = 'user-1';
+  const NEXT_ID = 'user-2';
+  let owner: string | null;
+
+  beforeEach(async () => {
+    let signedIn = PARENT_ID;
+    owner = null;
+    jest.mocked(auth.getUserId).mockImplementation(async () => signedIn);
+    jest.mocked(api.savePhone).mockImplementation(async () => void (owner = signedIn));
+    jest.mocked(api.deletePhone).mockImplementation(async () => void (owner = owner === signedIn ? null : owner));
+    permission = 'on';
+    await open(PARENT, '/account');
+    await waitFor(() => expect(owner).toBe(PARENT_ID));
+    jest.mocked(api.deletePhone).mockRejectedValueOnce(new Error('no connection'));
+    await press('Sign out');
+    await lands('/sign-in');
+    await screen.unmount();
+    expect(owner).toBe(PARENT_ID);
+    queryClient.clear();
+    signedIn = NEXT_ID;
+  });
+
+  test.each([
+    ['a teacher, who gets no messages', TEACHER],
+    ['someone without a view', { ...TEACHER, staffName: null }],
+  ])('is nobody’s once %s signs in', async (_who, me) => {
+    await open(me);
+    await waitFor(() => expect(owner).toBeNull());
+    expect(localStorage.getItem('phone-saved')).toBeNull();
+  });
+
+  test('is nobody’s once another parent signs in with messages off', async () => {
+    permission = 'refused';
+    await open(PARENT);
+    await waitFor(() => expect(owner).toBeNull());
+  });
+
+  test('goes to another parent who signs in with messages on', async () => {
+    await open(PARENT);
+    await waitFor(() => expect(owner).toBe(NEXT_ID));
+  });
+});
+
 test('a new address from the phone goes to the server', async () => {
   permission = 'on';
   await open(PARENT);
