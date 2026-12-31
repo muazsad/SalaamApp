@@ -123,7 +123,7 @@ select row_number() over (order by day desc) as back, day
 from (select private.school_today() - n as day from generate_series(1, 90) as n) as days
 where extract(isodow from day) = any ((select school_days from public.school_settings)::integer[]);
 
-create function pg_temp.seed_lesson(
+create or replace function pg_temp.seed_lesson(
   student uuid, teacher uuid, on_day date, which public.recitation_kind, dhor smallint, portion jsonb,
   how public.recitation_result, counted integer default null, teacher_note text default null
 ) returns void language plpgsql as $$
