@@ -26,11 +26,11 @@ export function Tile({ label, caption, selected, onPress, accessibilityLabel }: 
         selected && styles.selected,
         pressed && styles.pressed,
       ]}>
-      <AppText variant="control" weight="semibold" color={selected ? colors.pen : colors.ink}>
+      <AppText variant="control" weight="semibold" color={selected ? colors.pen : colors.ink} style={styles.text}>
         {label}
       </AppText>
       {caption !== undefined && (
-        <AppText variant="small" color={selected ? colors.pen : colors.quiet}>
+        <AppText variant="small" color={selected ? colors.pen : colors.quiet} style={styles.text}>
           {caption}
         </AppText>
       )}
@@ -46,11 +46,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.edge,
     backgroundColor: colors.card,
-    paddingHorizontal: spacing.s,
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  text: { textAlign: 'center' },
   selected: { backgroundColor: colors.penTint, borderColor: colors.pen },
   pressed: { opacity: 0.7 },
 });

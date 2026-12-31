@@ -40,6 +40,8 @@ type Props = {
   form: FormFor;
   /** The tabs. Empty for a juz test, which is not part of the daily lesson. */
   parts: readonly Part[];
+  /** What was just saved, when there is no room for it at the top of the screen. */
+  notice: string | null;
   /** Sends a change. Answers false when it did not get through. */
   send: (change: LessonChange) => Promise<boolean>;
   sending: boolean;
@@ -54,7 +56,7 @@ type Props = {
 };
 
 /** One part of one student's lesson. The lower half is the same for every kind, in the same place. */
-export function RecordForm({ form, parts, send, sending, failed, onEdited, onPart, onAddSecondDhor, onRemoveSecondDhor, onSaved, onDeleted }: Props) {
+export function RecordForm({ form, parts, notice, send, sending, failed, onEdited, onPart, onAddSecondDhor, onRemoveSecondDhor, onSaved, onDeleted }: Props) {
   const { student, part, day, today } = form;
   const [opened] = useState(() => startDraft(form));
   const [draft, setDraft] = useState(opened);
@@ -94,6 +96,11 @@ export function RecordForm({ form, parts, send, sending, failed, onEdited, onPar
 
   const heading = (
     <View style={styles.heading}>
+      {notice !== null && (
+        <AppText variant="label" color={colors.quiet} accessibilityLiveRegion="polite">
+          {notice}
+        </AppText>
+      )}
       <AppText variant="studentName" weight="semibold" accessibilityRole="header">
         {student.full_name}
       </AppText>
@@ -235,7 +242,7 @@ export function RecordForm({ form, parts, send, sending, failed, onEdited, onPar
 const LOWER_NEEDS = 600; // in normal-size text: room for the lower half and a few rows above it
 
 /** With large text or a very short screen everything scrolls together, so that nothing is squeezed. */
-function useOneScroll(): boolean {
+export function useOneScroll(): boolean {
   const { height, fontScale } = useWindowDimensions();
   const stacked = useStacked();
   return stacked || height / fontScale < LOWER_NEEDS;

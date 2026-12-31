@@ -16,7 +16,7 @@ import { useChangeLesson, useClassDay, useStaffHome, useToday } from '../hooks';
 import { afterSave, isAway, partName, partsOf, recordOf, samePart } from '../lesson';
 import type { Part, Student } from '../types';
 import { FinishedJuzSheet } from './FinishedJuzSheet';
-import { RecordForm } from './RecordForm';
+import { RecordForm, useOneScroll } from './RecordForm';
 
 export type RecordParams = { classId: string; day: Day; studentId: string; part: Part };
 
@@ -34,6 +34,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
   const home = useStaffHome();
   const students = useClassDay(classId, day);
   const change = useChangeLesson(classId, day);
+  const oneScroll = useOneScroll();
   const today = useToday(home.data?.time_zone ?? 'America/New_York');
 
   const [edited, setEdited] = useState(false);
@@ -70,7 +71,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
             {isTest ? 'Juz tests' : 'Class'}
           </AppText>
         </Pressable>
-        {saved !== null && (
+        {saved !== null && !oneScroll && (
           <AppText variant="label" color={colors.quiet} accessibilityLiveRegion="polite" style={styles.saved}>
             {saved}
           </AppText>
@@ -118,6 +119,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
         key={`${student.id} ${part.kind} ${part.slot} ${visit}`}
         form={{ student, part, day, today }}
         parts={parts}
+        notice={oneScroll ? saved : null}
         send={(one) =>
           change.mutateAsync(one).then(
             () => true,

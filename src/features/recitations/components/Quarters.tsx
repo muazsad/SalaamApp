@@ -30,7 +30,7 @@ export function Quarters({ juz, quarters, choices, onChange }: Props) {
       </AppText>
       {juz !== null && (
         <>
-          <Grid cell={64} most={4}>
+          <Grid cell={64} most={4} even>
             {ALL_QUARTERS.map((quarter) => (
               <Tile
                 key={quarter}
@@ -42,7 +42,7 @@ export function Quarters({ juz, quarters, choices, onChange }: Props) {
               />
             ))}
           </Grid>
-          <Grid cell={96} most={3}>
+          <Grid cell={96} most={3} even>
             {SHORTCUTS.map(({ label, quarters: these }) => (
               <Tile
                 key={label}

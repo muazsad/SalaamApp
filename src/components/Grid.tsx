@@ -7,13 +7,16 @@ type Props = PropsWithChildren<{
   /** The narrowest a cell may be, in normal-size text. Larger text gets fewer columns. */
   cell: number;
   most?: number;
+  /** For a short set of choices: no column is left with a gap at the end. */
+  even?: boolean;
 }>;
 
 /** Tiles in equal columns that fill the width of the screen. */
-export function Grid({ cell, most = 6, children }: Props) {
+export function Grid({ cell, most = 6, even = false, children }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const inside = width - spacing.l * 2 + spacing.s;
-  const columns = Math.min(most, Math.max(1, Math.floor(inside / (cell * fontScale + spacing.s))));
+  let columns = Math.min(most, Math.max(1, Math.floor(inside / (cell * fontScale + spacing.s))));
+  while (even && Children.count(children) % columns !== 0) columns -= 1;
   return (
     <View style={styles.grid}>
       {Children.map(children, (child) => (

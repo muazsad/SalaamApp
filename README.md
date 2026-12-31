@@ -28,6 +28,18 @@ Scan the code it prints with the Camera app on an iPhone, or from inside Expo Go
 
 Expo Go must support the app's Expo SDK, which is 58. An iPhone can only have the newest Expo Go, so once the App Store moves to SDK 59 the app has to be upgraded to open there. Android can install an older Expo Go from [expo.dev/go](https://expo.dev/go).
 
+## Try the lesson screens
+
+The app opens on a practice class of 15 made-up students, already filled in with a few weeks of lessons. Nothing is sent anywhere: it stays in the phone's memory, and closing the app starts the class again. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved.
+
+To see a second class of 50, with the class picker and the search box:
+
+```sh
+EXPO_PUBLIC_PRACTICE=large npx expo start --clear
+```
+
+`src/features/recitations/api.ts` is the only file that knows the students are made up. That is where the database will be connected.
+
 ## Check the code
 
 ```sh
