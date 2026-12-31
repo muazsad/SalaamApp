@@ -63,7 +63,7 @@ To start again, contact the school, and text **START** to the same number.
 
 ## Privacy
 
-Our [privacy policy]([SCHOOL TO FILL IN: web address of the privacy policy]) says what we keep and who can see it. We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.
+Our privacy policy, at [SCHOOL TO FILL IN: web address of the privacy policy], says what we keep and who can see it. We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.
 
 ## Changes
 

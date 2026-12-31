@@ -76,6 +76,6 @@ The drafts promise these, or a reviewer will look for them. The spec does not ha
 
 ## What could not be checked
 
-- The FCC's own summary page for schools would not open. The ruling itself ([FCC 16-88](https://docs.fcc.gov/public/attachments/FCC-16-88A1.pdf)) was read instead.
+- The FCC's own summary page for schools would not open. The ruling itself ([FCC 16-88](https://docs.fcc.gov/public/attachments/FCC-16-88A1.pdf)) was read instead. FCC sites refuse some automated visitors, so open that link once yourself.
 - Neither Apple nor Google says how long an organization account takes to approve.
 - Whether the school already has a D-U-N-S number, 501(c)(3) status, accreditation or a working website.

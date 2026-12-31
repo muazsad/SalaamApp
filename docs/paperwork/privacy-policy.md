@@ -39,14 +39,15 @@ The school is [SCHOOL TO FILL IN: full legal name], [SCHOOL TO FILL IN: street a
 
 **About parents and guardians**
 
-- Name, email address, or both an email address and a phone number
+- Name, and an email address, a phone number, or both
 - Which students you are linked to
 - The date you agreed to receive texts, if you did
+- The date your account was added
 
 **About teachers and staff**
 
 - Name, the name shown to parents, email address, and phone number if given
-- Which classes they teach, whether they are an admin, and whether their account is active
+- Which classes they teach, whether they are an admin, whether their account is active, and the date it was added
 
 **About phones and sign-ins**
 
@@ -83,7 +84,7 @@ We do not use it for advertising, and we do not build profiles for anyone else.
 
 - Parents do not see mistake counts in the app. Ask the school if you have a question about them.
 - One parent cannot see another parent's contact details in the app.
-- Anyone signed in to the app can see the names teachers use with parents.
+- Anyone signed in to the app can see the names teachers and admins use with parents, and who is an admin.
 - Notifications and texts include your child's name and lesson results. They can appear on your locked screen. You can change that in your phone's settings.
 
 ## Companies that help us run the app
@@ -103,7 +104,7 @@ We may also share information if the law requires it, or to protect a child's sa
 
 ## Texting
 
-We text you only if you agreed to it. The [texting terms]([SCHOOL TO FILL IN: web address of the texting terms]) say what we send and how to stop.
+We text you only if you agreed to it. The texting terms, at [SCHOOL TO FILL IN: web address of the texting terms], say what we send and how to stop.
 
 **We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.** That includes your mobile number and the fact that you agreed to texts. We do not share them with affiliates for marketing either.
 

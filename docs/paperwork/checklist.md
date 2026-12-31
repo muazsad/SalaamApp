@@ -122,16 +122,16 @@ Paste these in, with the blanks filled. Keep the square brackets around student 
 
 | | |
 |---|---|
-| **Needs** | Steps 1, 2 and 3. An Apple Account with two-factor sign-in, in the person's own legal name. That person must be allowed to sign contracts for the school, and Apple may ask for someone to confirm it ([source](https://developer.apple.com/support/enrollment/)). |
+| **Needs** | Steps 1, 2 and 3. An Apple Account with two-factor sign-in, in the person's own legal name. That person must be allowed to sign contracts for the school, and Apple may ask for someone to confirm it ([source](https://developer.apple.com/help/account/membership/program-enrollment/)). |
 | **Who** | School director, or a member of staff the director authorizes. Not a developer: the school enrolls, then adds the developers to its team. |
-| **Costs** | $99 a year. **Ask for the fee waiver while enrolling, before paying.** Apple does not refund a fee already paid. It is for recognized nonprofits and accredited schools that sell nothing in their apps, and is confirmed each year ([source](https://developer.apple.com/support/fee-waiver)). |
+| **Costs** | $99 a year. **Ask for the fee waiver while enrolling, before paying.** Apple does not refund a fee already paid. It is for recognized nonprofits and accredited schools that sell nothing in their apps, and is confirmed each year ([source](https://developer.apple.com/help/account/membership/fee-waivers/)). |
 | **Takes** | Not stated |
 
 ## 7. Google Play developer account
 
 | | |
 |---|---|
-| **Needs** | Step 3, the school's website and phone number, a Google account, a government ID for the person, and an official document for the school that matches the form exactly ([source](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en), [source](https://support.google.com/googleplay/android-developer/answer/10841920?visit_id=638383505741597990-2286418545&rd=2)). |
+| **Needs** | Step 3, the school's website and phone number, a Google account, a government ID for the person, and an official document for the school that matches the form exactly. Google also checks the website and phone number ([source](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en), [source](https://support.google.com/googleplay/android-developer/answer/10841920?hl=en)). |
 | | Choose an **organization** account. A new personal account must first run a test with 12 people for 14 days in a row ([source](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)). |
 | **Who** | Same person as step 6, aged 18 or over |
 | **Costs** | $25 once. Prepaid cards are not accepted, and the fee can be lost if the ID details are wrong ([source](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en)). |
@@ -143,7 +143,7 @@ Paste these in, with the blanks filled. Keep the square brackets around student 
 
 - [ ] **Bundle ID chosen** by the school. It can never change.
 - [ ] **Privacy policy linked** in both stores and inside the app. Apple requires both ([guideline 5.1.1](https://developer.apple.com/app-store/review/guidelines/)).
-- [ ] **Delete account** works inside the app ([Apple](https://developer.apple.com/support/offering-account-deletion-in-your-app)) and from a web page ([Google](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)).
+- [ ] **Delete account** works inside the app ([Apple](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)) and from a web page ([Google](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)).
 - [ ] **Two reviewer accounts** in a made-up class, with passwords that do not expire. Google does not accept one-time codes for reviewers ([source](https://support.google.com/googleplay/android-developer/answer/15748846?hl=en)).
 - [ ] **Audience: adults.** On Google Play choose 18 and over, because only parents and staff use the app. Avoid pictures that make it look like an app for children ([source](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en)).
 - [ ] **Apple: ask for an unlisted app.** Submit the finished app, say so in the review notes, then send the request form. Test versions are declined. Anyone with the link can download it, so the sign-in is what keeps people out ([source](https://developer.apple.com/support/unlisted-app-distribution)).
