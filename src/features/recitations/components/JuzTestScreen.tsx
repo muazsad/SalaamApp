@@ -45,7 +45,7 @@ export function JuzTestScreen({ classId, day }: { classId: string; day: Day }) {
         <AppText color={colors.quiet}>Who is taking a test?</AppText>
       </View>
       {all && all.length >= SEARCH_FROM && (
-        <TextField accessibilityLabel="Search for a student" placeholder="Search for a student" value={search} onChangeText={setSearch} autoCorrect={false} />
+        <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
       )}
       {students.isError && (
         <ErrorState message="Could not load the class. Check the connection and try again." onRetry={() => void students.refetch()} />

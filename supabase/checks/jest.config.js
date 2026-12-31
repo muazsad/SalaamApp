@@ -1,4 +1,4 @@
-// Runs the app's own code against the running local stack: `npm run parent:test`. These files end in
+// Runs the app's own code against the running local stack: `npm run parent:test` and `npm run staff:test`. These files end in
 // .live.ts, so that `npm test`, which needs no database, leaves them out.
 const { execFileSync } = require('node:child_process');
 

@@ -63,7 +63,7 @@ function StudentList({ school, today }: SchoolProps) {
               />
             ))}
           </Card>
-          <TextField accessibilityLabel="Search for a student" placeholder="Search for a student" value={search} onChangeText={setSearch} autoCorrect={false} />
+          <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
           {all.length > 0 && found.length === 0 && <EmptyState title={`Nobody here is called "${search.trim()}".`} />}
           {classes.map(({ id, name, everyone }) => (
             <ClassSection

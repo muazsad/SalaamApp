@@ -29,7 +29,7 @@ const LIST = '/staff/students';
 /** One student: the set-up, the lessons week by week, the juz, the tests and the pace. */
 export function StudentScreen({ studentId }: { studentId: string }) {
   return (
-    <WithSchool title="Student" before={<BackButton otherwise={LIST} />}>
+    <WithSchool title="Student" before={<BackButton to={LIST} />}>
       {(props) => <FindStudent studentId={studentId} {...props} />}
     </WithSchool>
   );
@@ -42,7 +42,7 @@ function FindStudent({ studentId, school, today }: SchoolProps & { studentId: st
   if (student) return <StudentPage student={student} school={school} today={today} />;
   return (
     <Screen>
-      <Header title="Student" before={<BackButton otherwise={LIST} />} />
+      <Header title="Student" before={<BackButton to={LIST} />} />
       {students.isPending && <Loading />}
       {students.isError && (
         <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void students.refetch()} />
@@ -74,7 +74,7 @@ function StudentPage({ student, school, today }: { student: ListedStudent; schoo
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
       <View>
-        <Header title={student.full_name} before={<BackButton otherwise={LIST} />} />
+        <Header title={student.full_name} before={<BackButton to={LIST} />} />
         <AppText color={colors.quiet}>{school.classes.find(({ id }) => id === student.class_id)?.name}</AppText>
       </View>
       {details.isError && (

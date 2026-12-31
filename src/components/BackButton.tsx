@@ -2,18 +2,15 @@ import { type Href, useRouter } from 'expo-router';
 
 import { IconButton } from '@/components/IconButton';
 
-type Props = {
-  /** Where to go when the app was opened on this screen, so that there is nothing to go back to. */
-  otherwise: Href;
-};
+type Props = { to: Href };
 
-/** Goes in the header of a screen that opened over another one. */
-export function BackButton({ otherwise }: Props) {
-  const goBack = useGoBack(otherwise);
-  return <IconButton name="back" label="Back" onPress={goBack} />;
+/** Goes in the header of a screen that opened over the list named in `to`. */
+export function BackButton({ to }: Props) {
+  return <IconButton name="back" label="Back" onPress={useGoBack(to)} />;
 }
 
-export function useGoBack(otherwise: Href): () => void {
+/** Closes what is open over a screen, also when the app was opened on something else. */
+export function useGoBack(to: Href): () => void {
   const router = useRouter();
-  return () => (router.canGoBack() ? router.back() : router.replace(otherwise));
+  return () => (router.canDismiss() ? router.dismissTo(to) : router.replace(to));
 }

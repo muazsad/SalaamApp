@@ -19,6 +19,12 @@ export type Marks = Readonly<Record<string, AttendanceStatus>>;
 /** Everyone starts as Present. */
 export const shownStatus = ({ id, status }: RollRow, marks: Marks): AttendanceStatus => marks[id] ?? status ?? 'present';
 
+/** The line above the list. Once something is saved, not everyone starts as Present any more. */
+export const howToMark = (roll: readonly RollRow[]): string =>
+  roll.every(({ status }) => status === null)
+    ? 'Everyone starts as present. Tap a student once for late, twice for absent, three times for excused.'
+    : 'Tap a student to change what is saved.';
+
 /** Whether something would be lost by leaving. A list nobody tapped can simply be opened again. */
 export const isMarked = (roll: readonly RollRow[], marks: Marks): boolean =>
   roll.some((row) => shownStatus(row, marks) !== (row.status ?? 'present'));

@@ -110,7 +110,7 @@ function ClassList({ home }: { home: StaffHome }) {
         </Grid>
       )}
       {all && all.length >= SEARCH_FROM && (
-        <TextField accessibilityLabel="Search for a student" placeholder="Search for a student" value={search} onChangeText={setSearch} autoCorrect={false} />
+        <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
       )}
 
       {students.isError && <ErrorState message={LOAD_FAILED} onRetry={() => void students.refetch()} />}

@@ -17,19 +17,13 @@ const PORTION = 'kind, juz, start_surah, start_ayah, end_surah, end_ayah, ends_p
 export async function getSchool(): Promise<School> {
   const staffId = await getUserId();
   if (staffId === null) throw new Error('Nobody is signed in.');
-  const [settings, staff, classes] = await Promise.all([
+  const [settings, staff] = await Promise.all([
     supabase.from('school_settings').select('time_zone, school_days, study_days_per_year').single(),
-    supabase.from('staff').select('is_admin').eq('profile_id', staffId).single(),
-    supabase.from('classes').select('id, name, class_teachers(teacher_id)').eq('class_teachers.teacher_id', staffId),
+    supabase.from('staff').select('is_admin, class_teachers(class:classes(id, name))').eq('profile_id', staffId).single(),
   ]);
-  const { is_admin } = rows(staff);
-  return {
-    ...rows(settings),
-    classes: rows(classes)
-      .filter(({ class_teachers }) => is_admin || class_teachers.length > 0)
-      .map(({ id, name }) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
-  };
+  const { is_admin, class_teachers } = rows(staff);
+  const classes = is_admin ? rows(await supabase.from('classes').select('id, name')) : class_teachers.map((one) => one.class);
+  return { ...rows(settings), classes: classes.sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
 /** The students who are at the school now, in order of name. */

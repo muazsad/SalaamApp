@@ -19,14 +19,14 @@ import type { Day } from '@/lib/dates';
 import { colors, corners, spacing, touch } from '@/theme';
 
 import { useRoll, useSaveAttendance } from '../hooks';
-import { type AttendanceStatus, attendanceToSave, hereText, isMarked, type Marks, shownStatus, STATUS_WORDS, statusAfter } from '../status';
+import { type AttendanceStatus, attendanceToSave, hereText, howToMark, isMarked, type Marks, shownStatus, STATUS_WORDS, statusAfter } from '../status';
 
 const LIST = '/staff/students';
 
 /** Who is here. Everyone starts as Present, and one Save sends the whole class. */
 export function AttendanceScreen({ classId }: { classId: string }) {
   return (
-    <WithSchool title="Attendance" before={<BackButton otherwise={LIST} />}>
+    <WithSchool title="Attendance" before={<BackButton to={LIST} />}>
       {({ school, today }) => <OneClass schoolClass={school.classes.find(({ id }) => id === classId)} today={today} />}
     </WithSchool>
   );
@@ -36,7 +36,7 @@ function OneClass({ schoolClass, today }: { schoolClass: SchoolClass | undefined
   if (schoolClass) return <Roll schoolClass={schoolClass} today={today} />;
   return (
     <Screen>
-      <Header title="Attendance" before={<BackButton otherwise={LIST} />} />
+      <Header title="Attendance" before={<BackButton to={LIST} />} />
       <EmptyState title="This is not one of your classes." />
     </Screen>
   );
@@ -90,14 +90,14 @@ function Roll({ schoolClass, today }: { schoolClass: SchoolClass; today: Day }) 
         )
       }>
       <View>
-        <Header title="Attendance" before={<BackButton otherwise={LIST} />} />
+        <Header title="Attendance" before={<BackButton to={LIST} />} />
         <DayButton day={day} onPress={() => guard.askFirst(() => setChoosingDay(true))} />
         <AppText color={colors.quiet}>
           {schoolClass.name}
           {students.length > 0 && `: ${hereText(students.map((student) => shownStatus(student, marks)))}`}
         </AppText>
       </View>
-      {students.length > 0 && <AppText>Everyone starts as present. Tap a student to change it.</AppText>}
+      {students.length > 0 && <AppText>{howToMark(students)}</AppText>}
       {roll.isError && <ErrorState message="Could not load the class. Check the connection and try again." onRetry={() => void roll.refetch()} />}
       {roll.isPending && <Loading />}
       {roll.data?.length === 0 && <EmptyState title="There are no students in this class yet." />}
@@ -164,6 +164,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+    alignContent: 'center',
     justifyContent: 'space-between',
     columnGap: spacing.m,
     paddingHorizontal: spacing.m,
