@@ -39,7 +39,7 @@ if (!address) stop('This computer is not on a network. Join the same Wi-Fi as th
 console.log('Starting the local database. The first time, it downloads for a few minutes.');
 supabase('stop'); // keeps the data. A database that is already running would miss new settings.
 supabase('start', '--exclude', NOT_NEEDED);
-supabase('migration', 'up', '--local');
+supabase('migration', 'up');
 if (run('docker', COUNT_LOGINS).text === '0') supabase('db', 'reset'); // loads the made-up school
 
 const status = run('npx', ['supabase', 'status', '--output', 'json']);
