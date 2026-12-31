@@ -1301,9 +1301,10 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0005_known_time_zone.sql` adds a trigger on `school_settings`. It refuses a time zone that does not exist, because every screen that shows a day would stop working for everyone.
 
-`0006_lesson_functions.sql` adds two functions for the lesson screens, both with the caller's own rights, and an index for the second:
+`0006_lesson_functions.sql` is for the lesson screens. The app sends a save or a deletion again when no answer came back, although the first one may have arrived. The second one must then do nothing, because someone else may have changed the lesson since.
 
-- `delete_recitation` deletes a record and puts the deleted portion back as next, in one step. It also moves `updated_at` on the student's other records of that day, so that the daily record waits 15 minutes after a deletion too (section 5). Someone who may not delete gets an error, not silence.
+- `save_recitation` takes one more argument, `p_save_id`: a number for each press of Save, which Retry sends again. A save that was done before is not done twice, so it never undoes a newer correction and never brings back a deleted lesson. The numbers are kept for a week in `private.saves`, which only the database itself can reach.
+- `delete_recitation` deletes a record by its id and puts the deleted portion back as next, in one step. It also moves `updated_at` on the student's other records of that day, so that the daily record waits 15 minutes after a deletion too (section 5). Someone who may not delete gets an error, not silence.
 - `juz_heard` gives the last two times each juz was heard, up to a day, for a class or for one student. Two, so that the record being corrected can be left out.
 
 ---

@@ -1,15 +1,19 @@
--- Migration 0006: deleting a lesson, and when each juz was last heard.
+-- Migration 0006: a save that counts once, deleting a lesson, and when each juz was last heard.
 begin;
 \ir helpers.psql
-select plan(32);
+select plan(42);
 
 create function pg_temp.save(student text, day date, kind public.recitation_kind, portion jsonb, slot integer default 1, next jsonb default null)
 returns uuid language sql as $$
   select public.save_recitation(pg_temp.id(student), day, kind, slot::smallint, portion, 1::smallint, 'good', null, next);
 $$;
+create function pg_temp.lesson(student text, on_day date, which public.recitation_kind, dhor integer default 1) returns uuid
+language sql security definer as $$
+  select id from public.recitations where student_id = pg_temp.id(student) and day = on_day and kind = which and slot = dhor;
+$$;
 create function pg_temp.remove(student text, day date, kind public.recitation_kind, slot integer default 1, put_back jsonb default null)
 returns void language sql as $$
-  select public.delete_recitation(pg_temp.id(student), day, kind, slot::smallint, put_back);
+  select public.delete_recitation(pg_temp.id(student), pg_temp.lesson(student, day, kind, slot), put_back);
 $$;
 create function pg_temp.kept(student text, on_day date) returns text language sql as $$
   select coalesce(string_agg(kind || ' ' || slot, ', ' order by kind, slot), 'nothing') from public.recitations
@@ -53,13 +57,6 @@ select is((select status::text from public.attendance where student_id = pg_temp
   'present', 'attendance stays as it was');
 select pg_temp.sign_in('teacher_a');
 
--- The answer got lost, so the app sends it again.
-select is(pg_temp.try($$
-  select pg_temp.remove('yusuf', private.school_today(), 'sabaq', 1, '{"start_surah": 4, "start_ayah": 75, "end_surah": 4, "end_ayah": 76}')
-$$), 'fine', 'deleting it once more is no error');
-select is(pg_temp.kept('yusuf', private.school_today()) || ', next ' || pg_temp.next_sabaq('yusuf'), 'dhor 1, dhor 2, next 4 75 4 76 f',
-  'and changes nothing');
-
 select pg_temp.remove('yusuf', private.school_today(), 'dhor', 2);
 select is(pg_temp.kept('yusuf', private.school_today()), 'dhor 1', 'the second dhor can go without the first');
 select is((select count(*) from public.next_portions where student_id = pg_temp.id('yusuf') and kind = 'dhor'), 0::bigint,
@@ -74,6 +71,52 @@ select is(pg_temp.kept('yusuf', private.school_today()), 'dhor 1', 'and then the
 select pg_temp.remove('yusuf', private.school_today() - 1, 'sabaq', 1, '{"start_surah": 4, "start_ayah": 70}');
 select is(pg_temp.kept('yusuf', private.school_today() - 1), 'nothing', 'a past lesson can be deleted');
 select is(pg_temp.next_sabaq('yusuf'), '4 75 4 76 f', 'that never touches what is next');
+
+-- Sent twice, because the answer to the first one got lost ------------------------------
+create temporary table remembered (name text primary key, id uuid);
+grant all on remembered to authenticated;
+create function pg_temp.save_once(press text, last_ayah integer, result public.recitation_result default 'good') returns uuid language sql as $$
+  select public.save_recitation(pg_temp.id('yusuf'), private.school_today(), 'sabaq', 1::smallint,
+    jsonb_build_object('start_surah', 4, 'start_ayah', 75, 'end_surah', 4, 'end_ayah', last_ayah, 'lines', 6), 2::smallint, result, null,
+    jsonb_build_object('start_surah', 4, 'start_ayah', last_ayah + 1), pg_temp.id(press));
+$$;
+create function pg_temp.sabaq() returns text language sql as $$
+  select coalesce((select end_ayah || ' ' || result from public.recitations
+    where student_id = pg_temp.id('yusuf') and day = private.school_today() and kind = 'sabaq'), 'nothing') || ', next ' || pg_temp.next_sabaq('yusuf');
+$$;
+insert into remembered select 'first', pg_temp.save_once('press 1', 80);
+select is(pg_temp.save_once('press 1', 80), (select id from remembered where name = 'first'), 'a save that is sent again answers with the same record');
+select is(pg_temp.sabaq(), '80 good, next 4 81 f', 'and changes nothing');
+select pg_temp.sign_in('admin');
+select pg_temp.save_once('press 2', 90, 'mistakes');
+select pg_temp.sign_in('teacher_a');
+select pg_temp.save_once('press 1', 80);
+select is(pg_temp.sabaq(), '90 mistakes, next 4 91 f', 'a save that is sent again never undoes a newer correction, or what it set as next');
+select is(pg_temp.lesson('yusuf', private.school_today(), 'sabaq'), (select id from remembered where name = 'first'), 'a corrected record keeps its id');
+select public.delete_recitation(pg_temp.id('yusuf'), (select id from remembered where name = 'first'), '{"start_surah": 4, "start_ayah": 75}');
+select pg_temp.save_once('press 1', 80);
+select is(pg_temp.sabaq(), 'nothing, next 4 75 f', 'a save that is sent again never brings back a deleted lesson');
+select pg_temp.sign_in('admin');
+select pg_temp.save_once('press 3', 85);
+select pg_temp.sign_in('teacher_a');
+select is(pg_temp.try($$
+  select public.delete_recitation(pg_temp.id('yusuf'), (select id from remembered where name = 'first'), '{"start_surah": 4, "start_ayah": 75}')
+$$), 'fine', 'a deletion that is sent again is no error');
+select is(pg_temp.sabaq(), '85 good, next 4 86 f', 'and never takes away a lesson that was recorded since, or what is next');
+-- A save that failed was not done, so the same press can be tried again.
+select is(pg_temp.try($$ select pg_temp.save_once('press 4', 999) $$), '23514', 'refused: an ayah that does not exist');
+select pg_temp.save_once('press 4', 86);
+select is(pg_temp.sabaq(), '86 good, next 4 87 f', 'a save that failed can be sent again');
+select throws_ok('select * from private.saves', '42501', null, 'nobody can read which saves were done');
+select throws_ok('insert into private.saves (id) values (gen_random_uuid())', '42501', null, 'or write there');
+select pg_temp.be_owner();
+update private.saves set saved_at = now() - interval '8 days' where id = pg_temp.id('press 1');
+select pg_temp.sign_in('teacher_a');
+select pg_temp.save_once('press 5', 87);
+select pg_temp.be_owner();
+select is((select count(*) from private.saves where id in (pg_temp.id('press 1'), pg_temp.id('press 5'))), 1::bigint, 'they are forgotten after a week');
+select pg_temp.sign_in('teacher_a');
+select pg_temp.remove('yusuf', private.school_today(), 'sabaq');
 
 -- Who may delete ---------------------------------------------------------------------
 select pg_temp.sign_in('mother');
@@ -134,8 +177,8 @@ select is(pg_temp.heard('class_a'), 'Yusuf 1: 2 4, 2: 0 2', 'a parent learns onl
 select pg_temp.sign_in('admin');
 select is(pg_temp.heard('class_a') || '; ' || pg_temp.heard('class_b'), 'Maryam 2: 3; Yusuf 1: 2 4, 2: 0 2; Dawud 2: 5', 'an admin, about everyone');
 select pg_temp.be_owner();
-select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('delete_recitation', 'juz_heard') and prosecdef),
-  0::bigint, 'neither of the two goes around the access rules');
+select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('save_recitation', 'delete_recitation', 'juz_heard') and prosecdef),
+  0::bigint, 'none of the three goes around the access rules');
 
 select * from finish();
 rollback;
