@@ -42,6 +42,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run people:test`: checks Manage and the two Edge Functions on the running local stack: an admin can set up the school, everyone else is refused, and nothing is left half done.
 - `npm run messages:test`: runs the sender of messages on the running local stack, with the clock moved and a stand-in for Expo's push service. Stop `npm run phone` first, because both use the stand-in's port.
 - `npm run real-build:test`: makes the real iPhone, Android and web builds, and proves that nothing of the test site is in them.
+- `npm run test-site:test`: checks the rules and the nightly reset of the test site on the running local stack, and empties the local database at the end.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong

@@ -59,6 +59,8 @@
     "staff:test": "jest --config supabase/checks/jest.config.js staff",
     "people:test": "jest --config supabase/checks/jest.config.js people",
     "messages:test": "node --experimental-strip-types --test supabase/checks/sender-key.mjs && jest --config supabase/checks/jest.config.js messages",
+    "test-site:sql": "node --no-warnings --experimental-strip-types scripts/test-site-sql.mjs",
+    "test-site:test": "node --experimental-strip-types --test supabase/checks/test-site.mjs",
     "test-site:build": "node scripts/build-test-site.mjs",
     "real-build:test": "node --experimental-strip-types --test scripts/check-real-build.mjs",
     "db:types": "supabase gen types --schema public > src/types/database.ts"
