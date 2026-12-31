@@ -1,0 +1,33 @@
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { Platform, useWindowDimensions } from 'react-native';
+
+const NAMES = {
+  tick: { ios: 'checkmark', android: 'check', web: 'check' },
+  exclamation: { ios: 'exclamationmark', android: 'priority_high', web: 'priority_high' },
+  repeat: { ios: 'arrow.counterclockwise', android: 'replay', web: 'replay' },
+  plus: { ios: 'plus', android: 'add', web: 'add' },
+  minus: { ios: 'minus', android: 'remove', web: 'remove' },
+} satisfies Record<string, SymbolViewProps['name']>;
+
+type Props = { name: keyof typeof NAMES; color: string; size?: number };
+
+/**
+ * An icon that grows with the phone's text size. It is hidden from screen readers, so whatever
+ * holds it must carry the label.
+ */
+export function Icon({ name, color, size = 24 }: Props) {
+  const { fontScale } = useWindowDimensions();
+  const box = size * fontScale;
+  return (
+    <SymbolView
+      name={NAMES[name]}
+      tintColor={color}
+      // On iOS the symbol is a picture, so it is scaled here. Elsewhere it is drawn as text, which
+      // the phone scales by itself. Scaling that one here as well would do it twice.
+      size={Platform.OS === 'ios' ? box : size}
+      style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+}

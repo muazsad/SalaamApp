@@ -1,0 +1,36 @@
+# ControlPad app
+
+One phone app for Salaam Institute: teachers record recitations, parents read them. `docs/SPEC.md` is the source of truth. `docs/HANDOFF.md` describes the old website, and the spec wins where they disagree.
+
+## Rules for the code
+
+Copied from section 8 of the spec. Change them there first, then here.
+
+1. Read `docs/SPEC.md` before starting a task. If the code and the spec disagree, stop and ask.
+2. Do one phase at a time. Do not build ahead.
+3. Routes in `src/app` only arrange components. Only `features/*/api.ts` calls Supabase.
+4. Access rules live in the database. Hiding a button is not security. Every new table gets row level security, its own grants, and a test proving that a parent cannot read what they should not. Every new function gets its own grants too.
+5. Never edit a migration that has been applied. Add a new one, then regenerate the types.
+6. Secret keys never go in the app or in git.
+7. Rules about lines, what is next, wording and dates are plain functions with tests beside them. No rules inside components.
+8. "Today" comes from `lib/dates.ts`, in the school's time zone.
+9. Never type Quran text, surah names or ayah counts by hand or from memory. They come from `surahs.json`, made by the script in Appendix B.
+10. TypeScript stays strict. No `any`. No ignored errors without a comment saying why.
+11. Before adding a package, check that Expo or something already installed cannot do the job. Install with `npx expo install`.
+12. Expo and Supabase change often. Check their current docs or skills before using an API.
+13. Every screen handles loading, empty and error.
+14. Made-up names only, outside production. No student names in logs or error reports.
+15. `npm run check` (types, lint, tests) passes before every commit. Keep commits small.
+16. Two people build this app, each with their own Claude. Pull the latest code before starting. Work only on a task assigned to the person you are working with, on its own branch, and open a pull request. The other person reviews it. Only one named person adds migrations.
+
+## Commands
+
+- `npm run check`: types, lint and tests. GitHub runs the same on every pull request.
+- `npx expo start`: opens the app in Expo Go. No development build is needed until Phase 5.
+- `npx supabase start` and `npx supabase stop`: the local database. Docker must be running.
+
+## Things that are easy to get wrong
+
+- All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
+- When things sit side by side, use `useStacked()` to put them under each other at large text sizes.
+- `com.example.controlpad` in `app.json` is a placeholder. The school chooses the real bundle ID before the first store build (A9 in the spec), because it is permanent after that.
