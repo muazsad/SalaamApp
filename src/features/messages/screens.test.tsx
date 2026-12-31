@@ -7,6 +7,7 @@ import { Linking } from 'react-native';
 import * as auth from '@/features/auth/api';
 import type { Me } from '@/features/auth/rules';
 import * as children from '@/features/children/api';
+import * as lessons from '@/features/recitations/api';
 import * as students from '@/features/students/api';
 import { queryClient } from '@/lib/query';
 
@@ -15,6 +16,7 @@ import type { Permission, Phone } from './phone';
 
 jest.mock('@/features/auth/api');
 jest.mock('@/features/children/api');
+jest.mock('@/features/recitations/api');
 jest.mock('@/features/students/api');
 jest.mock('./api');
 
@@ -73,6 +75,7 @@ beforeEach(() => {
   jest.mocked(auth.getUserId).mockResolvedValue('user-1');
   jest.mocked(students.getSchool).mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] });
   jest.mocked(students.getStudents).mockResolvedValue([]);
+  jest.mocked(lessons.getClassDay).mockResolvedValue([]);
   const child = { left_on: null, latest: '2027-01-07' };
   jest.mocked(children.getParentHome).mockResolvedValue({
     time_zone: 'America/New_York',
@@ -272,12 +275,12 @@ describe('tapping a message', () => {
 
   test('opens the parent view for a teacher who is a parent, and their staff view is still there', async () => {
     await open({ ...TEACHER, isParent: true });
-    await sees('Practice class');
+    await sees("Today's class");
     await act(async () => tap({ open: 'day', message: 1, child: YUSUF, day: '2026-12-29' }));
     await sees('Tuesday 29 December 2026');
     await press('Account');
     await press('Switch view');
-    await sees('Practice class');
+    await sees("Today's class");
   });
 
   test('opens from its address too, as on the test page', async () => {
@@ -300,7 +303,7 @@ describe('tapping a message', () => {
       { id: 'd', full_name: 'Yusuf Example', class_id: 'class-1', current_juz: 5, attendance: 'present', alert: null },
     ]);
     await open(ADMIN);
-    await sees('Practice class');
+    await sees("Today's class");
     await act(async () => tap({ open: 'attendance', message: 1 }));
     await lands('/staff/students');
     await sees('Not here today');

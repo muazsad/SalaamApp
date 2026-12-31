@@ -13,7 +13,6 @@ import type { Everyone, Person } from './types';
 
 jest.mock('@/features/auth/api');
 jest.mock('./api');
-jest.mock('expo-network', () => ({ getNetworkStateAsync: async () => ({ isConnected: true }) }));
 
 const server = jest.mocked(api);
 const ME: Person = {

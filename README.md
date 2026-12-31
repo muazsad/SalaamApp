@@ -38,15 +38,7 @@ npx supabase start && npx supabase status -o env --override-name api.url=EXPO_PU
 
 ## Try the lesson screens
 
-A teacher or an admin who signs in lands on Record: a practice class of 15 made-up students, already filled in with a few weeks of lessons. It is not connected to the database yet. That is the next piece of work. Students, next to it, does read and save in the database. Nothing recorded there is sent anywhere, and no parent sees it: it stays in the phone's memory, and closing the app starts the class again. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved.
-
-To see a second class of 50, with the class picker and the search box:
-
-```sh
-EXPO_PUBLIC_PRACTICE=large npm run phone -- --clear
-```
-
-`src/features/recitations/api.ts` is the only file that knows the students are made up. That is where the database will be connected.
+Sign in as `kareem@example.com`. Record shows Class 1. What you save there is in the local database, and Yusuf's parent, `parent01@example.com`, sees it at once. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved. A student who is "Not set up yet" asks for the set-up first.
 
 ## Try the messages
 
@@ -54,10 +46,10 @@ Expo Go cannot get push messages, so nothing pops up on the phone. `npm run phon
 
 1. Sign in as `parent01@example.com` and choose "Turn on messages".
 2. Open http://localhost:8081 in the computer's browser. Sign in as `admin@example.com` there and turn on messages too.
-3. As the admin, set the wait under Manage, School to 2 minutes. Then mark Yusuf absent under Students.
+3. As the admin, set the wait under Manage, School to 2 minutes. Then mark Yusuf absent: Record, Take attendance.
 4. Within three minutes the page shows both messages. "Open it in the app" opens the day that a tap on the message would open.
 
-The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day. The lesson screens are not connected yet, so for now only the tests show it.
+The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day.
 
 ## The test site
 
@@ -102,6 +94,10 @@ npm run staff:test
 ```
 
 ```sh
+npm run lessons:test
+```
+
+```sh
 npm run people:test
 ```
 
@@ -109,7 +105,7 @@ npm run people:test
 npm run messages:test
 ```
 
-The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
 
 ## Set up the production project
 

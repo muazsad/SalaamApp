@@ -1,3 +1,4 @@
+import type { Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,7 +13,7 @@ import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { DaySheet } from '@/features/recitations/components/DaySheet';
-import { type SchoolProps, WithSchool } from '@/features/students/components/WithSchool';
+import { WithSchool } from '@/features/students/components/WithSchool';
 import { usePullToRefresh } from '@/features/students/hooks';
 import type { SchoolClass } from '@/features/students/types';
 import type { Day } from '@/lib/dates';
@@ -21,30 +22,38 @@ import { colors, corners, spacing, touch } from '@/theme';
 import { useRoll, useSaveAttendance } from '../hooks';
 import { type AttendanceStatus, attendanceToSave, hereText, howToMark, isMarked, type Marks, shownStatus, STATUS_WORDS, statusAfter } from '../status';
 
-const LIST = '/staff/students';
+type Props = {
+  classId: string;
+  /** The day it opens on, when that is not today. */
+  day: Day | null;
+  /** The list it was opened from. */
+  list: Href;
+};
 
 /** Who is here. Everyone starts as Present, and one Save sends the whole class. */
-export function AttendanceScreen({ classId }: { classId: string }) {
+export function AttendanceScreen({ classId, ...props }: Props) {
   return (
-    <WithSchool title="Attendance" before={<BackButton to={LIST} />}>
-      {({ school, today }) => <OneClass schoolClass={school.classes.find(({ id }) => id === classId)} today={today} />}
+    <WithSchool title="Attendance" before={<BackButton to={props.list} />}>
+      {({ school, today }) => <OneClass schoolClass={school.classes.find(({ id }) => id === classId)} today={today} {...props} />}
     </WithSchool>
   );
 }
 
-function OneClass({ schoolClass, today }: { schoolClass: SchoolClass | undefined; today: SchoolProps['today'] }) {
-  if (schoolClass) return <Roll schoolClass={schoolClass} today={today} />;
+type RollProps = Omit<Props, 'classId'> & { schoolClass: SchoolClass; today: Day };
+
+function OneClass({ schoolClass, ...props }: Omit<RollProps, 'schoolClass'> & { schoolClass: SchoolClass | undefined }) {
+  if (schoolClass) return <Roll schoolClass={schoolClass} {...props} />;
   return (
     <Screen>
-      <Header title="Attendance" before={<BackButton to={LIST} />} />
+      <Header title="Attendance" before={<BackButton to={props.list} />} />
       <EmptyState title="This is not one of your classes." />
     </Screen>
   );
 }
 
-function Roll({ schoolClass, today }: { schoolClass: SchoolClass; today: Day }) {
-  const goBack = useGoBack(LIST);
-  const [chosenDay, setChosenDay] = useState<Day | null>(null); // null follows today, also past midnight
+function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
+  const goBack = useGoBack(list);
+  const [chosenDay, setChosenDay] = useState(openedOn); // null follows today, also past midnight
   const day = chosenDay ?? today;
   const [marked, setMarked] = useState<{ day: Day; marks: Marks }>({ day, marks: {} });
   const marks = marked.day === day ? marked.marks : {}; // what was tapped for one day never counts for another
@@ -90,7 +99,7 @@ function Roll({ schoolClass, today }: { schoolClass: SchoolClass; today: Day }) 
         )
       }>
       <View>
-        <Header title="Attendance" before={<BackButton to={LIST} />} />
+        <Header title="Attendance" before={<BackButton to={list} />} />
         <DayButton day={day} onPress={() => guard.askFirst(() => setChoosingDay(true))} />
         <AppText color={colors.quiet}>
           {schoolClass.name}

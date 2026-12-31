@@ -1,4 +1,4 @@
-import { attendanceState, attendanceToSave, hereText, howToMark, isMarked, type RollRow, shownStatus, statusAfter } from './status';
+import { attendanceToSave, hereText, howToMark, isMarked, type RollRow, shownStatus, statusAfter } from './status';
 
 const row = (id: string, status: RollRow['status'] = null): RollRow => ({ id, full_name: id, status });
 
@@ -41,10 +41,4 @@ test('a full round of taps is the same as none', () => {
 
 test('late students are here, absent and excused ones are not', () => {
   expect(hereText(['present', 'late', 'absent', 'excused'])).toBe('2 of 4 here');
-});
-
-test('attendance is taken once everyone has a status', () => {
-  expect(attendanceState([null, null])).toEqual({ taken: false, text: 'attendance not taken yet' });
-  expect(attendanceState(['present', null])).toEqual({ taken: false, text: 'attendance taken for 1 of 2' });
-  expect(attendanceState(['present', 'absent'])).toEqual({ taken: true, text: '1 of 2 here' });
 });

@@ -31,12 +31,19 @@ export const partsLeft = (student: Student): Part[] =>
 /** An absent or excused student's lesson cannot be recorded until attendance is corrected. */
 export const isAway = ({ attendance }: Pick<Student, 'attendance'>) => attendance === 'absent' || attendance === 'excused';
 
-/** Students who still need something, then the finished ones, then those who are not here. */
+/** A new student has no set-up yet, so there is nothing to go by. The student page asks for it. */
+export const isNew = ({ current_juz }: Pick<Student, 'current_juz'>) => current_juz === null;
+
+/** Whether a tap on the row opens the record form. */
+export const canRecord = (student: Student) => !isAway(student) && !isNew(student);
+
+/** Students who still need something, then the new and the finished ones, then those who are not here. */
 export function classList(students: readonly Student[]) {
-  const here = students.filter((student) => !isAway(student));
+  const ready = students.filter(canRecord);
   return {
-    toDo: here.filter((student) => partsLeft(student).length > 0),
-    finished: here.filter((student) => partsLeft(student).length === 0),
+    toDo: ready.filter((student) => partsLeft(student).length > 0),
+    notSetUp: students.filter((student) => !isAway(student) && isNew(student)),
+    finished: ready.filter((student) => partsLeft(student).length === 0),
     away: students.filter(isAway),
   };
 }
@@ -72,7 +79,7 @@ export function afterSave(
   if (part) return { studentId, part };
 
   const others = [...students.slice(at + 1), ...students.slice(0, at)];
-  const next = others.find((student) => !isAway(student) && partsLeft(student).length > 0);
+  const next = others.find((student) => canRecord(student) && partsLeft(student).length > 0);
   return next ? { studentId: next.id, part: partToOpen(next) } : null;
 }
 

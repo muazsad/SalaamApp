@@ -1,3 +1,4 @@
+import type { Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,31 +19,32 @@ import { colors, spacing } from '@/theme';
 import { paceAndFinish } from '../finish';
 import { useDetails, usePullToRefresh, useSaveSetup, useStudents } from '../hooks';
 import { orderText, printText } from '../setup';
-import type { ListedStudent, School, Setup, StudentDetails } from '../types';
+import type { ListedStudent, Setup, StudentDetails } from '../types';
 import { History } from './History';
 import { JuzTests } from './JuzTests';
 import { SetupForm } from './SetupForm';
 import { type SchoolProps, WithSchool } from './WithSchool';
 
-const LIST = '/staff/students';
+/** The list it was opened from, which is where Back leads. */
+type FromList = { list: Href };
 
 /** One student: the set-up, the lessons week by week, the juz, the tests and the pace. */
-export function StudentScreen({ studentId }: { studentId: string }) {
+export function StudentScreen({ studentId, list }: { studentId: string } & FromList) {
   return (
-    <WithSchool title="Student" before={<BackButton to={LIST} />}>
-      {(props) => <FindStudent studentId={studentId} {...props} />}
+    <WithSchool title="Student" before={<BackButton to={list} />}>
+      {(props) => <FindStudent studentId={studentId} list={list} {...props} />}
     </WithSchool>
   );
 }
 
 /** Only opens for a student in the list. A teacher may read their own child in another class as well. */
-function FindStudent({ studentId, school, today }: SchoolProps & { studentId: string }) {
+function FindStudent({ studentId, list, school, today }: SchoolProps & FromList & { studentId: string }) {
   const students = useStudents(school, today);
   const student = students.data?.find(({ id }) => id === studentId);
-  if (student) return <StudentPage student={student} school={school} today={today} />;
+  if (student) return <StudentPage student={student} list={list} school={school} today={today} />;
   return (
     <Screen>
-      <Header title="Student" before={<BackButton to={LIST} />} />
+      <Header title="Student" before={<BackButton to={list} />} />
       {students.isPending && <Loading />}
       {students.isError && (
         <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void students.refetch()} />
@@ -52,7 +54,7 @@ function FindStudent({ studentId, school, today }: SchoolProps & { studentId: st
   );
 }
 
-function StudentPage({ student, school, today }: { student: ListedStudent; school: School; today: Day }) {
+function StudentPage({ student, list, school, today }: SchoolProps & FromList & { student: ListedStudent }) {
   const details = useDetails(student.id, today);
   const saveSetup = useSaveSetup(student.id, today);
   const { refreshing, refresh } = usePullToRefresh();
@@ -74,7 +76,7 @@ function StudentPage({ student, school, today }: { student: ListedStudent; schoo
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
       <View>
-        <Header title={student.full_name} before={<BackButton to={LIST} />} />
+        <Header title={student.full_name} before={<BackButton to={list} />} />
         <AppText color={colors.quiet}>{school.classes.find(({ id }) => id === student.class_id)?.name}</AppText>
       </View>
       {details.isError && (

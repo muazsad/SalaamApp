@@ -73,10 +73,22 @@ describe('the class list', () => {
     student('Late', { attendance: 'late' }),
     student('Excused', { attendance: 'excused' }),
   ];
+  const isNew = { lines_per_page: null, current_juz: null, finished_juz: [] };
 
   test('unfinished students first, then finished, then those who are away', () => {
-    const { toDo, finished, away } = classList(list);
-    expect([toDo, finished, away].map((group) => group.map(({ id }) => id))).toEqual([['Half', 'Late'], ['Done'], ['Absent', 'Excused']]);
+    const { toDo, notSetUp, finished, away } = classList(list);
+    expect([toDo, notSetUp, finished, away].map((group) => group.map(({ id }) => id))).toEqual([['Half', 'Late'], [], ['Done'], ['Absent', 'Excused']]);
+  });
+
+  test('a new student has to be set up first, and stands apart until then', () => {
+    const { toDo, notSetUp, away } = classList([student('New', isNew), student('Half'), student('New and absent', { ...isNew, attendance: 'absent' })]);
+    expect([toDo, notSetUp, away].map((group) => group.map(({ id }) => id))).toEqual([['Half'], ['New'], ['New and absent']]);
+  });
+
+  test('Save never goes on to a new student, or to one who is away', () => {
+    const students = [student('Last', { recitations: [record(SABAQ), record(PARA)] }), student('New', isNew), student('Absent', { attendance: 'absent' })];
+    expect(afterSave(students, 'Last', partsOf(students[0]), DHOR)).toBeNull();
+    expect(afterSave([...students, student('Next')], 'Last', partsOf(students[0]), DHOR)).toEqual({ studentId: 'Next', part: SABAQ });
   });
 
   test('counts who is here once attendance is taken for everyone', () => {

@@ -55,11 +55,3 @@ const isHere = (status: AttendanceStatus) => status === 'present' || status === 
 
 /** "9 of 10 here" */
 export const hereText = (statuses: readonly AttendanceStatus[]) => `${statuses.filter(isHere).length} of ${statuses.length} here`;
-
-/** How far attendance is for a class today, and whether somebody still has to take it. */
-export function attendanceState(statuses: readonly (AttendanceStatus | null)[]): { taken: boolean; text: string } {
-  const marked = statuses.filter((status) => status !== null);
-  if (marked.length === 0) return { taken: false, text: 'attendance not taken yet' };
-  if (marked.length < statuses.length) return { taken: false, text: `attendance taken for ${marked.length} of ${statuses.length}` };
-  return { taken: true, text: hereText(marked) };
-}

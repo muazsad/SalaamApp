@@ -15,7 +15,7 @@ export function useSaveAttendance(day: Day) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['roll'] }), // waits, so that the list shows what is saved
     onError: () => void client.invalidateQueries({ queryKey: ['roll'] }), // part of it may have been saved
     onSettled: () => {
-      for (const queryKey of [['students'], ['student']]) void client.invalidateQueries({ queryKey });
+      for (const queryKey of [['students'], ['student'], ['class-day']]) void client.invalidateQueries({ queryKey });
     },
   });
 }

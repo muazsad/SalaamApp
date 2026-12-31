@@ -3,50 +3,61 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Day } from '@/lib/dates';
 
 import * as api from './api';
-import type { Part, SaveInput, Student } from './types';
+import type { ClassDay, SaveInput, Student } from './types';
 import type { NextPortion } from './wording';
 
-export const useStaffHome = () => useQuery({ queryKey: ['staff-home'], queryFn: api.getStaffHome });
+const ONE_MINUTE = 60 * 1000;
+const classDayKey = ({ classId, day }: ClassDay) => ['class-day', classId, day];
 
-const classDayKey = (classId: string, day: Day) => ['class-day', classId, day];
-
-export const useClassDay = (classId: string, day: Day) =>
-  useQuery({ queryKey: classDayKey(classId, day), queryFn: () => api.getClassDay(classId, day) });
+export const useClassDay = (of: ClassDay) =>
+  useQuery({
+    queryKey: classDayKey(of),
+    queryFn: () => api.getClassDay(of),
+    // While someone is absent, it shows by itself when their parents have been told.
+    refetchInterval: ({ state }) => (state.data?.some(({ alert }) => alert !== null) ? ONE_MINUTE : false),
+  });
 
 export type LessonChange =
-  | { do: 'save'; input: SaveInput }
-  | { do: 'delete'; studentId: string; part: Part; putBack: NextPortion | null }
+  | { do: 'save'; input: SaveInput; saveId: string }
+  | { do: 'delete'; studentId: string; recitationId: string; putBack: NextPortion | null }
   | { do: 'book'; studentId: string; test: NextPortion }
   | { do: 'remove-second-dhor'; studentId: string }
   | { do: 'finish-juz'; studentId: string; juz: number; nextJuz: number | null };
 
-function send(change: LessonChange, day: Day): Promise<Student> {
+function send(change: LessonChange, day: Day): Promise<void> {
   switch (change.do) {
     case 'save':
-      return api.saveRecitation(change.input);
+      return api.saveRecitation(change.input, change.saveId);
     case 'delete':
-      return api.deleteRecitation(change.studentId, day, change.part, change.putBack);
+      return api.deleteRecitation(change.studentId, change.recitationId, change.putBack);
     case 'book':
-      return api.bookJuzTest(change.studentId, day, change.test);
+      return api.bookJuzTest(change.studentId, change.test);
     case 'remove-second-dhor':
-      return api.removeSecondDhor(change.studentId, day);
+      return api.removeSecondDhor(change.studentId);
     case 'finish-juz':
       return api.finishJuz(change.studentId, day, change.juz, change.nextJuz);
   }
 }
 
-/** Every change to a lesson. The answer goes straight into the class list, so nothing waits for it. */
-export function useChangeLesson(classId: string, day: Day) {
+/** Every change to a lesson. It answers once the student in the class list is as they are now. */
+export function useChangeLesson(of: ClassDay) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (change: LessonChange) => send(change, day),
+    mutationFn: async (change: LessonChange): Promise<Student | null> => {
+      await send(change, of.day);
+      // From here on it is saved, so a connection that drops now is no reason to say "Not saved".
+      const student = change.do === 'save' ? change.input.p_student_id : change.studentId;
+      return api.getClassDay(of, student).then(([one]) => one ?? null, () => null);
+    },
     onSuccess: async (changed) => {
       await client.cancelQueries({ queryKey: ['class-day'] }); // an older answer must not overwrite this one
-      client.setQueryData<Student[]>(classDayKey(classId, day), (students) =>
-        students?.map((student) => (student.id === changed.id ? changed : student)),
-      );
+      if (changed) {
+        client.setQueryData<Student[]>(classDayKey(of), (students) => students?.map((student) => (student.id === changed.id ? changed : student)));
+      }
       // What is next, and when each juz was heard, also show on other days.
-      void client.invalidateQueries({ queryKey: ['class-day'], refetchType: 'none' });
+      void client.invalidateQueries({ queryKey: ['class-day'], refetchType: changed ? 'none' : 'active' });
+      // The same lessons on the student page, on the attendance list and in the parent view.
+      for (const queryKey of [['students'], ['student'], ['roll'], ['parent-home'], ['child']]) void client.invalidateQueries({ queryKey });
     },
   });
 }
