@@ -145,6 +145,7 @@ describe('next sabaq para', () => {
     expect(lastPageToFill(next, null)).toBeNull();
     expect(lastPageToFill(next, { ...pages, juz: 4 })).toBeNull();
     expect(lastPageToFill(next, { ...pages, page_from: 70, page_to: 80 })).toBeNull();
+    expect(lastPageToFill(next, { ...pages, page_from: 80, page_to: 82 })).toBe(82); // just reaches the first page
   });
 });
 

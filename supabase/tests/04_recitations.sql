@@ -1,7 +1,7 @@
 -- Section 10: saving a recitation, what is next, juz tests and mistake counts.
 begin;
 \ir helpers.psql
-select plan(44);
+select plan(49);
 
 -- Fixed names for today's sabaq and for the calls below.
 create function pg_temp.save(kind public.recitation_kind, portion jsonb, day date default private.school_today(),
@@ -41,6 +41,22 @@ select results_eq($$
   select start_surah::integer, start_ayah::integer from public.next_portions
   where student_id = pg_temp.id('yusuf') and kind = 'sabaq'
 $$, $$ values (4, 81) $$, 'giving p_next replaces the next portion');
+
+-- Stopping inside the last ayah is kept, and goes again when the record is corrected.
+select pg_temp.save('sabaq', '{"start_surah": 4, "start_ayah": 75, "end_surah": 4, "end_ayah": 80, "ends_partway": true, "lines": 11}');
+select is((select ends_partway from public.recitations where student_id = pg_temp.id('yusuf') and kind = 'sabaq'), true,
+  'stopping inside the last ayah is saved');
+select pg_temp.save('sabaq', '{"start_surah": 4, "start_ayah": 75, "end_surah": 4, "end_ayah": 80, "lines": 12}');
+select is((select ends_partway from public.recitations where student_id = pg_temp.id('yusuf') and kind = 'sabaq'), false,
+  'a corrected record no longer stops inside the last ayah');
+
+-- The daily record waits until 15 minutes after the last change (section 5), so a correction has to count.
+select pg_temp.be_owner();
+update public.recitations set updated_at = now() - interval '1 hour' where student_id = pg_temp.id('yusuf');
+select pg_temp.sign_in('teacher_a');
+select pg_temp.save('sabaq', '{"start_surah": 4, "start_ayah": 75, "end_surah": 4, "end_ayah": 80, "lines": 12}');
+select is((select updated_at from public.recitations where student_id = pg_temp.id('yusuf') and kind = 'sabaq'), now(),
+  'correcting a record says when it was changed');
 
 -- "Saving without a mistake count stores no count, and removes an earlier one."
 select is((select count(*) from public.recitation_mistakes m join public.recitations r on r.id = m.recitation_id
@@ -131,6 +147,18 @@ select results_eq($$
   select juz::integer, is_repeat, due_on from public.next_portions
   where student_id = pg_temp.id('yusuf') and kind = 'juz_test'
 $$, $$ values (2, true, private.school_today() + 7) $$, 'a Fail books the juz test again, for the new date');
+select pg_temp.save('juz_test', '{"juz": 2, "quarters": [1, 2, 3, 4]}', result => 'fail',
+  next => jsonb_build_object('juz', 2, 'quarters', '[1, 2, 3, 4]'::jsonb, 'is_repeat', true,
+    'due_on', private.school_today() + 9));
+select is((select due_on from public.next_portions where student_id = pg_temp.id('yusuf') and kind = 'juz_test'),
+  private.school_today() + 9, 'saving the Fail again with another date moves the booking');
+insert into public.next_portions (student_id, kind, juz, quarters) values (pg_temp.id('maryam'), 'dhor', 1, '{1}');
+select public.save_recitation(pg_temp.id('maryam'), private.school_today(), 'dhor', 1::smallint, '{"juz": 1, "quarters": [1]}',
+  null, 'good', null, '{"juz": 2, "quarters": [3, 4]}');
+select results_eq($$
+  select juz::integer, quarters::integer[] from public.next_portions where student_id = pg_temp.id('maryam') and kind = 'dhor'
+$$, $$ values (2, '{3,4}'::integer[]) $$, 'the next dhor that was set already is replaced as a whole');
+update public.next_portions set due_on = private.school_today() + 7 where student_id = pg_temp.id('yusuf') and kind = 'juz_test';
 
 -- "Saving one for a past day leaves an upcoming booking alone." The booking from the Fail above is due
 -- in seven days.

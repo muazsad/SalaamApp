@@ -23,6 +23,7 @@ describe('estimated finish, edges', () => {
 
   test('no estimate without a known print or a pace', () => {
     expect(yearsToFinish({ ...input, linesPerPage: null })).toBeNull();
+    expect(yearsToFinish({ ...input, linesPerPage: 12 })).toBeNull(); // a print whose pages are not known
     expect(yearsToFinish({ ...input, linesPerDay: null })).toBeNull();
     expect(yearsToFinish({ ...input, linesPerDay: 0 })).toBeNull();
   });
