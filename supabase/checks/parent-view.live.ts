@@ -63,7 +63,7 @@ test('the other parent is sent only their own child', async () => {
 
 test('a teacher who is a parent gets their own child, not their class', async () => {
   await signIn('kareem@example.com');
-  expect((await supabase.from('students').select('id')).data).toHaveLength(11); // what they may read as a teacher
+  expect((await supabase.from('students').select('id')).data).toHaveLength(16); // what they may read as a teacher
   forgetSent();
   const home = await openEverything();
   expect(home.children.map(({ id }) => id)).toEqual([IDRIS]);

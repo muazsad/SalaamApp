@@ -11,14 +11,13 @@ import type { ClassDay, Part, Student } from '@/features/recitations/types';
 import { addDays, schoolToday, type Day } from '@/lib/dates';
 import { newId } from '@/lib/newId';
 
-import { asServer, COUNT, expectNoOtherStudent, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
+import { asServer, COUNT, expectNoOtherStudent, inClass1, inClass2, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
 
 const CLASS_1 = '00000000-0000-4000-8000-000000000201';
 const CLASS_2 = '00000000-0000-4000-8000-000000000202';
 const YUSUF = student(1);
 const AISHA = student(2);
 const IDRIS = student(11);
-const inClass1 = Array.from({ length: 10 }, (_, n) => student(n + 1));
 const NEW_YORK = 'America/New_York';
 const today = schoolToday(NEW_YORK);
 const SABAQ: Part = { kind: 'sabaq', slot: 1 };
@@ -229,6 +228,21 @@ test('a juz test is booked, taken and passed, and the juz is finished', async ()
   const { finished_juz, current_juz, heard } = await load(YUSUF);
   expect([finished_juz.includes(5), current_juz]).toEqual([true, 6]);
   expect(heard.filter(({ juz }) => juz === 5)).toEqual([{ recitation_id: (await inDatabase())[0].id, juz: 5, day: today }]);
+});
+
+test('everyone in the made-up school can be recorded at once, but the two who are new', async () => {
+  await signIn('admin@example.com');
+  const everyone = [...(await api.getClassDay(on(today))), ...(await api.getClassDay(on(today, CLASS_2)))];
+  expect(everyone.map(({ id }) => id).sort()).toEqual([...inClass1, ...inClass2].sort());
+  expect(everyone.filter((one) => one.current_juz === null).map(({ full_name }) => full_name)).toEqual(['Aisha Example', 'Noor Example']);
+  for (const one of everyone.filter(({ current_juz }) => current_juz !== null)) {
+    for (const part of partsOf(one)) {
+      const { start, juz, page_to, quarters } = startDraft({ student: one, part, day: today, today });
+      const filled = part.kind === 'sabaq' ? start : part.kind === 'sabaq_para' ? page_to : juz && quarters.length;
+      // Idris and Safiya have never had a sabaq para, so their teacher still has to choose the pages.
+      if (part.kind !== 'sabaq_para' || ![IDRIS, student(12)].includes(one.id)) expect([one.full_name, part.kind, Boolean(filled)]).toEqual([one.full_name, part.kind, true]);
+    }
+  }
 });
 
 test('the second dhor can be stopped', async () => {
