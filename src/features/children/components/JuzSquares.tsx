@@ -12,7 +12,7 @@ import { useLastHeard } from '../hooks';
 import { juzStates, type JuzState } from '../progress';
 import type { Progress } from '../types';
 
-type Props = { childId: string; progress: Progress; today: Day };
+type Props = { childId: string; progress: Pick<Progress, 'finished' | 'current_juz'>; today: Day };
 
 /** The 30 juz. A tap on a finished one says when it was finished and last heard. */
 export function JuzSquares({ childId, progress, today }: Props) {
@@ -73,7 +73,8 @@ function FinishedJuz({ childId, juz, finished_on, today }: { childId: string; ju
   return (
     <View accessibilityLiveRegion="polite" style={styles.about}>
       <AppText weight="medium">{`Juz ${juz}`}</AppText>
-      <AppText>{`Finished on ${fullDate(finished_on, today)}.`}</AppText>
+      {/* At set-up a teacher marks juz that were finished long before, so this is the day it was marked. */}
+      <AppText>{`Marked as finished on ${fullDate(finished_on, today)}.`}</AppText>
       {heard.data && <AppText>{`Last heard on ${fullDate(heard.data, today)}.`}</AppText>}
       {heard.data === null && <AppText>No dhor of it has been recorded yet.</AppText>}
       {heard.isError && heard.data === undefined && <AppText>Could not load when it was last heard. Check the connection.</AppText>}

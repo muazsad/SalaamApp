@@ -1,0 +1,203 @@
+// What the server really sends a teacher's phone for Students and Attendance, and what it lets each
+// person save. It needs the running local stack with the made-up school: `npm run staff:test`.
+import * as attendance from '@/features/attendance/api';
+import { signOut } from '@/features/auth/api';
+import { getLastHeard } from '@/features/children/api';
+import { mondayOf, sundayOf } from '@/features/children/days';
+import { paceStarts } from '@/features/recitations/pace';
+import * as students from '@/features/students/api';
+import type { SetupToSave } from '@/features/students/setup';
+import { addDays, schoolToday } from '@/lib/dates';
+
+import { asServer, COUNT, expectNoOtherStudent, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
+
+const CLASS_1 = '00000000-0000-4000-8000-000000000201';
+const CLASS_2 = '00000000-0000-4000-8000-000000000202';
+const KAREEM = '00000000-0000-4000-8000-000000000002';
+const YUSUF = student(1);
+const AISHA = student(2);
+const IBRAHIM = student(3);
+const IDRIS = student(11);
+const inClass1 = Array.from({ length: 10 }, (_, n) => student(n + 1));
+const inClass2 = Array.from({ length: 10 }, (_, n) => student(n + 11));
+const today = schoolToday('America/New_York');
+const LAST_WEEK = addDays(today, -7);
+const SETUP: SetupToSave = {
+  setup: { lines_per_page: 16, print_name: 'Made-up print', current_juz: 3, surah_order: 'backward' },
+  finished: [30, 1],
+  notFinished: [],
+};
+
+/** Everything Students and Attendance can ask for. */
+async function openEverything() {
+  const { classes } = await students.getSchool();
+  const list = await students.getStudents(classes.map(({ id }) => id), today);
+  await Promise.all([
+    ...classes.flatMap(({ id }) => [attendance.getRoll(id, today), attendance.getRoll(id, LAST_WEEK)]),
+    ...list.flatMap(({ id }) => [
+      students.getDetails(id, paceStarts(today)),
+      ...[0, 1, 2, 3].map((n) => addDays(mondayOf(today), -7 * n)).map((monday) => students.getWeek(id, monday, sundayOf(monday))),
+      getLastHeard(id, 30),
+    ]),
+  ]);
+  return { classes: classes.map(({ name }) => name), list: list.map(({ id }) => id) };
+}
+
+type Row = { student_id: string; status: string; marked_by: string | null };
+const attendanceOn = async (day: string) =>
+  new Map((await asServer<Row[]>(`/rest/v1/attendance?day=eq.${day}&select=student_id,status,marked_by`)).map((row) => [row.student_id, row]));
+const alertsFor = (id: string) =>
+  asServer<{ kind: string }[]>(`/rest/v1/messages?student_id=eq.${id}&select=kind`).then((rows) => rows.map(({ kind }) => kind).sort());
+
+beforeAll(startWatching);
+afterAll(stopWatching);
+afterEach(async () => {
+  // Back to the made-up school: no attendance today, and Aisha is a new student.
+  await asServer(`/rest/v1/attendance?day=eq.${today}`, 'DELETE');
+  await asServer(`/rest/v1/attendance?day=eq.${LAST_WEEK}&student_id=eq.${AISHA}`, 'DELETE');
+  await asServer('/rest/v1/messages?id=gte.0', 'DELETE');
+  await asServer(`/rest/v1/finished_juz?student_id=eq.${AISHA}`, 'DELETE');
+  await asServer(`/rest/v1/student_setup?student_id=eq.${AISHA}`, 'DELETE');
+});
+
+test('a teacher is sent only their own class, with its mistake counts', async () => {
+  await signIn('maryam@example.com');
+  const { classes, list } = await openEverything();
+  expect(classes).toEqual(['Class 2']);
+  expect([...list].sort()).toEqual(inClass2);
+  await expectNoOtherStudent(inClass2);
+  expect(sent.some(({ body }) => [...insideOf(body)].includes(COUNT))).toBe(true);
+});
+
+test('a teacher with a child in another class is not sent that child here', async () => {
+  await signIn('kareem@example.com');
+  const { classes, list } = await openEverything();
+  expect(classes).toEqual(['Class 1']);
+  expect([...list].sort()).toEqual(inClass1);
+  await expectNoOtherStudent(inClass1);
+  // Asking for the child anyway gives what a parent sees: no counts.
+  const week = await students.getWeek(IDRIS, addDays(today, -28), today);
+  expect(week.lessons.length).toBeGreaterThan(5);
+  expect(week.lessons.filter(({ mistakes }) => mistakes !== null)).toEqual([]);
+});
+
+test('an admin is sent every class', async () => {
+  await signIn('admin@example.com');
+  const { classes, list } = await openEverything();
+  expect(classes).toEqual(['Class 1', 'Class 2']);
+  expect(list).toHaveLength(20);
+});
+
+test('a teacher made inactive is sent no class and no student', async () => {
+  await signIn('maryam@example.com');
+  await asServer('/rest/v1/staff?display_name=eq.Ustadha Maryam', 'PATCH', { is_active: false });
+  try {
+    expect(await students.getStudents([CLASS_1, CLASS_2], today)).toEqual([]);
+    expect(await attendance.getRoll(CLASS_2, today)).toEqual([]);
+    await expect(attendance.saveAttendance(today, { assumedPresent: [IDRIS], marked: [] })).rejects.toMatchObject({ code: '42501' });
+  } finally {
+    await asServer('/rest/v1/staff?display_name=eq.Ustadha Maryam', 'PATCH', { is_active: true });
+  }
+});
+
+test.each([
+  ['a parent, for their own child', 'parent01@example.com', YUSUF],
+  ['a parent, for another child', 'parent01@example.com', IBRAHIM],
+  ['a teacher, for their own child in another class', 'kareem@example.com', IDRIS],
+  ['a teacher, for another class', 'maryam@example.com', YUSUF],
+])('%s cannot save attendance or a set-up', async (_who, email, id) => {
+  const look = async () => [
+    await asServer(`/rest/v1/attendance?student_id=eq.${id}&order=day`),
+    await asServer(`/rest/v1/finished_juz?student_id=eq.${id}&order=juz`),
+    await asServer(`/rest/v1/student_setup?student_id=eq.${id}`),
+    await alertsFor(id),
+  ];
+  const before = await look();
+  await signIn(email);
+  const refused = { code: '42501' };
+  await expect(attendance.saveAttendance(today, { assumedPresent: [id], marked: [] })).rejects.toMatchObject(refused);
+  await expect(attendance.saveAttendance(today, { assumedPresent: [], marked: [{ id, status: 'absent' }] })).rejects.toMatchObject(refused);
+  await expect(students.saveSetup(id, today, SETUP)).rejects.toMatchObject(refused);
+  await expect(students.saveSetup(id, today, { ...SETUP, finished: [], notFinished: [1, 2, 30] })).rejects.toMatchObject(refused);
+  expect(await look()).toEqual(before);
+});
+
+test('a parent who asks the staff screens for data gets no class and only their own child', async () => {
+  await signIn('parent02@example.com');
+  await expect(students.getSchool()).rejects.toMatchObject({ code: 'PGRST116' }); // not one of the staff
+  expect(await attendance.getRoll(CLASS_2, today)).toEqual([]);
+  expect((await students.getStudents([CLASS_1, CLASS_2], today)).map(({ id }) => id)).toEqual([YUSUF]);
+  expect((await students.getDetails(YUSUF, LAST_WEEK)).tests.map(({ mistakes }) => mistakes)).toEqual([null, null]);
+  for (const { body } of sent) expect([...insideOf(body)]).not.toContain(COUNT);
+});
+
+test('signed out, nothing is sent and nothing is saved', async () => {
+  await signOut();
+  await expect(students.getSchool()).rejects.toThrow();
+  await expect(students.getStudents([CLASS_1], today)).rejects.toMatchObject({ code: '42501' });
+  await expect(attendance.saveAttendance(today, { assumedPresent: [YUSUF], marked: [] })).rejects.toMatchObject({ code: '42501' });
+});
+
+test('attendance is saved, corrected, and says who marked it', async () => {
+  await signIn('kareem@example.com');
+  await attendance.saveAttendance(today, {
+    assumedPresent: inClass1.filter((id) => id !== AISHA && id !== IBRAHIM),
+    marked: [{ id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'late' }],
+  });
+  const roll = await attendance.getRoll(CLASS_1, today);
+  expect(roll).toHaveLength(10);
+  expect(roll.filter(({ status }) => status === 'present')).toHaveLength(8);
+  expect(roll.find(({ id }) => id === AISHA)?.status).toBe('absent');
+  expect(await alertsFor(AISHA)).toEqual(['absence', 'absence_review']);
+  expect((await attendanceOn(today)).get(YUSUF)?.marked_by).toBe(KAREEM);
+
+  await signIn('admin@example.com');
+  await attendance.saveAttendance(today, { assumedPresent: [], marked: [{ id: AISHA, status: 'late' }] });
+  expect((await attendanceOn(today)).get(AISHA)).toMatchObject({ status: 'late', marked_by: '00000000-0000-4000-8000-000000000001' });
+  expect(await alertsFor(AISHA)).toEqual([]); // in time, so no parent hears of it
+});
+
+test('an untouched "present" never undoes an absence that someone else marked meanwhile', async () => {
+  await signIn('admin@example.com');
+  await attendance.saveAttendance(today, { assumedPresent: [], marked: [{ id: AISHA, status: 'absent' }] });
+  await signIn('kareem@example.com');
+  await attendance.saveAttendance(today, { assumedPresent: inClass1, marked: [] }); // loaded before the absence
+  const saved = await attendanceOn(today);
+  expect(saved.size).toBe(10);
+  expect(saved.get(AISHA)?.status).toBe('absent');
+  expect(await alertsFor(AISHA)).toEqual(['absence', 'absence_review']);
+});
+
+test('filling in an earlier day tells nobody', async () => {
+  await signIn('kareem@example.com');
+  await attendance.saveAttendance(LAST_WEEK, { assumedPresent: [], marked: [{ id: AISHA, status: 'absent' }] });
+  expect((await attendanceOn(LAST_WEEK)).get(AISHA)?.status).toBe('absent');
+  expect(await alertsFor(AISHA)).toEqual([]);
+});
+
+test('a new student is set up, and the set-up is changed', async () => {
+  await signIn('kareem@example.com');
+  expect(await students.getDetails(AISHA, LAST_WEEK)).toEqual({ setup: null, finished: [], tests: [], booked: null, sabaqs: [], attendance: [] });
+  await students.saveSetup(AISHA, today, SETUP);
+  const saved = await students.getDetails(AISHA, LAST_WEEK);
+  expect(saved.setup).toEqual(SETUP.setup);
+  expect(saved.finished.map(({ juz, finished_on }) => [juz, finished_on]).sort()).toEqual([[1, today], [30, today]].sort());
+
+  const changed = { ...SETUP.setup, lines_per_page: null, print_name: null, current_juz: 4 };
+  await students.saveSetup(AISHA, today, { setup: changed, finished: [3], notFinished: [30] });
+  const after = await students.getDetails(AISHA, LAST_WEEK);
+  expect(after.setup).toEqual(changed);
+  expect(after.finished.map(({ juz }) => juz).sort()).toEqual([1, 3]);
+});
+
+test('a student who has left is no longer in the list, but still on the days before', async () => {
+  await asServer(`/rest/v1/students?id=eq.${AISHA}`, 'PATCH', { left_on: today });
+  try {
+    await signIn('kareem@example.com');
+    expect((await students.getStudents([CLASS_1], today)).map(({ id }) => id)).not.toContain(AISHA);
+    expect((await attendance.getRoll(CLASS_1, today)).map(({ id }) => id)).not.toContain(AISHA);
+    expect((await attendance.getRoll(CLASS_1, LAST_WEEK)).map(({ id }) => id)).toContain(AISHA);
+  } finally {
+    await asServer(`/rest/v1/students?id=eq.${AISHA}`, 'PATCH', { left_on: null });
+  }
+});

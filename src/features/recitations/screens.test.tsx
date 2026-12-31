@@ -31,7 +31,7 @@ beforeEach(async () => {
   online(true);
   queryClient.clear();
   await renderRouter('./src/app', { initialUrl: '/' });
-  await heading("Today's class");
+  await heading('Practice class');
   taps = 0;
 });
 
@@ -90,9 +90,9 @@ test('leaving with something unsaved asks first', async () => {
   await tap('Para', 'tab');
   await tap('Keep editing');
   expect(await find('Good', 'radio')).toBeChecked();
-  await tap('Back to the class');
+  await tap('Back to the practice class');
   await tap('Leave');
-  await heading("Today's class");
+  await heading('Practice class');
 });
 
 test('an absent student cannot be opened', async () => {

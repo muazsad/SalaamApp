@@ -1,11 +1,11 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Question } from '@/components/Question';
 import { ResultPicker } from '@/components/ResultPicker';
-import { useStacked } from '@/components/useStacked';
+import { useOneScroll } from '@/components/useStacked';
 import { dayText } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
 
@@ -237,15 +237,6 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
       )}
     </View>
   );
-}
-
-const LOWER_NEEDS = 600; // in normal-size text: room for the lower half and a few rows above it
-
-/** With large text or a very short screen everything scrolls together, so that nothing is squeezed. */
-export function useOneScroll(): boolean {
-  const { height, fontScale } = useWindowDimensions();
-  const stacked = useStacked();
-  return stacked || height / fontScale < LOWER_NEEDS;
 }
 
 const styles = StyleSheet.create({

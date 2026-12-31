@@ -31,12 +31,12 @@ export function JuzTestScreen({ classId, day }: { classId: string; day: Day }) {
       <View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to the class"
+          accessibilityLabel="Back to the practice class"
           onPress={() => (router.canDismiss() ? router.dismissTo('/staff/record') : router.replace('/staff/record'))}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon name="back" color={colors.pen} />
           <AppText variant="control" weight="semibold" color={colors.pen}>
-            Class
+            Practice class
           </AppText>
         </Pressable>
         <AppText variant="title" weight="semibold" accessibilityRole="header">
@@ -45,7 +45,7 @@ export function JuzTestScreen({ classId, day }: { classId: string; day: Day }) {
         <AppText color={colors.quiet}>Who is taking a test?</AppText>
       </View>
       {all && all.length >= SEARCH_FROM && (
-        <TextField accessibilityLabel="Search for a student" placeholder="Search for a student" value={search} onChangeText={setSearch} autoCorrect={false} />
+        <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
       )}
       {students.isError && (
         <ErrorState message="Could not load the class. Check the connection and try again." onRetry={() => void students.refetch()} />

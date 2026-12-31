@@ -53,7 +53,8 @@
     "check": "npm run types && npm run lint && npm test",
     "db:test": "supabase test db",
     "auth:test": "node --test supabase/checks/sign-in.mjs",
-    "parent:test": "jest --config supabase/checks/jest.config.js --runInBand",
+    "parent:test": "jest --config supabase/checks/jest.config.js parent-view",
+    "staff:test": "jest --config supabase/checks/jest.config.js staff",
     "db:types": "supabase gen types --schema public > src/types/database.ts"
   },
   "private": true,

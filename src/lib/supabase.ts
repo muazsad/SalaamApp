@@ -24,6 +24,13 @@ export const supabase = createClient<Database>(url || 'http://127.0.0.1', publis
   },
 });
 
+/** Gives the rows of an answer, or fails the way TanStack Query expects. */
+export function rows<T>({ data, error }: { data: T; error: Error | null }): NonNullable<T> {
+  if (error) throw error;
+  if (data == null) throw new Error('The server sent nothing.');
+  return data;
+}
+
 // Keep the session fresh only while the app is open in front of someone.
 AppState.addEventListener('change', (state) => {
   if (state === 'active') void supabase.auth.startAutoRefresh();

@@ -3,6 +3,7 @@
 
 import type { Day } from '@/lib/dates';
 
+import type { AttendanceStatus } from '@/features/attendance/status';
 import type { NextPortion, Portion, Result } from '@/features/recitations/wording';
 
 export type Child = {
@@ -15,8 +16,6 @@ export type Child = {
 };
 
 export type ParentHome = { time_zone: string; school_days: number[]; children: Child[] };
-
-export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
 
 export type Lesson = Portion & {
   id: string;

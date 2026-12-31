@@ -7,6 +7,6 @@ export const HOMES = { staff: '/staff/record', parent: '/parent/record' } satisf
 
 /** The same screens, in the form that a route guard takes. */
 export const HOME_ROUTES = {
-  staff: { name: 'staff', params: { screen: 'record/index' } },
+  staff: { name: 'staff', params: { screen: '(tabs)', params: { screen: 'record/index' } } },
   parent: { name: 'parent', params: { screen: 'record/index' } },
 } satisfies Record<View, object>;

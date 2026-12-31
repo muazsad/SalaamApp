@@ -32,13 +32,17 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run db:test`: the pgTAP tests in `supabase/tests`. `npx supabase db reset` rebuilds the local database from the migrations and `supabase/seed.sql`.
 - `npm run auth:test`: checks the sign-in settings on the running local stack.
 - `npm run parent:test`: checks on the running local stack that a parent's phone gets only their own children and no mistake counts.
+- `npm run staff:test`: the same for Students and Attendance: a teacher gets only their own class, and nobody else can save.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
 
 - Who may open which screen is decided in `features/auth/components/AppStack.tsx`. A new staff or parent screen is guarded if its file is in `src/app/staff` or `src/app/parent`. A screen anywhere else is open to everyone until it is added there.
 - The parent view asks by name for the children someone is a parent of, and for the columns it needs. A teacher or an admin may read far more than a parent, so never lean on the database rules alone in `features/children/api.ts`.
-- `features/recitations/api.ts` still answers with practice students from the phone's memory, while the parent view reads the database. Nothing a teacher records reaches a parent until the first is connected.
+- `features/recitations/api.ts` still answers with practice students from the phone's memory, while Students, Attendance and the parent view read the database. Nothing a teacher records reaches a parent until the first is connected. Until then no practice student may lead to a real page or a real save, and the word "practice" stays on the lesson screens. When it is connected: take "practice" out of `ClassScreen`, `RecordScreen` and `JuzTestScreen`, move the "Take attendance" button from Students to the class list (section 4), and add the arrow on each row that opens the student page.
+- The staff screens with the bar at the bottom are in `src/app/staff/(tabs)`. Everything that opens over them is next to that folder.
+- A teacher whose child is in another class may read that child as a parent. The staff screens ask by class, and open a student only from that list. Keep it that way in `features/students/api.ts`.
+- Saving attendance never sends an untouched "Present" over what someone else saved. Doing so would tell parents that an absent child is at school. See `attendanceToSave`.
 - Asking for a code must never show whether an email has an account. Keep `sendCodeProblem` in `features/auth/rules.ts` strict, and do not make the screen wait for the server's answer.
 - All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
 - When things sit side by side, use `useStacked()` to put them under each other at large text sizes.

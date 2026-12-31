@@ -1,22 +1,22 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { DayButton } from '@/components/DayButton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Grid } from '@/components/Grid';
 import { Header } from '@/components/Header';
-import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { Tile } from '@/components/Tile';
 import { AccountButton } from '@/features/auth/components/AccountButton';
-import { dayText, type Day } from '@/lib/dates';
+import type { Day } from '@/lib/dates';
 import { useToday } from '@/lib/useToday';
-import { colors, corners, spacing, touch } from '@/theme';
+import { colors, corners, spacing } from '@/theme';
 
 import { useClassDay, useStaffHome } from '../hooks';
 import { classList, hereText, matches, partToOpen, SEARCH_FROM } from '../lesson';
@@ -24,6 +24,9 @@ import type { StaffHome, Student } from '../types';
 import { DaySheet } from './DaySheet';
 import { StudentRow } from './StudentRow';
 
+// "Today's class", or "Earlier class", once api.ts is connected to the database. Until then a teacher's
+// own class is under Students, and nobody may take one for the other.
+const TITLE = 'Practice class';
 const LOAD_FAILED = 'Could not load the class. Check the connection and try again.';
 
 /** The staff home: who still needs a lesson today. */
@@ -31,16 +34,16 @@ export function ClassScreen() {
   const home = useStaffHome();
   if (home.data === undefined) {
     return (
-      <Screen>
-        <Header title="Today's class" after={<AccountButton />} />
+      <Screen aboveTabs>
+        <Header title={TITLE} after={<AccountButton />} />
         {home.isError ? <ErrorState message={LOAD_FAILED} onRetry={() => void home.refetch()} /> : <Loading />}
       </Screen>
     );
   }
   if (home.data.classes.length === 0) {
     return (
-      <Screen>
-        <Header title="Today's class" after={<AccountButton />} />
+      <Screen aboveTabs>
+        <Header title={TITLE} after={<AccountButton />} />
         <EmptyState title="You do not have a class yet." message="An admin can add you to one." />
       </Screen>
     );
@@ -74,19 +77,10 @@ function ClassList({ home }: { home: StaffHome }) {
   const here = all && hereText(all);
 
   return (
-    <Screen onRefresh={() => void refresh()} refreshing={pulled}>
+    <Screen aboveTabs onRefresh={() => void refresh()} refreshing={pulled}>
       <View>
-        <Header title={day === today ? "Today's class" : 'Earlier class'} after={<AccountButton />} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${dayText(day)}, choose another day`}
-          onPress={() => setChoosingDay(true)}
-          style={({ pressed }) => [styles.day, pressed && styles.pressed]}>
-          <AppText weight="medium" color={colors.pen} style={styles.dayText}>
-            {dayText(day)}
-          </AppText>
-          <Icon name="down" color={colors.pen} />
-        </Pressable>
+        <Header title={TITLE} after={<AccountButton />} />
+        <DayButton day={day} onPress={() => setChoosingDay(true)} />
         {all && all.length > 0 && (
           <AppText color={colors.quiet}>
             {`${home.classes.find(({ id }) => id === classId)?.name}: ${here ?? 'attendance not taken yet'}`}
@@ -94,7 +88,9 @@ function ClassList({ home }: { home: StaffHome }) {
         )}
       </View>
       {/* Goes away when api.ts is connected to the database. */}
-      <AppText style={styles.practice}>These are practice students. Nothing you record here is kept, and no parent sees it.</AppText>
+      <AppText style={styles.practice}>
+        These are practice students. Nothing you record here is kept, and no parent sees it. Your own students and their attendance are under Students.
+      </AppText>
       {day !== today && <Button kind="plain" label="Back to today" onPress={() => setChosenDay(null)} />}
 
       {home.classes.length > 1 && (
@@ -114,7 +110,7 @@ function ClassList({ home }: { home: StaffHome }) {
         </Grid>
       )}
       {all && all.length >= SEARCH_FROM && (
-        <TextField accessibilityLabel="Search for a student" placeholder="Search for a student" value={search} onChangeText={setSearch} autoCorrect={false} />
+        <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
       )}
 
       {students.isError && <ErrorState message={LOAD_FAILED} onRetry={() => void students.refetch()} />}
@@ -167,9 +163,6 @@ function Section({ title, students, onOpen }: { title: string; students: Student
 }
 
 const styles = StyleSheet.create({
-  day: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target },
-  dayText: { flexShrink: 1 },
   practice: { padding: spacing.m, borderRadius: corners.card, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.card },
   section: { gap: spacing.s },
-  pressed: { opacity: 0.7 },
 });

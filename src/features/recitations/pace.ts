@@ -1,5 +1,6 @@
 // Lines that count, the student's pace and the estimated finish. Staff only.
 
+import type { AttendanceStatus } from '@/features/attendance/status';
 import { PAGES } from '@/features/quran/lines';
 import { addDays, type Day } from '@/lib/dates';
 
@@ -7,8 +8,11 @@ import type { Result } from './wording';
 
 const PACE_DAYS = 28; // the last four weeks, today included
 
+/** The first day that counts for the pace. */
+export const paceStarts = (today: Day): Day => addDays(today, 1 - PACE_DAYS);
+
 export type SabaqLines = { day: Day; lines: number | null; result: Result };
-export type Attendance = { day: Day; status: 'present' | 'late' | 'absent' | 'excused' };
+export type Attendance = { day: Day; status: AttendanceStatus };
 
 /** Total sabaq lines. Lines marked Fail do not count, because the student recites them again. */
 export function countedLines(sabaqs: readonly SabaqLines[]): number {
@@ -21,7 +25,7 @@ export function linesPerDay(
   attendance: readonly Attendance[],
   today: Day,
 ): number | null {
-  const recent = ({ day }: { day: Day }) => day > addDays(today, -PACE_DAYS) && day <= today;
+  const recent = ({ day }: { day: Day }) => day >= paceStarts(today) && day <= today;
   const attended = attendance.filter((a) => recent(a) && (a.status === 'present' || a.status === 'late'));
   return attended.length === 0 ? null : countedLines(sabaqs.filter(recent)) / attended.length;
 }

@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/AppText';
+import { BackButton, useGoBack } from '@/components/BackButton';
+import { Button } from '@/components/Button';
+import { DayButton } from '@/components/DayButton';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { Header } from '@/components/Header';
+import { useLeaveGuard } from '@/components/LeaveGuard';
+import { Loading } from '@/components/Loading';
+import { Screen } from '@/components/Screen';
+import { DaySheet } from '@/features/recitations/components/DaySheet';
+import { type SchoolProps, WithSchool } from '@/features/students/components/WithSchool';
+import { usePullToRefresh } from '@/features/students/hooks';
+import type { SchoolClass } from '@/features/students/types';
+import type { Day } from '@/lib/dates';
+import { colors, corners, spacing, touch } from '@/theme';
+
+import { useRoll, useSaveAttendance } from '../hooks';
+import { type AttendanceStatus, attendanceToSave, hereText, howToMark, isMarked, type Marks, shownStatus, STATUS_WORDS, statusAfter } from '../status';
+
+const LIST = '/staff/students';
+
+/** Who is here. Everyone starts as Present, and one Save sends the whole class. */
+export function AttendanceScreen({ classId }: { classId: string }) {
+  return (
+    <WithSchool title="Attendance" before={<BackButton to={LIST} />}>
+      {({ school, today }) => <OneClass schoolClass={school.classes.find(({ id }) => id === classId)} today={today} />}
+    </WithSchool>
+  );
+}
+
+function OneClass({ schoolClass, today }: { schoolClass: SchoolClass | undefined; today: SchoolProps['today'] }) {
+  if (schoolClass) return <Roll schoolClass={schoolClass} today={today} />;
+  return (
+    <Screen>
+      <Header title="Attendance" before={<BackButton to={LIST} />} />
+      <EmptyState title="This is not one of your classes." />
+    </Screen>
+  );
+}
+
+function Roll({ schoolClass, today }: { schoolClass: SchoolClass; today: Day }) {
+  const goBack = useGoBack(LIST);
+  const [chosenDay, setChosenDay] = useState<Day | null>(null); // null follows today, also past midnight
+  const day = chosenDay ?? today;
+  const [marked, setMarked] = useState<{ day: Day; marks: Marks }>({ day, marks: {} });
+  const marks = marked.day === day ? marked.marks : {}; // what was tapped for one day never counts for another
+  const [choosingDay, setChoosingDay] = useState(false);
+  const roll = useRoll(schoolClass.id, day);
+  const save = useSaveAttendance(day);
+  const { refreshing, refresh } = usePullToRefresh();
+
+  const students = roll.data ?? [];
+  const edited = isMarked(students, marks);
+  const forget = () => setMarked({ day, marks: {} });
+  const guard = useLeaveGuard({ edited, saving: save.isPending, message: 'The attendance you marked will be lost.', onLeave: forget });
+
+  const toSave = attendanceToSave(students, marks);
+  const isSaved = toSave.assumedPresent.length + toSave.marked.length === 0;
+  const send = () =>
+    save.mutate(toSave, {
+      onSuccess: () => {
+        if (day !== today) return; // an earlier day stays open, to go on to the next one
+        guard.stop();
+        goBack();
+      },
+    });
+
+  return (
+    <Screen
+      onRefresh={refresh}
+      refreshing={refreshing}
+      footer={
+        students.length > 0 && (
+          <View style={styles.footer}>
+            {save.isError && (
+              <AppText accessibilityRole="alert" weight="medium">
+                Not saved. Check the connection and try again.
+              </AppText>
+            )}
+            <Button
+              label={save.isPending ? 'Saving' : save.isError ? 'Retry' : isSaved ? 'Saved' : 'Save attendance'}
+              disabled={save.isPending || isSaved}
+              onPress={send}
+            />
+          </View>
+        )
+      }>
+      <View>
+        <Header title="Attendance" before={<BackButton to={LIST} />} />
+        <DayButton day={day} onPress={() => guard.askFirst(() => setChoosingDay(true))} />
+        <AppText color={colors.quiet}>
+          {schoolClass.name}
+          {students.length > 0 && `: ${hereText(students.map((student) => shownStatus(student, marks)))}`}
+        </AppText>
+      </View>
+      {students.length > 0 && <AppText>{howToMark(students)}</AppText>}
+      {roll.isError && <ErrorState message="Could not load the class. Check the connection and try again." onRetry={() => void roll.refetch()} />}
+      {roll.isPending && <Loading />}
+      {roll.data?.length === 0 && <EmptyState title="There are no students in this class yet." />}
+      <View style={styles.list} pointerEvents={save.isPending ? 'none' : 'auto'}>
+        {students.map((student) => {
+          const status = shownStatus(student, marks);
+          return (
+            <StudentStatus
+              key={student.id}
+              name={student.full_name}
+              status={status}
+              onPress={() => {
+                save.reset(); // "Not saved" was about what was there before
+                setMarked({ day, marks: { ...marks, [student.id]: statusAfter(status) } });
+              }}
+            />
+          );
+        })}
+      </View>
+      {choosingDay && (
+        <DaySheet
+          title="Which day?"
+          today={today}
+          direction="earlier"
+          chosen={day}
+          onChoose={(chosen) => {
+            save.reset();
+            setMarked({ day: chosen, marks: {} });
+            setChosenDay(chosen === today ? null : chosen);
+            setChoosingDay(false);
+          }}
+          onClose={() => setChoosingDay(false)}
+        />
+      )}
+      {guard.question}
+    </Screen>
+  );
+}
+
+function StudentStatus({ name, status, onPress }: { name: string; status: AttendanceStatus; onPress: () => void }) {
+  const isPresent = status === 'present';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${STATUS_WORDS[status]}`}
+      accessibilityHint={`Changes to ${STATUS_WORDS[statusAfter(status)]}`}
+      accessibilityLiveRegion="polite"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, !isPresent && styles.changed, pressed && styles.pressed]}>
+      <AppText variant="heading" weight="medium" style={styles.name}>
+        {name}
+      </AppText>
+      <AppText weight={isPresent ? 'regular' : 'semibold'} color={isPresent ? colors.quiet : colors.pen}>
+        {STATUS_WORDS[status]}
+      </AppText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.s },
+  row: {
+    minHeight: touch.target,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignContent: 'center',
+    justifyContent: 'space-between',
+    columnGap: spacing.m,
+    paddingHorizontal: spacing.m,
+    paddingVertical: spacing.s,
+    borderRadius: corners.card,
+    borderWidth: 1,
+    borderColor: colors.rule,
+    backgroundColor: colors.card,
+  },
+  changed: { borderColor: colors.pen, backgroundColor: colors.penTint },
+  name: { flexShrink: 1 },
+  footer: { gap: spacing.s },
+  pressed: { opacity: 0.7 },
+});

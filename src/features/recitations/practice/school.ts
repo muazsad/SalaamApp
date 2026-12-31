@@ -1,7 +1,9 @@
 // The made-up class for trying the lesson screens before they are connected to the database.
 // Nobody here is real. Where each student starts is made up too, and only has to look plausible.
 
-import type { AbsenceAlert, AttendanceStatus } from '../types';
+import type { AttendanceStatus } from '@/features/attendance/status';
+
+import type { AbsenceAlert } from '../types';
 
 export type MadeUpStudent = {
   name: string;

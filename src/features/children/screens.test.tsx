@@ -131,7 +131,7 @@ test('progress shows the juz, the tests and the lines', async () => {
   await sees('Next test: Juz 5, on Saturday 9 January 2027');
   expect(screen.getByLabelText('This week: 7 lines')).toBeOnTheScreen();
   await press('Juz 4, finished');
-  await sees('Finished on Friday 18 December.');
+  await sees('Marked as finished on Friday 18 December.');
   await sees('Last heard on Tuesday 22 December.');
 });
 
