@@ -60,7 +60,7 @@ beforeEach(async () => {
   });
   server.getSchool.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] });
   server.getStudents.mockImplementation(async () =>
-    roll.map(({ id, full_name, status }): ListedStudent => ({ id, full_name, class_id: 'class-1', current_juz: details[id]?.setup?.current_juz ?? null, attendance: status })),
+    roll.map(({ id, full_name, status }): ListedStudent => ({ id, full_name, class_id: 'class-1', current_juz: details[id]?.setup?.current_juz ?? null, attendance: status, alert: status === 'absent' ? { state: 'told' } : null })),
   );
   server.getDetails.mockImplementation(async (id) => details[id] ?? NEW);
   server.getWeek.mockImplementation(async (id, from) => ({

@@ -1,7 +1,7 @@
 import { describeNext, describePortion, type NextPortion, type Portion } from '../../../supabase/functions/_shared/describe';
 import { SURAH_NAMES } from '../../../supabase/functions/_shared/surah-names';
 
-export { RESULT_WORDS } from '../../../supabase/functions/_shared/describe';
+export { inOrder, nameOf, NO_NAME, RESULT_WORDS } from '../../../supabase/functions/_shared/describe';
 export type { Kind, NextPortion, Portion, Result } from '../../../supabase/functions/_shared/describe';
 
 /** "An-Nisa 75 to 76" */

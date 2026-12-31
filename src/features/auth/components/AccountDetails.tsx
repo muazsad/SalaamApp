@@ -5,6 +5,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { TextLink } from '@/components/TextLink';
+import { MessagesCard } from '@/features/messages/components/MessagesCard';
 import { colors } from '@/theme';
 
 import { HOMES } from '../homes';
@@ -37,9 +38,7 @@ export function AccountDetails() {
         {other !== null && <Button label="Switch view" onPress={() => switchTo(other)} />}
         <Button kind="plain" label="Sign out" onPress={() => signOut.mutate()} />
       </Card>
-      <Card title="Messages">
-        <AppText>Messages are off. This version of the app cannot get them yet.</AppText>
-      </Card>
+      <MessagesCard />
       <DeleteAccount />
       <Card title="Privacy policy">
         <AppText>The school has not published it yet. Please ask the school for it.</AppText>

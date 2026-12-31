@@ -1,0 +1,783 @@
+// The messages of section 5, on the running local stack with the made-up school: `npm run messages:test`.
+// It runs the sender itself, with the clock moved where a test needs it, and the stand-in for Expo's
+// push service (scripts/fake-push.mjs) receives what would have gone to phones. A few tests at the end
+// go through the real Edge Function and its schedule.
+//
+// The database's own clock cannot be moved, so `later()` makes the queue older instead.
+import { createClient } from '@supabase/supabase-js';
+
+import { saveAttendance } from '@/features/attendance/api';
+import type { AttendanceStatus } from '@/features/attendance/status';
+import { deletePhone, savePhone } from '@/features/messages/api';
+import { getEveryone } from '@/features/people/api';
+import { getStudents } from '@/features/students/api';
+import { schoolToday } from '@/lib/dates';
+import { supabase } from '@/lib/supabase';
+import type { Database } from '@/types/database';
+
+import type { MessageData } from '../functions/_shared/messages';
+import { expoPush, type PushService } from '../functions/send-messages/push';
+import { runSender } from '../functions/send-messages/run';
+import { asServer, COUNT, insideOf, signIn, startWatching, stopWatching, student } from './live';
+
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const secret = process.env.LOCAL_SECRET_KEY ?? '';
+// See jest-environment.js.
+const { realFetch, runProgram, startScript } = globalThis as unknown as {
+  realFetch: typeof fetch;
+  runProgram: (name: string, args: string[], input?: string) => string;
+  startScript: (path: string) => () => void;
+};
+
+const FAKE = 'http://127.0.0.1:54330';
+const person = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
+const ADMIN = '00000000-0000-4000-8000-000000000001';
+const KAREEM = '00000000-0000-4000-8000-000000000002'; // teaches Class 1, and is a parent of Idris
+const MARYAM = '00000000-0000-4000-8000-000000000003';
+const [MOTHER, FATHER, PARENT_3] = [person(1), person(2), person(3)];
+const [YUSUF, AISHA, IBRAHIM, IDRIS, SAFIYA] = [student(1), student(2), student(3), student(11), student(12)];
+const today = schoolToday('America/New_York');
+const WEDNESDAY = '2027-01-06';
+const at = (time: string) => new Date(time);
+
+// The stand-in ------------------------------------------------------------------
+
+type Received = { to: string; title: string; body: string; data: MessageData; collapseId: string; sound: string; priority: string; channelId: string };
+type Behaviour = { mode?: string; wait?: number; tickets?: Record<string, string>; receipts?: Record<string, string>; spoils?: string[] };
+type FakeState = { requests: { path: string; size: number }[]; messages: Received[] };
+
+const fake = async <T>(method: string, body?: Behaviour): Promise<T> =>
+  (await (await realFetch(`${FAKE}/test`, { method, body: body && JSON.stringify(body) })).json()) as T;
+const behave = (behaviour: Behaviour) => fake('PATCH', behaviour);
+/** Everything that reached a phone, oldest first. */
+const received = async () => (await fake<FakeState>('GET')).messages.reverse();
+const sends = async () => (await fake<FakeState>('GET')).requests.filter(({ path }) => path.endsWith('send'));
+/** The titles that one phone got, oldest first. */
+const titlesOn = async (phone: string) => (await received()).filter(({ to }) => to === phone).map(({ title }) => title);
+
+// The school ---------------------------------------------------------------------
+
+/** Straight into the database, for what no part of the app can do. */
+const sql = (command: string) =>
+  runProgram('docker', ['exec', '-i', 'supabase_db_controlpad', 'psql', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'], command);
+/** Makes everything in the queue this much older. */
+const later = (minutes: number) =>
+  sql(`update public.messages set send_after = send_after - interval '${minutes} minutes' where send_after <> 'infinity';
+       update public.push_tickets set created_at = created_at - interval '${minutes} minutes';`);
+
+const phone = (name: string) => `ExponentPushToken[${name}]`;
+/** Signs in on phones. They were registered an hour ago, so that a test can look at what happens since. */
+const give = (profile_id: string, ...names: string[]) =>
+  asServer('/rest/v1/push_tokens', 'POST', names.map((name) => ({ token: phone(name), profile_id, updated_at: new Date(Date.now() - 3_600_000).toISOString() })));
+const phonesOf = async (profile_id: string) => (await asServer<{ token: string }[]>(`/rest/v1/push_tokens?profile_id=eq.${profile_id}&order=token`)).map(({ token }) => token);
+
+type Row = { id: number; profile_id: string; student_id: string; kind: string; title: string; send_after: string; sent_at: string | null; attempts: number; last_error: string | null };
+const queue = (filter = '') => asServer<Row[]>(`/rest/v1/messages?order=id${filter}`);
+const change = (settings: Record<string, unknown>) => asServer('/rest/v1/school_settings?id=eq.true', 'PATCH', settings);
+
+/** What the teacher's phone does on Save. */
+const mark = (id: string, status: AttendanceStatus) => saveAttendance(today, { assumedPresent: [], marked: [{ id, status }] });
+
+const SABAQ = { kind: 'sabaq', start_surah: 4, start_ayah: 75, end_surah: 4, end_ayah: 76, lines: 6, result: 'good', recorded_by: KAREEM };
+/** A lesson that was saved at this moment, by default long before the message time. */
+const record = async (student_id: string, day: string, rest: Record<string, unknown> = {}) => {
+  const [{ id }] = await asServer<{ id: string }[]>('/rest/v1/recitations', 'POST', { ...SABAQ, student_id, day, updated_at: `${day}T15:00:00Z`, ...rest });
+  await asServer('/rest/v1/recitation_mistakes', 'POST', { recitation_id: id, mistakes: COUNT });
+  return id;
+};
+
+// The sender ---------------------------------------------------------------------
+
+const server = createClient<Database>(url, secret, { auth: { persistSession: false } });
+/** One run. The clock is the real one, unless a test moves it. */
+const run = (now = new Date(), push: PushService = expoPush({ address: FAKE, waitMs: 1500 })) => runSender({ server, push, now });
+const TOMORROW = () => new Date(Date.now() + 24 * 3_600_000);
+
+let stopFake: () => void;
+let settings: Record<string, unknown>;
+
+beforeAll(async () => {
+  stopFake = startScript('scripts/fake-push.mjs');
+  for (let tries = 0; tries < 50 && !(await fake('GET').catch(() => null)); tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+  await startWatching(); // gives every mistake count a number that is easy to spot
+  globalThis.fetch = realFetch;
+  [settings] = await asServer<Record<string, unknown>[]>('/rest/v1/school_settings');
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterAll(async () => {
+  await stopWatching();
+  stopFake();
+});
+beforeEach(async () => {
+  jest.mocked(console.error).mockClear();
+  await fake('PUT', {});
+  await change({ school_days: [] }); // only the tests of the daily record want one, whatever day it is now
+});
+afterEach(async () => {
+  const [messages, links, students] = await Promise.all([
+    received(),
+    asServer<{ profile_id: string; student_id: string }[]>('/rest/v1/guardians'),
+    asServer<{ id: string; full_name: string }[]>('/rest/v1/students?select=id,full_name'),
+  ]);
+
+  // Back to the made-up school.
+  await asServer(`/rest/v1/attendance?day=gte.${today}`, 'DELETE');
+  await asServer(`/rest/v1/recitations?day=gte.${today}`, 'DELETE');
+  await asServer('/rest/v1/messages?id=gte.0', 'DELETE');
+  await asServer('/rest/v1/push_tickets?id=neq.none', 'DELETE');
+  await asServer('/rest/v1/push_tokens?token=neq.none', 'DELETE');
+  await change(settings);
+
+  // Whatever the test was about: nobody was sent a mistake count, or anything about another child.
+  const owners = new Map(owned.map(([token, owner]) => [token, owner]));
+  for (const message of messages) {
+    expect(JSON.stringify({ ...message, data: { ...message.data, message: null }, collapseId: null, tag: null })).not.toContain(String(COUNT));
+    const owner = owners.get(message.to);
+    if (owner === ADMIN) continue;
+    const own = links.filter(({ profile_id }) => profile_id === owner).map(({ student_id }) => student_id);
+    const others = students.filter(({ id }) => !own.includes(id)).flatMap(({ id, full_name }) => [id, full_name]);
+    for (const other of others) expect(JSON.stringify(message)).not.toContain(other);
+  }
+  // No name and no phone was written to the log.
+  const log = JSON.stringify(jest.mocked(console.error).mock.calls);
+  for (const { full_name } of students) expect(log).not.toContain(full_name);
+  expect(log).not.toContain('PushToken');
+});
+
+const PHONES = { admin: phone('admin'), mother: phone('mother'), father: phone('father'), tablet: phone('father-tablet'), kareem: phone('kareem'), parent3: phone('parent3') };
+const owned: [string, string][] = [
+  [PHONES.admin, ADMIN],
+  [PHONES.mother, MOTHER],
+  [PHONES.father, FATHER],
+  [PHONES.tablet, FATHER],
+  [PHONES.kareem, KAREEM],
+  [PHONES.parent3, PARENT_3],
+];
+
+describe('an absence today', () => {
+  beforeEach(async () => {
+    await signIn('kareem@example.com');
+    await Promise.all([give(ADMIN, 'admin'), give(MOTHER, 'mother'), give(FATHER, 'father', 'father-tablet')]);
+  });
+
+  test('admins hear after two minutes, in one notice with all the names, and parents after the wait', async () => {
+    await saveAttendance(today, { assumedPresent: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }] });
+    later(1.9);
+    await run();
+    expect(await received()).toEqual([]);
+
+    later(0.2);
+    await run();
+    const notices = await received();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      to: PHONES.admin,
+      title: '2 students are marked absent',
+      body: 'Aisha Example and Yusuf Example. If one is wrong, please correct it before parents are told.',
+      data: { open: 'attendance' },
+      priority: 'high', // reaches a locked phone
+      sound: 'default',
+      channelId: 'default',
+    });
+
+    later(57.5); // 59.6 minutes in all
+    await run();
+    expect(await received()).toHaveLength(1);
+    later(0.5);
+    await run();
+    await run();
+    // Each parent once, and on both phones of the parent who has two.
+    expect((await received()).slice(1).map(({ to }) => to).sort()).toEqual([PHONES.tablet, PHONES.father, PHONES.mother]);
+    expect((await received())[1]).toMatchObject({ title: 'Yusuf Example is absent today', data: { open: 'day', child: YUSUF, day: today } });
+    // Aisha's parent only has a phone number, so staff see that nobody was reached.
+    expect((await queue(`&student_id=eq.${AISHA}&kind=eq.absence`))[0]).toMatchObject({ sent_at: null, last_error: 'no_phone', attempts: 1 });
+  });
+
+  test('two teachers who save at different times give two notices', async () => {
+    await mark(YUSUF, 'absent');
+    later(2);
+    await run();
+    await mark(IBRAHIM, 'absent');
+    later(2);
+    await run();
+    expect(await titlesOn(PHONES.admin)).toEqual(['Yusuf Example is marked absent', 'Ibrahim Example is marked absent']);
+  });
+
+  test('parents are told on time, also when no admin has a phone', async () => {
+    await asServer(`/rest/v1/push_tokens?profile_id=eq.${ADMIN}`, 'DELETE');
+    await mark(YUSUF, 'absent');
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today']);
+    expect((await queue('&kind=eq.absence_review'))[0].last_error).toBe('no_phone');
+  });
+
+  test('the wait is the school’s own', async () => {
+    await change({ absence_alert_minutes: 5 });
+    await mark(YUSUF, 'absent');
+    later(5);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today']);
+  });
+
+  test.each(['present', 'late', 'excused'] as const)('corrected to %s in time, parents hear nothing at all', async (status) => {
+    await mark(YUSUF, 'absent');
+    later(59);
+    await run();
+    await mark(YUSUF, status);
+    later(120);
+    await run();
+    expect((await received()).map(({ to }) => to)).toEqual([PHONES.admin]);
+  });
+
+  test.each([
+    ['late', ['Yusuf Example is absent today', 'Yusuf Example is at school'], 'Arrived late today.'],
+    ['present', ['Yusuf Example is absent today', 'Yusuf Example is at school'], 'The earlier absence message was a mistake.'],
+    ['excused', ['Yusuf Example is absent today'], 'If you think this is a mistake, please contact the school.'],
+  ] as const)('corrected to %s after the alert, parents hear what is true', async (status, titles, body) => {
+    await mark(YUSUF, 'absent');
+    later(60);
+    await run();
+    await mark(YUSUF, status);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual(titles);
+    expect((await received()).at(-1)?.body).toBe(body);
+  });
+
+  test('absent, corrected, absent again, corrected again: the last message is always the true one', async () => {
+    await mark(YUSUF, 'absent');
+    later(60);
+    await run();
+    await mark(YUSUF, 'late');
+    await run();
+    await mark(YUSUF, 'absent');
+    await run();
+    expect(await titlesOn(PHONES.mother)).toHaveLength(2); // two minutes, not at once
+    later(2);
+    await run();
+    await mark(YUSUF, 'present');
+    await run();
+    const absent = 'Yusuf Example is absent today';
+    const here = 'Yusuf Example is at school';
+    expect(await titlesOn(PHONES.mother)).toEqual([absent, here, absent, here]);
+    expect((await received()).at(-1)?.body).toBe('The earlier absence message was a mistake.');
+  });
+
+  test('excused sends nothing, and neither does a past day', async () => {
+    await mark(YUSUF, 'excused');
+    await saveAttendance('2026-12-28', { assumedPresent: [], marked: [{ id: AISHA, status: 'absent' }] });
+    try {
+      later(120);
+      await run();
+      expect(await received()).toEqual([]);
+      expect(await queue()).toEqual([]);
+    } finally {
+      await asServer(`/rest/v1/attendance?day=eq.2026-12-28&student_id=eq.${AISHA}`, 'DELETE');
+    }
+  });
+
+  test('a recitation does not cancel an absence', async () => {
+    await mark(YUSUF, 'absent');
+    await record(YUSUF, today);
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today']);
+  });
+
+  test('an alert that is a day late is never sent, because it would not be true', async () => {
+    await mark(YUSUF, 'absent');
+    later(60);
+    await run(TOMORROW());
+    expect(await received()).toEqual([]);
+    expect((await queue()).map(({ last_error, send_after }) => [last_error, send_after])).toEqual(Array(3).fill(['too_late', 'infinity']));
+  });
+
+  test('someone who is no longer an admin, or no longer this child’s parent, gets nothing', async () => {
+    await mark(YUSUF, 'absent');
+    sql(`insert into public.staff values ('${PARENT_3}', 'Another admin', true, true);
+         update public.staff set is_active = false where profile_id = '${ADMIN}';
+         delete from public.guardians where profile_id = '${FATHER}'`);
+    try {
+      later(60);
+      await run();
+      expect((await received()).map(({ to }) => to)).toEqual([PHONES.mother]);
+    } finally {
+      sql(`update public.staff set is_active = true where profile_id = '${ADMIN}';
+           delete from public.staff where profile_id = '${PARENT_3}';
+           insert into public.guardians values ('${FATHER}', '${YUSUF}')`);
+    }
+  });
+});
+
+describe('phones', () => {
+  beforeEach(async () => {
+    await signIn('kareem@example.com');
+    await mark(YUSUF, 'absent');
+    later(60);
+  });
+  const toFather = () => queue(`&profile_id=eq.${FATHER}`).then(([row]) => row);
+
+  test('a parent who gets the app later is told then', async () => {
+    await run();
+    expect(await toFather()).toMatchObject({ sent_at: null, last_error: 'no_phone' });
+    await give(FATHER, 'father');
+    await run();
+    expect(await received()).toEqual([]);
+    later(10);
+    await run();
+    expect(await titlesOn(PHONES.father)).toEqual(['Yusuf Example is absent today']);
+    expect(await toFather()).toMatchObject({ last_error: null, attempts: 2 });
+  });
+
+  test('a phone that Expo says is gone is forgotten at once, and the other one still gets it', async () => {
+    await give(FATHER, 'father', 'father-tablet');
+    await behave({ tickets: { [PHONES.father]: 'DeviceNotRegistered' } });
+    await run();
+    expect(await phonesOf(FATHER)).toEqual([PHONES.tablet]);
+    expect(await toFather()).toMatchObject({ sent_at: expect.any(String), last_error: null });
+  });
+
+  test('a parent whose only phone is gone counts as not reached', async () => {
+    await give(FATHER, 'father');
+    await behave({ tickets: { [PHONES.father]: 'DeviceNotRegistered' } });
+    await run();
+    expect(await phonesOf(FATHER)).toEqual([]);
+    expect(await toFather()).toMatchObject({ sent_at: null, last_error: 'no_phone' });
+  });
+
+  test('an app that was deleted shows up 15 minutes later: the phone goes, and staff see it was not delivered', async () => {
+    await Promise.all([give(FATHER, 'father'), give(MOTHER, 'mother')]);
+    await behave({ receipts: { [PHONES.father]: 'DeviceNotRegistered' } });
+    await run();
+    expect(await toFather()).toMatchObject({ sent_at: expect.any(String), last_error: null });
+    later(14);
+    await run();
+    expect(await phonesOf(FATHER)).toEqual([PHONES.father]);
+    later(2);
+    await run();
+    expect(await phonesOf(FATHER)).toEqual([]);
+    expect(await phonesOf(MOTHER)).toEqual([PHONES.mother]);
+    expect((await toFather()).last_error).toBe('not_delivered');
+    expect((await queue(`&profile_id=eq.${MOTHER}`))[0].last_error).toBeNull();
+    expect(await asServer('/rest/v1/push_tickets')).toEqual([]);
+    expect(await titlesOn(PHONES.father)).toHaveLength(1); // it is not sent again
+  });
+
+  test('one phone that got it is enough, also when the answers come at different times', async () => {
+    await give(FATHER, 'father', 'father-tablet');
+    await behave({ receipts: { [PHONES.father]: 'InvalidCredentials', [PHONES.tablet]: 'unknown' } });
+    await run();
+    later(16);
+    await run();
+    expect(await asServer('/rest/v1/push_tickets')).toHaveLength(2);
+    await behave({ receipts: { [PHONES.father]: 'InvalidCredentials' } });
+    await run();
+    expect(await asServer('/rest/v1/push_tickets')).toEqual([]);
+    expect((await toFather()).last_error).toBeNull();
+    expect(await phonesOf(FATHER)).toHaveLength(2); // the phones are fine, it is our key that is not
+  });
+
+  test('a phone that came back since is kept', async () => {
+    await give(FATHER, 'father');
+    await behave({ receipts: { [PHONES.father]: 'DeviceNotRegistered' } });
+    await run();
+    later(16);
+    await signIn('parent02@example.com');
+    sql(`update public.push_tokens set updated_at = now()`); // the app was put back and opened
+    await run();
+    expect(await phonesOf(FATHER)).toEqual([PHONES.father]);
+  });
+
+  test('a ticket without an answer is dropped after a day', async () => {
+    await give(FATHER, 'father');
+    await behave({ receipts: { [PHONES.father]: 'unknown' } });
+    await run();
+    later(23 * 60);
+    await run();
+    expect(await asServer('/rest/v1/push_tickets')).toHaveLength(1);
+    later(61);
+    await run();
+    expect(await asServer('/rest/v1/push_tickets')).toEqual([]);
+    expect((await toFather()).last_error).toBeNull();
+  });
+
+  test('a phone with an address that cannot be one does not hold up the others', async () => {
+    await give(MOTHER, 'mother');
+    await asServer('/rest/v1/push_tokens', 'POST', { token: 'nonsense', profile_id: FATHER });
+    await run();
+    expect((await received()).map(({ to }) => to)).toEqual([PHONES.mother]);
+    expect((await toFather()).last_error).toBe('no_phone');
+  });
+});
+
+describe('when something breaks', () => {
+  beforeEach(async () => {
+    await signIn('kareem@example.com');
+    await Promise.all([give(MOTHER, 'mother'), give(FATHER, 'father')]);
+    await mark(YUSUF, 'absent');
+    later(60);
+  });
+  const alerts = () => queue('&kind=eq.absence');
+
+  test.each([
+    ['is busy', { mode: 'busy' }, 'http_503', 0],
+    ['asks to slow down', { mode: 'too_many' }, 'TOO_MANY_REQUESTS', 0],
+    ['does not let us in', { mode: 'no_access' }, 'UNAUTHORIZED', 0],
+    ['breaks the connection', { mode: 'hang_up' }, 'unreachable', 0],
+    ['answers with a web page', { mode: 'no_json' }, 'bad_answer', 0],
+    ['is too slow', { mode: 'slow', wait: 2500 }, 'unreachable', 2],
+    ['takes the messages and then breaks the connection', { mode: 'take_then_hang_up' }, 'unreachable', 2],
+    ['loses a ticket', { mode: 'too_few' }, 'bad_answer', 2],
+  ])('a push service that %s is tried again ten minutes later', async (_, behaviour, why, alreadyThere) => {
+    await behave(behaviour);
+    await run();
+    expect((await alerts()).map(({ sent_at, last_error, attempts }) => [sent_at, last_error, attempts])).toEqual(Array(2).fill([null, why, 1]));
+    await behave({ mode: 'normal' });
+    await run();
+    expect(await received()).toHaveLength(alreadyThere);
+    later(10);
+    await run();
+    // When it is not known whether Expo took them, they go twice rather than not at all. Both carry
+    // the same mark, so on the phone the second takes the place of the first.
+    const all = await received();
+    expect(all).toHaveLength(alreadyThere + 2);
+    expect(new Set(all.map(({ to, collapseId }) => `${to} ${collapseId}`)).size).toBe(2);
+    expect((await alerts()).every(({ sent_at, last_error }) => sent_at !== null && last_error === null)).toBe(true);
+  });
+
+  test('half of a request failing leaves only that half for later', async () => {
+    await behave({ tickets: { [PHONES.father]: 'MessageRateExceeded' } });
+    await run();
+    expect((await queue(`&profile_id=eq.${FATHER}`))[0]).toMatchObject({ sent_at: null, last_error: 'MessageRateExceeded' });
+    await behave({ tickets: {} });
+    later(10);
+    await run();
+    expect([await titlesOn(PHONES.mother), await titlesOn(PHONES.father)]).toEqual([['Yusuf Example is absent today'], ['Yusuf Example is absent today']]);
+  });
+
+  test('a phone that spoils the whole request holds up nobody else', async () => {
+    await behave({ spoils: [PHONES.father] });
+    await run();
+    expect((await received()).map(({ to }) => to)).toEqual([PHONES.mother]);
+  });
+
+  test('it gives up after five tries', async () => {
+    await behave({ mode: 'busy' });
+    for (let n = 0; n < 7; n++) {
+      await run();
+      later(10);
+    }
+    expect(await sends()).toHaveLength(5);
+    expect((await alerts()).map(({ attempts, sent_at }) => [attempts, sent_at])).toEqual([[5, null], [5, null]]);
+  });
+
+  /** Expo takes the messages, and then the sender crashes before it can say so in the database. */
+  const crashing = (): PushService => {
+    const push = expoPush({ address: FAKE });
+    return {
+      ...push,
+      send: async (messages) => {
+        await push.send(messages);
+        throw new Error('crash');
+      },
+    };
+  };
+
+  test('a crash between sending and marking sends the alert once more, never less', async () => {
+    expect((await run(undefined, crashing())).failed).toEqual(['sent']);
+    expect((await alerts()).every(({ sent_at }) => sent_at === null)).toBe(true);
+    later(10);
+    await run();
+    later(10);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toHaveLength(2);
+  });
+
+  test('corrected after such a crash, parents get the correction and never the alert again', async () => {
+    await run(undefined, crashing());
+    await mark(YUSUF, 'present');
+    later(10);
+    await run();
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today', 'Yusuf Example is at school']);
+  });
+
+  /** Something the teacher does while the messages are on their way to Expo. */
+  const meanwhile = (act: () => Promise<unknown>): PushService => {
+    const push = expoPush({ address: FAKE });
+    return {
+      ...push,
+      send: async (messages) => {
+        const outcomes = await push.send(messages);
+        await act();
+        return outcomes;
+      },
+    };
+  };
+
+  test('corrected while it is being sent, the alert counts as sent and the correction follows', async () => {
+    await run(undefined, meanwhile(() => mark(YUSUF, 'late')));
+    expect((await alerts()).every(({ sent_at }) => sent_at !== null)).toBe(true);
+    await run();
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today', 'Yusuf Example is at school']);
+  });
+
+  test('corrected and marked absent again while a slow sender is still at it, the new alert still goes out', async () => {
+    await run(undefined, meanwhile(async () => {
+      await mark(YUSUF, 'present');
+      await run(); // another sender tells parents that Yusuf is at school
+      await mark(YUSUF, 'absent');
+    }));
+    later(2);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today', 'Yusuf Example is at school', 'Yusuf Example is absent today']);
+    expect((await alerts()).every(({ sent_at }) => sent_at !== null)).toBe(true);
+  });
+
+  test('daily records that cannot be queued do not hold up an absence alert', async () => {
+    const broken = new Proxy(server, {
+      get: (target, name) => (name === 'from' ? (table: 'messages') => target.from(table === ('recitations' as string) ? ('nothing' as 'messages') : table) : Reflect.get(target, name)),
+    });
+    await record(YUSUF, today);
+    await change({ daily_message_at: '00:00', school_days: [1, 2, 3, 4, 5, 6, 7] });
+    const result = await runSender({ server: broken, push: expoPush({ address: FAKE }), now: new Date() });
+    expect(result.failed).toEqual(['queued']);
+    expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today']);
+  });
+});
+
+describe('the daily record', () => {
+  const FIVE = at('2027-01-06T22:00:00Z');
+  beforeEach(() => Promise.all([change(settings), give(MOTHER, 'mother'), give(FATHER, 'father'), give(KAREEM, 'kareem'), give(ADMIN, 'admin')]));
+
+  test('arrives once at the set time, for each child of each parent, in the words of the spec', async () => {
+    await record(YUSUF, WEDNESDAY);
+    await record(YUSUF, WEDNESDAY, { kind: 'sabaq_para', juz: 5, page_from: 82, page_to: 89, result: 'mistakes' });
+    await record(YUSUF, WEDNESDAY, { kind: 'dhor', juz: 2, quarters: [1, 2], result: 'fail', note: 'Please listen to it at home tonight.' });
+    await record(YUSUF, WEDNESDAY, { kind: 'dhor', slot: 2, juz: 3, quarters: [1, 2, 3, 4] });
+    await record(SAFIYA, WEDNESDAY, { recorded_by: MARYAM, note: 'Lovely.' });
+    await record(IDRIS, WEDNESDAY, { recorded_by: MARYAM });
+    await run(at('2027-01-06T21:59:59Z'));
+    expect(await received()).toEqual([]);
+
+    expect((await run(FIVE)).done).toMatchObject({ queued: 4, sent: 4 });
+    for (const minute of [1, 2, 60, 6 * 60]) await run(new Date(FIVE.getTime() + minute * 60_000));
+    const messages = await received();
+    expect(messages).toHaveLength(4); // Yusuf twice, Safiya, Idris. The admin gets none.
+    expect((await titlesOn(PHONES.mother)).sort()).toEqual(['Safiya Example, Wednesday 6 January', 'Yusuf Example, Wednesday 6 January']);
+    expect(await titlesOn(PHONES.father)).toEqual(['Yusuf Example, Wednesday 6 January']);
+    expect(await titlesOn(PHONES.kareem)).toEqual(['Idris Example, Wednesday 6 January']);
+    const yusuf = messages.find(({ to }) => to === PHONES.father);
+    expect(yusuf?.body.split('\n')).toEqual([
+      'Sabaq: An-Nisa 75 to 76. Good',
+      'Sabaq para: Juz 5, pages 82 to 89. Passed with mistakes',
+      'Dhor 1: First half of Juz 2. To repeat',
+      'Dhor 2: Juz 3. Good',
+      'Ustadh Kareem: Please listen to it at home tonight.',
+    ]);
+    expect(yusuf?.data).toMatchObject({ open: 'day', child: YUSUF, day: WEDNESDAY });
+    for (const { body } of messages) expect([...insideOf(body)]).not.toContain(COUNT);
+  });
+
+  test('waits until nothing has changed for 15 minutes, and then holds everything', async () => {
+    await record(YUSUF, WEDNESDAY);
+    await record(SAFIYA, WEDNESDAY, { recorded_by: MARYAM });
+    await record(YUSUF, WEDNESDAY, { kind: 'dhor', juz: 30, quarters: [1], updated_at: '2027-01-06T21:58:00Z' });
+    await run(FIVE);
+    expect(await titlesOn(PHONES.mother)).toEqual(['Safiya Example, Wednesday 6 January']); // she is not held up
+    await run(at('2027-01-06T22:12:59Z'));
+    expect(await received()).toHaveLength(1);
+    await run(at('2027-01-06T22:13:00Z'));
+    expect((await received()).find(({ to }) => to === PHONES.father)?.body).toBe('Sabaq: An-Nisa 75 to 76. Good\nDhor: 1st quarter of Juz 30. Good');
+  });
+
+  test('a correction or another lesson afterwards sends no second message', async () => {
+    const id = await record(YUSUF, WEDNESDAY);
+    await run(FIVE);
+    await asServer(`/rest/v1/recitations?id=eq.${id}`, 'PATCH', { result: 'fail', updated_at: '2027-01-06T22:30:00Z' });
+    await record(YUSUF, WEDNESDAY, { kind: 'dhor', juz: 30, quarters: [1], updated_at: '2027-01-06T22:30:00Z' });
+    await run(at('2027-01-06T23:30:00Z'));
+    expect(await titlesOn(PHONES.father)).toHaveLength(1);
+  });
+
+  test('nothing recorded, nothing sent, also when the student was there', async () => {
+    await asServer('/rest/v1/attendance', 'POST', { student_id: YUSUF, day: WEDNESDAY, status: 'present' });
+    expect((await run(FIVE)).done).toMatchObject({ queued: 0, sent: 0 });
+    expect(await received()).toEqual([]);
+  });
+
+  test('a day off school sends nothing, and a day that is one does', async () => {
+    await record(YUSUF, '2027-01-08'); // a Friday
+    await run(at('2027-01-08T22:00:00Z'));
+    expect(await received()).toEqual([]);
+    await change({ school_days: [5] });
+    await run(at('2027-01-08T22:00:00Z'));
+    expect(await titlesOn(PHONES.father)).toEqual(['Yusuf Example, Friday 8 January']);
+  });
+
+  test.each([
+    ['go forward', '2027-03-14', '17:00', '2027-03-14T20:59:59Z', '2027-03-14T21:00:00Z', 'Sunday 14 March'],
+    ['go back', '2027-11-07', '17:00', '2027-11-07T21:59:59Z', '2027-11-07T22:00:00Z', 'Sunday 7 November'],
+    ['go forward, at a time that does not exist', '2027-03-14', '02:30', '2027-03-14T06:59:59Z', '2027-03-14T07:00:00Z', 'Sunday 14 March'],
+    ['go back, at a time that comes twice', '2027-11-07', '01:30', '2027-11-07T05:29:59Z', '2027-11-07T05:30:00Z', 'Sunday 7 November'],
+  ])('on the day the clocks %s, it arrives once and on time', async (_, day, daily_message_at, before, due, name) => {
+    await change({ school_days: [7], daily_message_at });
+    await record(YUSUF, day, { updated_at: `${day}T04:00:00Z` });
+    await run(at(before));
+    expect(await received()).toEqual([]);
+    for (let hour = 0; hour < 3; hour++) await run(new Date(at(due).getTime() + hour * 3_600_000));
+    expect(await titlesOn(PHONES.father)).toEqual([`Yusuf Example, ${name}`]);
+  });
+
+  test('a lesson recorded on a day the student was marked absent is still sent', async () => {
+    await asServer('/rest/v1/attendance', 'POST', { student_id: YUSUF, day: WEDNESDAY, status: 'absent' });
+    await record(YUSUF, WEDNESDAY);
+    await run(FIVE);
+    expect(await titlesOn(PHONES.father)).toEqual(['Yusuf Example, Wednesday 6 January']);
+  });
+
+  test('five long notes in Arabic letters are cut to what a phone takes', async () => {
+    const note = 'سبحان الله '.repeat(45);
+    for (const slot of [1, 2, 3, 4]) await record(YUSUF, WEDNESDAY, { kind: 'dhor', slot, juz: slot, quarters: [1], note });
+    await record(YUSUF, WEDNESDAY, { note });
+    await run(FIVE);
+    const [message] = (await received()).filter(({ to }) => to === PHONES.father);
+    expect(message.body).toMatch(/Open the app to read the rest\.$/);
+  });
+});
+
+describe('what the app does itself', () => {
+  test('a phone is put on the list, moves to whoever signs in on it, and is taken off again', async () => {
+    await signIn('parent01@example.com');
+    await savePhone(PHONES.mother);
+    await savePhone(PHONES.mother);
+    expect(await phonesOf(MOTHER)).toEqual([PHONES.mother]);
+    await signIn('parent02@example.com');
+    await deletePhone(PHONES.mother); // not theirs, so nothing happens
+    expect(await phonesOf(MOTHER)).toEqual([PHONES.mother]);
+    await savePhone(PHONES.mother);
+    expect([await phonesOf(MOTHER), await phonesOf(FATHER)]).toEqual([[], [PHONES.mother]]);
+    await deletePhone(PHONES.mother);
+    expect(await phonesOf(FATHER)).toEqual([]);
+  });
+
+  test('Manage shows who gets messages, and no longer does once the phone is gone', async () => {
+    await signIn('admin@example.com');
+    const on = async () => (await getEveryone()).people.filter(({ messages_on }) => messages_on).map(({ id }) => id);
+    await give(FATHER, 'father');
+    expect(await on()).toEqual([FATHER]);
+    await mark(YUSUF, 'absent');
+    later(60);
+    await behave({ tickets: { [PHONES.father]: 'DeviceNotRegistered' } });
+    await run();
+    expect(await on()).toEqual([]);
+  });
+
+  test('an absent student’s row says how it went, step by step, to staff only', async () => {
+    const CLASS_1 = '00000000-0000-4000-8000-000000000201';
+    const see = async () =>
+      Object.fromEntries((await getStudents([CLASS_1], today, 'America/New_York')).filter(({ attendance }) => attendance !== null).map(({ id, alert }) => [id, alert]));
+    await signIn('kareem@example.com');
+    await give(MOTHER, 'mother');
+    sql(`delete from public.guardians where student_id = '${IBRAHIM}'`);
+    try {
+      await saveAttendance(today, { assumedPresent: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'absent' }] });
+      const told = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+      const [{ send_after }] = await queue(`&student_id=eq.${YUSUF}&kind=eq.absence`);
+      const waiting = { state: 'waiting', at: told.format(new Date(send_after)).replace(/\s?[AP]M$/, '') };
+      expect(await see()).toEqual({ [YUSUF]: waiting, [AISHA]: waiting, [IBRAHIM]: { state: 'nobody' } });
+      later(60);
+      await behave({ receipts: { [PHONES.mother]: 'DeviceNotRegistered' } });
+      await run();
+      expect(await see()).toEqual({ [YUSUF]: { state: 'told' }, [AISHA]: { state: 'not_reached' }, [IBRAHIM]: { state: 'nobody' } });
+      later(16);
+      await run();
+      expect((await see())[YUSUF]).toEqual({ state: 'not_reached' }); // the app was deleted from that phone
+      await mark(YUSUF, 'excused');
+      expect((await see())[YUSUF]).toBeNull();
+
+      await signIn('parent01@example.com');
+      expect((await supabase.from('messages').select('id')).data).toEqual([]);
+      expect((await supabase.from('push_tickets').select('id')).error?.code).toBe('42501');
+    } finally {
+      sql(`insert into public.guardians values ('${PARENT_3}', '${IBRAHIM}')`);
+    }
+  });
+});
+
+describe('many at once', () => {
+  test('two senders at the same moment send everything once', async () => {
+    await Promise.all([change(settings), give(MOTHER, 'mother'), give(FATHER, 'father'), give(KAREEM, 'kareem')]);
+    for (const id of [YUSUF, SAFIYA, IDRIS]) await record(id, WEDNESDAY);
+    const now = at('2027-01-06T22:00:00Z');
+    await Promise.all([run(now), run(now), run(now)]);
+    expect(await received()).toHaveLength(4);
+  });
+
+  test('1,100 messages to 100 phones in each request: all arrive once, and their tickets are settled', async () => {
+    await give(MOTHER, 'mother');
+    sql(`insert into public.messages (profile_id, student_id, day, kind, title, body)
+         select '${MOTHER}', '${YUSUF}', '2030-01-01'::date + n, 'daily_record', 'Test', 'Test' from generate_series(1, 1100) n`);
+    const result = await run();
+    expect(result).toEqual({ done: { queued: 0, sent: 1100, settled: 0 }, failed: [] });
+    expect((await sends()).map(({ size }) => size)).toEqual(Array(11).fill(100));
+    expect(sql(`select count(*) from public.messages where sent_at is null`)).toBe('0');
+    later(16);
+    expect((await run()).done.settled).toBe(1100);
+    expect(sql(`select count(*) from public.push_tickets`)).toBe('0');
+  });
+
+  test('absence alerts go before daily records', async () => {
+    await signIn('kareem@example.com');
+    await give(MOTHER, 'mother');
+    sql(`insert into public.messages (profile_id, student_id, day, kind, title, body, send_after)
+         select '${MOTHER}', '${YUSUF}', '2030-01-01'::date + n, 'daily_record', 'Test', 'Test', now() - interval '1 day' from generate_series(1, 150) n`);
+    await mark(YUSUF, 'absent');
+    later(60);
+    await run();
+    expect((await received())[0].title).toBe('Yusuf Example is absent today');
+  });
+});
+
+describe('the Edge Function and its schedule', () => {
+  const call = (apikey?: string) => realFetch(`${url}/functions/v1/send-messages`, { method: 'POST', headers: apikey ? { apikey } : {} });
+
+  test('nobody can start it with the app’s own key or a login', async () => {
+    await signIn('admin@example.com');
+    expect([(await call()).status, (await call(process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY)).status]).toEqual([401, 401]);
+    expect((await fake<FakeState>('GET')).requests).toEqual([]);
+  });
+
+  test('on this computer it is set to the stand-in, and that is where its messages arrive', async () => {
+    const env = runProgram('docker', ['exec', 'supabase_edge_runtime_controlpad', 'printenv', 'PUSH_SERVICE_URL']);
+    expect(env).toBe('http://host.docker.internal:54330');
+    await signIn('kareem@example.com');
+    await Promise.all([give(ADMIN, 'admin'), give(MOTHER, 'mother')]);
+    await mark(YUSUF, 'absent');
+    later(60);
+    const response = await call(secret);
+    expect([response.status, await response.json()]).toMatchObject([200, { done: { sent: 2 }, failed: [] }]);
+    expect((await received()).map(({ title }) => title).sort()).toEqual(['Yusuf Example is absent today', 'Yusuf Example is marked absent']);
+  });
+
+  test('the schedule in the database starts it, once the address and the key are in Vault', async () => {
+    const job = `(select jobid from cron.job where jobname = 'send-messages')`;
+    const had = sql(`select count(*) from vault.secrets where name in ('project_url', 'cron_key')`);
+    await signIn('kareem@example.com');
+    await give(ADMIN, 'admin');
+    await mark(YUSUF, 'absent');
+    later(2);
+    if (had === '0') sql(`select vault.create_secret('http://kong:8000', 'project_url'); select vault.create_secret('${secret}', 'cron_key')`);
+    sql(`select cron.alter_job(${job}, schedule := '1 seconds')`); // every minute would be a long test
+    try {
+      for (let tries = 0; tries < 60 && (await received()).length === 0; tries++) await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(await titlesOn(PHONES.admin)).toEqual(['Yusuf Example is marked absent']);
+    } finally {
+      sql(`select cron.alter_job(${job}, schedule := '* * * * *')`);
+      if (had === '0') sql(`delete from vault.secrets where name in ('project_url', 'cron_key')`);
+    }
+  });
+});

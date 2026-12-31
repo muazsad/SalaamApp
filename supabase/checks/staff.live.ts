@@ -20,7 +20,8 @@ const IBRAHIM = student(3);
 const IDRIS = student(11);
 const inClass1 = Array.from({ length: 10 }, (_, n) => student(n + 1));
 const inClass2 = Array.from({ length: 10 }, (_, n) => student(n + 11));
-const today = schoolToday('America/New_York');
+const NEW_YORK = 'America/New_York';
+const today = schoolToday(NEW_YORK);
 const LAST_WEEK = addDays(today, -7);
 const SETUP: SetupToSave = {
   setup: { lines_per_page: 16, print_name: 'Made-up print', current_juz: 3, surah_order: 'backward' },
@@ -31,7 +32,7 @@ const SETUP: SetupToSave = {
 /** Everything Students and Attendance can ask for. */
 async function openEverything() {
   const { classes } = await students.getSchool();
-  const list = await students.getStudents(classes.map(({ id }) => id), today);
+  const list = await students.getStudents(classes.map(({ id }) => id), today, NEW_YORK);
   await Promise.all([
     ...classes.flatMap(({ id }) => [attendance.getRoll(id, today), attendance.getRoll(id, LAST_WEEK)]),
     ...list.flatMap(({ id }) => [
@@ -92,7 +93,7 @@ test('a teacher made inactive is sent no class and no student', async () => {
   await signIn('maryam@example.com');
   await asServer('/rest/v1/staff?display_name=eq.Ustadha Maryam', 'PATCH', { is_active: false });
   try {
-    expect(await students.getStudents([CLASS_1, CLASS_2], today)).toEqual([]);
+    expect(await students.getStudents([CLASS_1, CLASS_2], today, NEW_YORK)).toEqual([]);
     expect(await attendance.getRoll(CLASS_2, today)).toEqual([]);
     await expect(attendance.saveAttendance(today, { assumedPresent: [IDRIS], marked: [] })).rejects.toMatchObject({ code: '42501' });
   } finally {
@@ -126,7 +127,7 @@ test('a parent who asks the staff screens for data gets no class and only their 
   await signIn('parent02@example.com');
   await expect(students.getSchool()).rejects.toMatchObject({ code: 'PGRST116' }); // not one of the staff
   expect(await attendance.getRoll(CLASS_2, today)).toEqual([]);
-  expect((await students.getStudents([CLASS_1, CLASS_2], today)).map(({ id }) => id)).toEqual([YUSUF]);
+  expect((await students.getStudents([CLASS_1, CLASS_2], today, NEW_YORK)).map(({ id }) => id)).toEqual([YUSUF]);
   expect((await students.getDetails(YUSUF, LAST_WEEK)).tests.map(({ mistakes }) => mistakes)).toEqual([null, null]);
   for (const { body } of sent) expect([...insideOf(body)]).not.toContain(COUNT);
 });
@@ -134,7 +135,7 @@ test('a parent who asks the staff screens for data gets no class and only their 
 test('signed out, nothing is sent and nothing is saved', async () => {
   await signOut();
   await expect(students.getSchool()).rejects.toThrow();
-  await expect(students.getStudents([CLASS_1], today)).rejects.toMatchObject({ code: '42501' });
+  await expect(students.getStudents([CLASS_1], today, NEW_YORK)).rejects.toMatchObject({ code: '42501' });
   await expect(attendance.saveAttendance(today, { assumedPresent: [YUSUF], marked: [] })).rejects.toMatchObject({ code: '42501' });
 });
 
@@ -194,7 +195,7 @@ test('a student who has left is no longer in the list, but still on the days bef
   await asServer(`/rest/v1/students?id=eq.${AISHA}`, 'PATCH', { left_on: today });
   try {
     await signIn('kareem@example.com');
-    expect((await students.getStudents([CLASS_1], today)).map(({ id }) => id)).not.toContain(AISHA);
+    expect((await students.getStudents([CLASS_1], today, NEW_YORK)).map(({ id }) => id)).not.toContain(AISHA);
     expect((await attendance.getRoll(CLASS_1, today)).map(({ id }) => id)).not.toContain(AISHA);
     expect((await attendance.getRoll(CLASS_1, LAST_WEEK)).map(({ id }) => id)).toContain(AISHA);
   } finally {

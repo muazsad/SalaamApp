@@ -29,7 +29,7 @@ export const partsLeft = (student: Student): Part[] =>
   partsOf(student).filter((part) => recordOf(student, part) === null);
 
 /** An absent or excused student's lesson cannot be recorded until attendance is corrected. */
-export const isAway = ({ attendance }: Student) => attendance === 'absent' || attendance === 'excused';
+export const isAway = ({ attendance }: Pick<Student, 'attendance'>) => attendance === 'absent' || attendance === 'excused';
 
 /** Students who still need something, then the finished ones, then those who are not here. */
 export function classList(students: readonly Student[]) {
@@ -85,7 +85,7 @@ export function partName(part: Part, parts: readonly Part[]): string {
 }
 
 /** What the row of an absent or excused student says. */
-export function awayText({ attendance, alert }: Student): string {
+export function awayText({ attendance, alert }: Pick<Student, 'attendance' | 'alert'>): string {
   if (attendance === 'excused') return 'Excused';
   return alert === null ? 'Absent' : `Absent. ${alertText(alert)}`;
 }

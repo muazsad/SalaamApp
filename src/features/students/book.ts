@@ -4,7 +4,7 @@
 import type { AttendanceStatus } from '@/features/attendance/status';
 import { daysToTap } from '@/features/children/days';
 import { linesText } from '@/features/children/progress';
-import { inOrder, nameOf } from '@/features/children/record';
+import { inOrder, nameOf } from '@/features/recitations/wording';
 import { countedLines } from '@/features/recitations/pace';
 import { mistakesText, portionText, RESULT_WORDS, type Result } from '@/features/recitations/wording';
 import type { Day } from '@/lib/dates';

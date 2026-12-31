@@ -1,0 +1,37 @@
+// The notice for admins, and what staff see about the parents' alert.
+import { type AlertState, alertState, isTooLate, type QueuedAlert, reviewNotice } from '../../../supabase/functions/_shared/messages';
+
+test('one notice names every absent student', () => {
+  expect(reviewNotice(['Yusuf'])).toEqual({ title: 'Yusuf is marked absent', body: 'If this is wrong, please correct it before parents are told.' });
+  expect(reviewNotice(['Yusuf', 'Aisha', 'Musa'])).toEqual({
+    title: '3 students are marked absent',
+    body: 'Aisha, Musa and Yusuf. If one is wrong, please correct it before parents are told.',
+  });
+});
+
+test('an absence is only news on the same day, and a daily record also later', () => {
+  expect(isTooLate({ kind: 'absence', day: '2027-01-06' }, '2027-01-06')).toBe(false);
+  expect(isTooLate({ kind: 'absence', day: '2027-01-06' }, '2027-01-07')).toBe(true);
+  expect(isTooLate({ kind: 'absence_correction', day: '2027-01-06' }, '2027-01-07')).toBe(true);
+  expect(isTooLate({ kind: 'daily_record', day: '2027-01-06' }, '2027-01-07')).toBe(false);
+});
+
+const NOW = new Date('2027-01-06T14:05:00Z');
+const alert = (rest: Partial<QueuedAlert> = {}): QueuedAlert => ({ send_after: '2027-01-06T15:05:00+00:00', sent_at: null, attempts: 0, last_error: null, ...rest });
+const TOLD = alert({ attempts: 1, sent_at: '2027-01-06T14:01:00+00:00' });
+const NO_PHONE = alert({ attempts: 1, last_error: 'no_phone' });
+const WAITING: AlertState = { state: 'waiting', until: '2027-01-06T15:05:00+00:00' };
+
+test.each<[string, QueuedAlert[], AlertState]>([
+  ['no parent is linked', [], { state: 'nobody' }],
+  ['it is not time yet', [alert(), alert()], WAITING],
+  ['one parent was told', [TOLD, NO_PHONE], { state: 'told' }],
+  ['no parent has a phone', [NO_PHONE, NO_PHONE], { state: 'not_reached' }],
+  ['one parent has no phone, the other is still waiting', [NO_PHONE, alert()], WAITING],
+  ['Expo was busy, and it is tried again', [alert({ attempts: 1, last_error: 'http_503' })], WAITING],
+  ['it was tried five times', [alert({ attempts: 5, last_error: 'http_503' })], { state: 'not_reached' }],
+  ['Expo took it, but the phone never got it', [{ ...TOLD, last_error: 'not_delivered' }], { state: 'not_reached' }],
+  ['it was stopped', [alert({ attempts: 1, send_after: 'infinity' })], { state: 'not_reached' }],
+  ['the sender is a minute late', [alert({ send_after: '2027-01-06T14:04:00+00:00' })], { state: 'waiting', until: '2027-01-06T14:04:00+00:00' }],
+  ['the sender does not run at all', [alert({ send_after: '2027-01-06T13:59:00+00:00' })], { state: 'not_reached' }],
+])('%s', (_, alerts, state) => expect(alertState(alerts, NOW)).toEqual(state));

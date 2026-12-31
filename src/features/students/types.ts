@@ -4,6 +4,7 @@
 import type { AttendanceStatus } from '@/features/attendance/status';
 import type { Lesson, Next, Progress, Week } from '@/features/children/types';
 import type { SurahOrder } from '@/features/recitations/next';
+import type { AbsenceAlert } from '@/features/recitations/types';
 import type { Day } from '@/lib/dates';
 
 export type SchoolClass = { id: string; name: string };
@@ -19,6 +20,8 @@ export type ListedStudent = {
   current_juz: number | null;
   /** Today's. Null until attendance is taken. */
   attendance: AttendanceStatus | null;
+  /** How telling the parents went, for a student who is absent today. */
+  alert: AbsenceAlert | null;
 };
 
 export type Setup = {

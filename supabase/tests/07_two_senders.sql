@@ -4,11 +4,12 @@
 -- One connection cannot run at the same time as itself, so this test opens two more. They can only
 -- see rows that were really saved, so this is the one test that saves its made-up rows. It removes
 -- them at the end, and at the start in case an earlier run was cut short. It signs in with the fixed
--- password of a local database, so it cannot run against a real one.
+-- password of a local database, so it cannot run against a real one. While it runs, the schedule of
+-- the real sender is paused, because that would pick these messages up as well.
 begin;
 set local client_min_messages = warning;
 create extension if not exists dblink with schema extensions;
-select plan(12);
+select plan(13);
 
 create function pg_temp.connect(name text) returns text language sql as $$
   select dblink_connect(name, format('host=%s port=%s dbname=%s user=postgres password=postgres',
@@ -36,6 +37,7 @@ select pg_temp.connect('sender_1');
 select pg_temp.connect('sender_2');
 select dblink_exec('sender_2', $$ set lock_timeout = '5s' $$);
 select pg_temp.clean_up();
+select dblink_exec('sender_1', $$ do $do$ begin perform cron.alter_job(jobid, active := false) from cron.job where jobname = 'send-messages'; end $do$ $$);
 
 -- Four alerts, due so long ago that they come before anything else in the queue.
 select dblink_exec('sender_1', $sql$
@@ -104,6 +106,9 @@ select is((select count(*) from public.students where full_name like 'Two sender
   'the made-up students are gone again');
 select is((select count(*) from auth.users where email = 'two-senders@test.example'), 0::bigint,
   'the made-up login is gone again');
+select dblink_exec('sender_1', $$ do $do$ begin perform cron.alter_job(jobid, active := true) from cron.job where jobname = 'send-messages'; end $do$ $$);
+select ok((select t.active from dblink('sender_1', $$ select active from cron.job where jobname = 'send-messages' $$) as t(active boolean)),
+  'the schedule runs again');
 select dblink_disconnect('sender_1');
 select dblink_disconnect('sender_2');
 

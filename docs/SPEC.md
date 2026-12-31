@@ -367,7 +367,7 @@ The database rules in Appendix A already queue absence alerts and stop duplicate
 
 1. **Queue the daily record.** On a school day, once the school's local time has reached the message time, write one message per child and parent. Skip students with nothing recorded, and wait until a student's records have not changed for 15 minutes, so a teacher who is still typing at 5:00 pm does not send half a day. The unique rule on `messages` makes this safe to repeat.
 2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
-3. **Clean up.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone.
+3. **Clean up.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone. If none of a parent's phones got the message, set `last_error` to `not_delivered`, so that staff see "Not reached, please call".
 
 Ask for notification permission after the first sign-in, with one sentence on why. If the answer is no, the app still works and the account screen says that messages are off.
 
@@ -449,7 +449,7 @@ src/
 supabase/
   migrations/  tests/  seed.sql
   functions/
-    _shared/              describe.ts (wording) and surah-names.ts, used by the app as well
+    _shared/              describe.ts (wording), surah-names.ts, dates.ts, messages.ts and people.ts, used by the app as well
     send-messages/  manage-people/  delete-my-account/
 scripts/                  build-quran-index.mjs, create-first-admin.mjs
 docs/                     SPEC.md, screens/
@@ -494,7 +494,7 @@ Supabase's performance advisor will mention overlapping select rules. That is ex
 | `manage-people` | Admins, from the app | Creates, changes and removes logins. Checks that the caller is an admin. Creates the login already confirmed, then its rows, and removes the login again if a row fails. |
 | `delete-my-account` | Any signed-in person | Deletes their login and personal details. Students' records stay with the school. |
 
-Schedule the sender like this, with a secret key named `cron` kept in Vault:
+Schedule the sender like this, with a secret key named `cron` kept in Vault. Migration 0004 does it, and also makes it do nothing while the address or the key is missing:
 
 ```sql
 select cron.schedule('send-messages', '* * * * *', $$
@@ -507,6 +507,8 @@ select cron.schedule('send-messages', '* * * * *', $$
   );
 $$);
 ```
+
+The sender gets the address of the push service from the secret `PUSH_SERVICE_URL`, and has no default. A local database may only send to the stand-in in `scripts/fake-push.mjs`, and a hosted project only to Expo.
 
 Set `verify_jwt = false` for `send-messages` only, and accept only that key, using `withSupabase({ auth: 'secret:cron' }, …)` from `@supabase/server`.
 
@@ -1273,6 +1275,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0003_keep_an_admin.sql` adds a trigger on `staff`. It refuses to delete the last active admin, or to make them inactive or an ordinary teacher, because nobody could add people or change anything after that.
 
+`0004_send_messages.sql` schedules the sender (section 7), and clears the schedule's own log after a week. It also adds two columns to `push_tickets`: `profile_id`, so that a ticket goes when its owner's account is deleted, and `message_id`, so that an alert that was not delivered can be marked.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1341,6 +1345,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Working name is ControlPad. | The bundle ID is permanent, and the app will cover more than Hifdh. |
 | Saving a juz test for a past day leaves an upcoming booking alone (migration 0002). | Correcting an old test deleted the booking for the next one. Decided by Muaz. |
 | The last active admin cannot be removed, made inactive or made an ordinary teacher (migration 0003). | Nobody could add people or change the school after that. Not decided by Muaz yet. |
+| An alert that Expo took but no phone got shows as "Not reached, please call" (migration 0004). | Staff would have read "Parents told" about a parent who had deleted the app. |
 
 ---
 
