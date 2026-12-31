@@ -17,6 +17,7 @@ export function Screen({ children, onRefresh, refreshing = false }: Props) {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {children}
       </ScrollView>

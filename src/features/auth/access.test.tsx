@@ -16,27 +16,7 @@ import { AppStack } from './components/AppStack';
 import { lastView } from './lastView';
 import { type Me, SignInError } from './rules';
 
-// Written out, because loading the real file would open the phone's storage, which Jest does not have.
-jest.mock('./api', () => ({
-  isConnectedToDatabase: jest.fn(),
-  sendCode: jest.fn(),
-  signInWithCode: jest.fn(),
-  signInWithPassword: jest.fn(),
-  signOut: jest.fn(),
-  getUserId: jest.fn(),
-  onUserChange: jest.fn(),
-  getMe: jest.fn(),
-}));
-jest.mock('./lastView', () => {
-  let saved: string | null = null;
-  return {
-    lastView: {
-      read: () => saved,
-      save: (view: string) => (saved = view),
-      forget: () => (saved = null),
-    },
-  };
-});
+jest.mock('./api');
 
 const server = jest.mocked(api);
 const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isParent: false };
