@@ -7,7 +7,7 @@ One phone app for Salaam Institute: teachers record recitations, parents read th
 Copied from section 8 of the spec. Change them there first, then here.
 
 1. Read `docs/SPEC.md` before starting a task. If the code and the spec disagree, stop and ask.
-2. Do one phase at a time. Do not build ahead.
+2. Do one phase, or one feature from section 13, at a time. Do not build ahead.
 3. Routes in `src/app` only arrange components. Only `features/*/api.ts` calls Supabase.
 4. Access rules live in the database. Hiding a button is not security. Every new table gets row level security, its own grants, and a test proving that a parent cannot read what they should not. Every new function gets its own grants too.
 5. Never edit a migration that has been applied. Add a new one, then regenerate the types.
@@ -21,7 +21,13 @@ Copied from section 8 of the spec. Change them there first, then here.
 13. Every screen handles loading, empty and error.
 14. Made-up names only, outside production. No student names in logs or error reports.
 15. `npm run check` (types, lint, tests) passes before every commit. Keep commits small.
-16. Two people build this app, each with their own Claude. Pull the latest code before starting. Work only on a task assigned to the person you are working with, on its own branch, and open a pull request. The other person reviews it. Only one named person adds migrations.
+16. Work on a branch of your own, made from the latest `next`, and open one small pull request into `next` for each piece of work. It goes in when every GitHub check passes and someone other than its author, or a separate Claude task, has reviewed it. Only one piece of work at a time may add a migration.
+17. Only Muaz merges into `main`. At most once a day, one pull request brings `next` to `main`.
+
+## Where things are
+
+- `next` is where finished work comes together, and the test site is published from it. `main` is what Muaz has accepted.
+- The old website is a different system that a real school uses: the repository `muazsad/ControlPad`, the Vercel project `control-pad` and the Supabase project named `ControlPad`. Never read from them, change them or deploy to them.
 
 ## Commands
 
@@ -41,7 +47,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 
 - Who may open which screen is decided in `features/auth/components/AppStack.tsx`. A new staff or parent screen is guarded if its file is in `src/app/staff` or `src/app/parent`. A screen anywhere else is open to everyone until it is added there. The screens in `src/app/staff/manage` are for admins only, which `src/app/staff/_layout.tsx` decides.
 - The parent view asks by name for the children someone is a parent of, and for the columns it needs. A teacher or an admin may read far more than a parent, so never lean on the database rules alone in `features/children/api.ts`.
-- `features/recitations/api.ts` still answers with practice students from the phone's memory, while Students, Attendance and the parent view read the database. Nothing a teacher records reaches a parent until the first is connected. Until then no practice student may lead to a real page or a real save, and the word "practice" stays on the lesson screens. When it is connected: take "practice" out of `ClassScreen`, `RecordScreen` and `JuzTestScreen`, move the "Take attendance" button from Students to the class list (section 4), and add the arrow on each row that opens the student page.
+- `features/recitations/api.ts` still answers with practice students from the phone's memory, while Students, Attendance and the parent view read the database. Nothing a teacher records reaches a parent until the first is connected. Muaz approved the lesson screens on 31 December 2026, so connecting them is the next job. Until that is done no practice student may lead to a real page or a real save, and the word "practice" stays on the lesson screens. When it is connected: take "practice" out of `ClassScreen`, `RecordScreen` and `JuzTestScreen`, move the "Take attendance" button from Students to the class list (section 4), and add the arrow on each row that opens the student page.
 - The staff screens with the bar at the bottom are in `src/app/staff/(tabs)`. Everything that opens over them is next to that folder.
 - A teacher whose child is in another class may read that child as a parent. The staff screens ask by class, and open a student only from that list. Keep it that way in `features/students/api.ts`.
 - Saving attendance never sends an untouched "Present" over what someone else saved. Doing so would tell parents that an absent child is at school. See `attendanceToSave`.
@@ -53,6 +59,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `expo-notifications` breaks in Expo Go on Android when it is loaded. Only `features/messages/phone.ts` may load it, with `import()`, and never in Expo Go. There, and in a browser, a made-up phone takes its place, for a local database only.
 - The last message a parent gets must be the true one. Before you change `send-messages/run.ts`, read the tests under "when something breaks" in `supabase/checks/messages.live.ts`. The sender's log may hold numbers and error codes, never a name or a phone's address.
 - `describeDay` writes the message that parents get. It has no field for mistakes, and `queueDailyRecords` does not read them. Keep it that way.
+- When a juz was last heard comes only from recorded dhor and juz tests. Never add a question for it, in the form or in the set-up. Without a record it says "Not heard".
 - The daily record waits until a student's lessons have not changed for 15 minutes, going by `updated_at`. A deleted lesson leaves no time behind. When the lesson screens are connected, the function that deletes one should touch `updated_at` on the student's other lessons of that day.
 - `src/lib/dates.ts` only passes on `supabase/functions/_shared/dates.ts`, so that the app and the sender always agree on what day it is.
 - Asking for a code must never show whether an email has an account. Keep `sendCodeProblem` in `features/auth/rules.ts` strict, and do not make the screen wait for the server's answer.
