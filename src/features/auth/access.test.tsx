@@ -109,11 +109,11 @@ test('a teacher who is a parent can switch views, and the app remembers', async 
   await open('/', BOTH);
   await press('Account');
   expect(await screen.findByText('kareem@example.com')).toBeOnTheScreen();
-  await press('Switch to the parent view');
+  await press('Switch view');
   await lands('/parent/record');
   expect(lastView.read()).toBe('parent');
   await press('Account');
-  await press('Switch to the staff view');
+  await press('Switch view');
   await lands('/staff/record');
 });
 

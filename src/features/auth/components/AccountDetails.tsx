@@ -12,11 +12,6 @@ import { useMe, useSignOut } from '../hooks';
 import { lastView } from '../lastView';
 import { homeView, otherView, type View, viewsFor } from '../rules';
 
-const SWITCH_LABELS: Record<View, string> = {
-  staff: 'Switch to the staff view',
-  parent: 'Switch to the parent view',
-};
-
 export function AccountDetails() {
   const router = useRouter();
   const signOut = useSignOut();
@@ -38,7 +33,7 @@ export function AccountDetails() {
           {me.fullName}
         </AppText>
         {me.email !== null && <AppText color={colors.quiet}>{me.email}</AppText>}
-        {other !== null && <Button label={SWITCH_LABELS[other]} onPress={() => switchTo(other)} />}
+        {other !== null && <Button label="Switch view" onPress={() => switchTo(other)} />}
         <Button kind="plain" label="Sign out" onPress={() => signOut.mutate()} />
       </Card>
       <Card title="Messages">
