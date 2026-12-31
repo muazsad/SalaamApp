@@ -1,0 +1,28 @@
+name: Database
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Builds an empty database from the migrations and the made-up school.
+      - run: npx supabase db start
+      - run: npm run db:test
+      - name: Check that src/types/database.ts matches the migrations
+        run: |
+          npm run db:types
+          git diff --exit-code -- src/types/database.ts

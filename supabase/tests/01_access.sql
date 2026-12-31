@@ -1,0 +1,78 @@
+-- Section 8, rule 4: every table has row level security, and nothing is open unless it was opened
+-- on purpose. Section 10: "Someone signed out can read nothing."
+begin;
+\ir helpers.psql
+select plan(30);
+
+select is_empty($$
+  select c.relname from pg_class c
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relrowsecurity
+$$, 'every table has row level security');
+
+select is_empty($$
+  select c.relname from pg_class c
+  where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
+    and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    and has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate')
+$$, 'signed out: no table or view is open');
+
+select is_empty($$
+  select p.oid::regprocedure::text from pg_proc p
+  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+    and has_function_privilege('anon', p.oid, 'execute')
+$$, 'signed out: no function can be called');
+
+select results_eq($$
+  select p.oid::regprocedure::text collate "C" from pg_proc p
+  where p.pronamespace = 'public'::regnamespace
+    and has_function_privilege('authenticated', p.oid, 'execute')
+  order by 1
+$$, $$ values
+  ('register_push_token(text)' collate "C"),
+  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb)')
+$$, 'signed in: only these two functions can be called from the app');
+
+select results_eq($$
+  select c.relname::text collate "C" from pg_class c
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+    and has_table_privilege('authenticated', c.oid, 'insert, update, delete, truncate')
+  order by 1
+$$, $$ values
+  ('attendance' collate "C"), ('class_teachers'), ('classes'), ('finished_juz'), ('guardians'),
+  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('school_settings'),
+  ('staff'), ('student_setup'), ('students')
+$$, 'signed in: profiles, messages and push_tickets can never be written from the app');
+
+select ok(not has_table_privilege('authenticated', 'public.push_tickets', 'select'),
+  'signed in: push_tickets cannot even be read');
+
+-- Signed out, one table at a time ---------------------------------------------
+select pg_temp.sign_out();
+
+select throws_ok('select * from public.' || t, '42501', null, 'signed out: cannot read ' || t)
+from unnest(array[
+  'profiles', 'staff', 'classes', 'class_teachers', 'students', 'guardians', 'student_setup',
+  'finished_juz', 'attendance', 'recitations', 'recitation_mistakes', 'next_portions',
+  'push_tokens', 'messages', 'push_tickets', 'school_settings'
+]) as t;
+
+select throws_ok($$ select pg_temp.save_sabaq('yusuf', 0) $$, '42501', null,
+  'signed out: cannot save a recitation');
+select throws_ok($$ select public.register_push_token('token') $$, '42501', null,
+  'signed out: cannot register a phone');
+select throws_ok($$ select public.claim_due_messages() $$, '42501', null,
+  'signed out: cannot take messages from the queue');
+
+-- A login that belongs to nobody at the school sees no person and no record ----
+select pg_temp.be_owner();
+select pg_temp.add_person('stranger');
+select pg_temp.sign_in('stranger');
+select is((select count(*) from public.students), 0::bigint, 'a login with no role sees no students');
+select is((select count(*) from public.recitations), 0::bigint, 'a login with no role sees no recitations');
+select is((select count(*) from public.attendance), 0::bigint, 'a login with no role sees no attendance');
+select is((select count(*) from public.classes), 0::bigint, 'a login with no role sees no classes');
+select is((select array_agg(id) from public.profiles), array[pg_temp.id('stranger')],
+  'a login with no role sees only its own profile');
+
+select * from finish();
+rollback;

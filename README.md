@@ -42,7 +42,19 @@ This runs types, lint and tests. GitHub runs the same on every pull request.
 npx supabase start
 ```
 
-It has no tables yet. They arrive in Phase 1.
+It comes with a made-up school: two classes, 20 students, three staff and their parents. The list of logins is at the top of `supabase/seed.sql`. To go back to that school after trying things out:
+
+```sh
+npx supabase db reset
+```
+
+## Test the database
+
+```sh
+npm run db:test
+```
+
+The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. GitHub runs them on every pull request.
 
 ## Before the first store build
 
