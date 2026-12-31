@@ -478,6 +478,14 @@
     // },
   },
 
+  "functions": {
+    // Called by the schedule in the database, which has no login. The function itself accepts only
+    // the secret key named "cron". Every other function keeps the check.
+    "send-messages": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

@@ -179,17 +179,29 @@ isOneToOne: false
                   ]
                 },"push_tickets": {
                   Row: {
-                    "created_at": string,"id": string,"token": string
+                    "created_at": string,"id": string,"message_id": number | null,"profile_id": string,"token": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id": string,"token": string
+                    "created_at"?: string,"id": string,"message_id"?: number | null,"profile_id": string,"token": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"token"?: string
+                    "created_at"?: string,"id"?: string,"message_id"?: number | null,"profile_id"?: string,"token"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "push_tickets_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "push_tickets_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"push_tokens": {
                   Row: {

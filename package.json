@@ -57,6 +57,7 @@
     "parent:test": "jest --config supabase/checks/jest.config.js parent-view",
     "staff:test": "jest --config supabase/checks/jest.config.js staff",
     "people:test": "jest --config supabase/checks/jest.config.js people",
+    "messages:test": "node --experimental-strip-types --test supabase/checks/sender-key.mjs && jest --config supabase/checks/jest.config.js messages",
     "db:types": "supabase gen types --schema public > src/types/database.ts"
   },
   "private": true,
