@@ -14,7 +14,7 @@ Everything in `project.json` is public. The seal is a sentence that was locked w
 ## Rules
 
 - **Made-up data only.** The logins are public. The database refuses every email that does not end in example.com, and every phone number outside 555-0100 to 555-0199.
-- **Nothing is ever sent.** `send-messages` is not deployed there, and its schedule is removed. Supabase's own email service only writes to members of the organization.
+- **Nothing is ever sent.** `send-messages` is not deployed there, and its schedule is removed, by the setup and again by every reset. Supabase's own email service only writes to members of the organization.
 - **It starts again every night** at 08:00 UTC, 3 or 4 am in Massachusetts. The reset empties the database and loads `supabase/seed.sql`. It refuses on any database that cannot open the seal, and as soon as one person has a real email or phone number.
 - **One visitor cannot spoil it for the next.** The three shared logins cannot be deleted, renamed, given another password or made inactive, and the teacher keeps the class and the parent the children. Everything else can be changed until the night.
 

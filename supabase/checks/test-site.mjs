@@ -99,7 +99,12 @@ describe('on the test site', () => {
   });
 
   test('it happens every night, and nothing is ever sent', () => {
-    assert.equal(sql(`select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job`), 'forget-old-runs 0 8 * * *, reset-test-site 0 8 * * *');
+    const jobs = () => sql(`select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job`);
+    assert.equal(jobs(), 'forget-old-runs 0 8 * * *, reset-test-site 0 8 * * *');
+    // A later migration could bring the sender's schedule back. The next reset takes it out.
+    sql(`select cron.schedule('send-messages', '* * * * *', 'select 1')`);
+    reset();
+    assert.equal(jobs(), 'forget-old-runs 0 8 * * *, reset-test-site 0 8 * * *');
   });
 
   test('nobody can change or remove a login that everyone uses', async () => {

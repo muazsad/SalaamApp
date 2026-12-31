@@ -147,6 +147,12 @@ on conflict (only_row) do update set seed = excluded.seed;
 
 create table if not exists test_site.resets (finished_at timestamptz primary key default clock_timestamp());
 
+/** Nothing is ever sent from here. The sender is not deployed, and its schedule (migration 0004) goes. */
+create or replace function test_site.stop_sender() returns void
+language sql set search_path = '' as $$
+  select cron.unschedule(jobid) from cron.job where jobname = 'send-messages';
+$$;
+
 create or replace function test_site.reset() returns void
 language plpgsql set search_path = '' as $$
 declare
@@ -165,6 +171,7 @@ begin
   update auth.users set encrypted_password = extensions.crypt({{password}}, extensions.gen_salt('bf'))
   where id in (select id from test_site.shared_logins);
 
+  perform test_site.stop_sender();
   insert into test_site.resets default values;
   delete from test_site.resets where finished_at < now() - interval '30 days';
 end $$;
@@ -174,7 +181,4 @@ revoke all on all tables in schema test_site from public, anon, authenticated, s
 
 -- 4 am in New York, or 3 am in winter.
 select cron.schedule('reset-test-site', '0 8 * * *', 'select test_site.reset()');
-
--- Nothing is ever sent from here. The sender is not deployed, and this stops the schedule that would
--- start it (migration 0004).
-select cron.unschedule(jobid) from cron.job where jobname = 'send-messages';
+select test_site.stop_sender();
