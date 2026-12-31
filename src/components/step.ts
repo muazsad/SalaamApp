@@ -12,3 +12,10 @@ export function stepUp(value: number | null, { min, max }: Range): number {
 export function stepDown(value: number | null, { min, max }: Range): number | null {
   return value === null ? null : Math.min(max, Math.max(min, value - 1));
 }
+
+/** What was typed on the keypad, or null when it is not a whole number in the range. */
+export function readNumber(text: string, { min, max }: Range): number | null {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const value = Number(text);
+  return value >= min && value <= max ? value : null;
+}

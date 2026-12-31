@@ -7,6 +7,10 @@ const NAMES = {
   repeat: { ios: 'arrow.counterclockwise', android: 'replay', web: 'replay' },
   plus: { ios: 'plus', android: 'add', web: 'add' },
   minus: { ios: 'minus', android: 'remove', web: 'remove' },
+  back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
+  up: { ios: 'chevron.up', android: 'keyboard_arrow_up', web: 'keyboard_arrow_up' },
+  down: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 type Props = { name: keyof typeof NAMES; color: string; size?: number };

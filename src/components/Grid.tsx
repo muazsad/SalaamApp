@@ -1,0 +1,29 @@
+import { Children, type PropsWithChildren } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { spacing } from '@/theme';
+
+type Props = PropsWithChildren<{
+  /** The narrowest a cell may be, in normal-size text. Larger text gets fewer columns. */
+  cell: number;
+  most?: number;
+}>;
+
+/** Tiles in equal columns that fill the width of the screen. */
+export function Grid({ cell, most = 6, children }: Props) {
+  const { width, fontScale } = useWindowDimensions();
+  const inside = width - spacing.l * 2 + spacing.s;
+  const columns = Math.min(most, Math.max(1, Math.floor(inside / (cell * fontScale + spacing.s))));
+  return (
+    <View style={styles.grid}>
+      {Children.map(children, (child) => (
+        <View style={[styles.cell, { width: `${100 / columns}%` }]}>{child}</View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -spacing.xs },
+  cell: { padding: spacing.xs },
+});
