@@ -1299,6 +1299,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0004_send_messages.sql` schedules the sender (section 7), and clears the schedule's own log after a week. It also adds two columns to `push_tickets`: `profile_id`, so that a ticket goes when its owner's account is deleted, and `message_id`, so that an alert that was not delivered can be marked.
 
+`0005_known_time_zone.sql` adds a trigger on `school_settings`. It refuses a time zone that does not exist, because every screen that shows a day would stop working for everyone.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1371,6 +1373,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Lessons are connected to the database now. They were to wait until a teacher had tried them. | Muaz tried lessons and attendance on his phone and approved them on 31 December 2026. A teacher tries the test site instead. |
 | School grades and five more features are built before the pilot, and school grades moved from sixth to first. | Decided by Muaz on 31 December 2026. |
 | The app never asks when a juz was last heard, and shows "Not heard" until something is recorded. | Decided by Muaz on 31 December 2026. |
+| The school's time zone has to be one that exists (migration 0005). | With an unknown one the app opened blank for everyone, and no admin could put it right in the app. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
