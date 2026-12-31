@@ -1,5 +1,6 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
+import { setClock } from '@/lib/clock';
 import { callFunction, hasDatabase, supabase } from '@/lib/supabase';
 
 import { type Me, sendCodeProblem, SignInError, signInProblem } from './rules';
@@ -54,13 +55,30 @@ export function onUserChange(callback: (userId: string | null) => void): () => v
   return () => data.subscription.unsubscribe();
 }
 
-/** Null when the login exists but the school has removed the person. */
-export async function getMe(userId: string): Promise<Me | null> {
-  const { data, error } = await supabase
+/** Sets the app's clock by the server's. Without an answer, the app goes on with the time it has. */
+async function askTheTime(): Promise<void> {
+  const asked = Date.now();
+  const { data } = await supabase.rpc('server_time');
+  if (data) setClock(data, asked, Date.now());
+}
+
+const askMe = (userId: string) =>
+  supabase
     .from('profiles')
     .select('full_name, email, staff(display_name, is_admin, is_active), guardians(student_id)')
     .eq('id', userId)
     .maybeSingle();
+
+/**
+ * Null when the login exists but the school has removed the person. The app asks this first, and again
+ * every minute, so the time comes along with it.
+ */
+export async function getMe(userId: string): Promise<Me | null> {
+  let [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
+  // A phone whose clock is behind does not notice that its session ran out, and never renews it.
+  if (status === 401 && (await supabase.auth.refreshSession()).data.session) {
+    [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
+  }
   if (error) throw error;
   if (!data) return null;
   return {

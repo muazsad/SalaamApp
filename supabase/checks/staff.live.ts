@@ -1,12 +1,13 @@
 // What the server really sends a teacher's phone for Students and Attendance, and what it lets each
 // person save. It needs the running local stack with the made-up school: `npm run staff:test`.
 import * as attendance from '@/features/attendance/api';
-import { signOut } from '@/features/auth/api';
+import { getMe, signOut } from '@/features/auth/api';
 import { getLastHeard } from '@/features/children/api';
 import { mondayOf, sundayOf } from '@/features/children/days';
 import { paceStarts } from '@/features/recitations/pace';
 import * as students from '@/features/students/api';
 import type { SetupToSave } from '@/features/students/setup';
+import { now } from '@/lib/clock';
 import { addDays, schoolToday } from '@/lib/dates';
 
 import { asServer, COUNT, expectNoOtherStudent, inClass1, inClass2, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
@@ -199,4 +200,27 @@ test('a student who has left is no longer in the list, but still on the days bef
   } finally {
     await asServer(`/rest/v1/students?id=eq.${AISHA}`, 'PATCH', { left_on: null });
   }
+});
+
+test.each([['behind', -1], ['ahead', 1]])('a phone whose date is a day %s goes by the day at the school', async (_, days) => {
+  await signIn('kareem@example.com');
+  const realNow = Date.now;
+  const phone = jest.spyOn(Date, 'now').mockImplementation(() => realNow() + days * 24 * 60 * 60 * 1000);
+  try {
+    expect(schoolToday(NEW_YORK, new Date(Date.now()))).not.toBe(today);
+    await getMe(KAREEM);
+    expect(schoolToday(NEW_YORK, now())).toBe(today);
+  } finally {
+    phone.mockRestore();
+  }
+  await getMe(KAREEM); // sets the clock right again for the other tests
+  expect(schoolToday(NEW_YORK, now())).toBe(today);
+});
+
+test('a session that the server no longer takes is renewed, although the phone thinks that it is still good', async () => {
+  await signIn('kareem@example.com');
+  const session = JSON.parse(localStorage.getItem('sb-127-auth-token') ?? '');
+  localStorage.setItem('sb-127-auth-token', JSON.stringify({ ...session, access_token: `${session.access_token.slice(0, -8)}AAAAAAAA` }));
+  expect(await getMe(KAREEM)).toMatchObject({ staffName: 'Ustadh Kareem' });
+  expect((await students.getSchool()).classes).toHaveLength(1);
 });

@@ -31,8 +31,9 @@ $$, $$ values
   ('delete_recitation(uuid,uuid,jsonb)' collate "C"),
   ('juz_heard(uuid,date,uuid)'),
   ('register_push_token(text)'),
-  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)')
-$$, 'signed in: only these four functions can be called from the app');
+  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
+  ('server_time()')
+$$, 'signed in: only these five functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
