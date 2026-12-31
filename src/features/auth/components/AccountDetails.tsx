@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { TextLink } from '@/components/TextLink';
 import { MessagesCard } from '@/features/messages/components/MessagesCard';
+import { testSite } from '@/features/test-site';
 import { colors } from '@/theme';
 
 import { HOMES } from '../homes';
@@ -39,7 +40,7 @@ export function AccountDetails() {
         <Button kind="plain" label="Sign out" onPress={() => signOut.mutate()} />
       </Card>
       <MessagesCard />
-      <DeleteAccount />
+      {testSite ? <testSite.SharedLogin /> : <DeleteAccount />}
       <Card title="Privacy policy">
         <AppText>The school has not published it yet. Please ask the school for it.</AppText>
       </Card>

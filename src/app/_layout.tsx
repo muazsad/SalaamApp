@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { AppStack } from '@/features/auth/components/AppStack';
+import { testSite } from '@/features/test-site';
 import { queryClient, refetchWhenOpened } from '@/lib/query';
 
 SplashScreen.preventAutoHideAsync();
@@ -31,6 +32,7 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <StatusBar style="dark" />
+      {testSite && <testSite.Banner />}
       <AppStack />
     </QueryClientProvider>
   );

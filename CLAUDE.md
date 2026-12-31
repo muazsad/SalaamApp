@@ -41,6 +41,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run staff:test`: the same for Students and Attendance: a teacher gets only their own class, and nobody else can save.
 - `npm run people:test`: checks Manage and the two Edge Functions on the running local stack: an admin can set up the school, everyone else is refused, and nothing is left half done.
 - `npm run messages:test`: runs the sender of messages on the running local stack, with the clock moved and a stand-in for Expo's push service. Stop `npm run phone` first, because both use the stand-in's port.
+- `npm run real-build:test`: makes the real iPhone, Android and web builds, and proves that nothing of the test site is in them.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
@@ -59,6 +60,8 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `expo-notifications` breaks in Expo Go on Android when it is loaded. Only `features/messages/phone.ts` may load it, with `import()`, and never in Expo Go. There, and in a browser, a made-up phone takes its place, for a local database only.
 - The last message a parent gets must be the true one. Before you change `send-messages/run.ts`, read the tests under "when something breaks" in `supabase/checks/messages.live.ts`. The sender's log may hold numbers and error codes, never a name or a phone's address.
 - `describeDay` writes the message that parents get. It has no field for mistakes, and `queueDailyRecords` does not read them. Keep it that way.
+- The test site (`supabase/test-site/README.md`) has logins that everyone may use, so its database only ever holds made-up data. Its own parts are in `src/features/test-site/on.tsx`. Import them only through `@/features/test-site`, which is `null` everywhere else: `metro.config.js` swaps the two. A page that covers the whole screen has to show the banner too, as `Sheet` does.
+- A new migration or Edge Function reaches the test site by hand, after it is in `next`. The README there says how. Never deploy `send-messages` there.
 - When a juz was last heard comes only from recorded dhor and juz tests. Never add a question for it, in the form or in the set-up. Without a record it says "Not heard".
 - The daily record waits until a student's lessons have not changed for 15 minutes, going by `updated_at`. A deleted lesson leaves no time behind. When the lesson screens are connected, the function that deletes one should touch `updated_at` on the student's other lessons of that day.
 - `src/lib/dates.ts` only passes on `supabase/functions/_shared/dates.ts`, so that the app and the sender always agree on what day it is.
