@@ -149,7 +149,7 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
       )}
       {onAddSecondDhor && <Button kind="plain" label="Add a second dhor" onPress={onAddSecondDhor} />}
       {onRemoveSecondDhor && <Button kind="plain" label="Stop the second dhor" onPress={onRemoveSecondDhor} />}
-      {part.kind === 'juz_test' && record === null && draft.result === null && (
+      {part.kind === 'juz_test' && day === today && record === null && draft.result === null && (
         <Button kind="plain" label={booked ? 'Change the booking' : 'Book a test for another day'} onPress={() => setSheet('book')} />
       )}
       {record !== null && <Button kind="plain" label="Delete this record" onPress={() => setSheet('delete')} />}

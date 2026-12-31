@@ -1,7 +1,7 @@
 // Stands in for the database while the lesson screens are tried out. Everything stays in the phone's
 // memory, so closing the app starts the class again. Only ../api.ts may use this file.
 //
-// Saving does what `save_recitation` does in Appendix A of docs/SPEC.md, including what it refuses.
+// Saving does what the database function `save_recitation` does, including what it refuses.
 
 import { addDays, dayText, schoolToday, weekday, type Day } from '@/lib/dates';
 
@@ -78,7 +78,11 @@ export function openSchool({ large = false, now = () => new Date() } = {}) {
       mistakes: input.p_mistakes,
     });
     if (!attendance.has(`${student_id} ${day}`)) attendance.set(`${student_id} ${day}`, 'present');
-    if (kind === 'juz_test') nextPortions.delete(`${student_id} juz_test 1`);
+    // The test has been taken. One saved for an earlier day leaves an upcoming booking alone.
+    const booked = nextPortions.get(`${student_id} juz_test 1`);
+    if (kind === 'juz_test' && (day === today() || (booked?.due_on != null && booked.due_on <= day))) {
+      nextPortions.delete(`${student_id} juz_test 1`);
+    }
     if (next !== null) setNext(student_id, slot, next);
     return studentOn(row, day);
   }

@@ -1,4 +1,4 @@
-import { stepDown, stepUp } from './step';
+import { readNumber, stepDown, stepUp } from './step';
 
 const lines = { min: 1, max: 500 };
 const mistakes = { min: 0, max: 999 };
@@ -18,4 +18,10 @@ test('the first tap on plus counts as one, and minus never turns "not counted" i
   expect(stepUp(null, mistakes)).toBe(1);
   expect(stepUp(null, { min: 82, max: 89 })).toBe(82);
   expect(stepDown(null, mistakes)).toBeNull();
+});
+
+test('a typed number counts only when it is whole and in the range', () => {
+  const pages = { min: 1, max: 2000 };
+  expect(readNumber(' 82 ', pages)).toBe(82);
+  for (const text of ['', '0', '2001', '8.5', '-3', 'abc']) expect(readNumber(text, pages)).toBeNull();
 });

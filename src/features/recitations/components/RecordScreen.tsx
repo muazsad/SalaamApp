@@ -96,8 +96,12 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
   const hasSecond = usual.some((one) => samePart(one, SECOND_DHOR));
   const adding = !hasSecond && (addedDhorFor === student.id || samePart(part, SECOND_DHOR));
   const parts = adding ? [...usual, SECOND_DHOR] : usual;
+  // Stopping it changes what is next, which an earlier day never does.
+  const mayStopSecond = samePart(part, SECOND_DHOR) && recordOf(student, SECOND_DHOR) === null && (adding || day === today);
+
   const go = (to: { studentId: string; part: Part }) => {
     setEdited(false);
+    change.reset(); // "Not saved" was about the form being left
     setVisit(visit + 1);
     onGo(to);
   };
@@ -140,7 +144,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
             : null
         }
         onRemoveSecondDhor={
-          samePart(part, SECOND_DHOR) && recordOf(student, SECOND_DHOR) === null
+          mayStopSecond
             ? () =>
                 askFirst(async () => {
                   if (hasSecond && !(await change.mutateAsync({ do: 'remove-second-dhor', studentId: student.id }).catch(() => null))) return;

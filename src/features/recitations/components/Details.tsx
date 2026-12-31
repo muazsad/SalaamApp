@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -85,17 +85,18 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
 
 /** Closing it any way keeps what was written. */
 function NoteSheet({ note, onClose }: { note: string; onClose: (note: string) => void }) {
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
   const [text, setText] = useState(note);
   const close = () => onClose(text.trim());
   return (
-    <Sheet title="Note to parents" onClose={close}>
+    <Sheet title="Note to parents" onClose={close} onShow={() => field.current?.focus()}>
       <TextField
+        ref={field}
         accessibilityLabel="Note to parents"
         value={text}
         onChangeText={setText}
         maxLength={MAX_NOTE}
         multiline
-        autoFocus
         style={styles.note}
       />
       <AppText variant="label" color={colors.quiet}>

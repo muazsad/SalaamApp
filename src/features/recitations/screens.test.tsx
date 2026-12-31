@@ -64,6 +64,20 @@ test('a save that fails keeps everything, and Retry sends it', async () => {
   await find('Sabaq, recorded', 'tab');
 });
 
+test('"Not saved" does not follow the teacher to another part', async () => {
+  await tap(/^Fatima Noor/);
+  await tap('Para', 'tab');
+  await tap('Good', 'radio');
+  online(false);
+  await tap('Save');
+  await waitFor(() => screen.getByText('Not saved. Check the connection and try again.'));
+  online(true);
+  await tap('Dhor 1', 'tab');
+  await tap('Leave');
+  await find('1st quarter');
+  expect(screen.queryByText('Not saved. Check the connection and try again.')).toBeNull();
+});
+
 test('leaving with something unsaved asks first', async () => {
   await tap(/^Hafsa Ali/);
   await tap('Good', 'radio');

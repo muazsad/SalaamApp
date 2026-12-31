@@ -32,7 +32,7 @@ export function Sheet({ title, onClose, onShow, footer, children }: Props) {
               <Icon name="close" color={colors.pen} />
             </Pressable>
           </View>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {children}
           </ScrollView>
           {footer !== undefined && <View style={styles.footer}>{footer}</View>}

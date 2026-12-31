@@ -68,6 +68,13 @@ test('taking a juz test clears its booking, and a Fail books it again', () => {
   expect(booked(school.save(dhor(id, { ...test, p_result: 'fail', p_next: next })))).toHaveLength(1);
 });
 
+test('a juz test saved for an earlier day leaves an upcoming booking alone', () => {
+  const school = open();
+  const { id } = named(school, 'Khadija');
+  const test: Partial<SaveInput> = { p_day: '2026-12-28', p_kind: 'juz_test', p_portion: { juz: 4, quarters: [1, 2, 3, 4] }, p_next: null };
+  expect(school.save(dhor(id, test)).next.find(({ kind }) => kind === 'juz_test')).toMatchObject({ juz: 5 });
+});
+
 test.each([
   ['a future date', { p_day: '2026-12-31' }],
   ['a dhor without quarters', { p_portion: { juz: 1, quarters: [] } }],
