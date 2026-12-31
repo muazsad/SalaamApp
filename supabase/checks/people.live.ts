@@ -359,6 +359,17 @@ describe('leaving', () => {
     expect((await logins()).map((login) => login.id)).not.toContain(id);
   });
 
+  test('a teacher who is no longer active can delete their own account', async () => {
+    await signIn('admin@example.com');
+    const id = await people.addPerson(teacherOf('Resting', [CLASS_1]));
+    await asServer(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: false });
+    await signIn('new-resting@example.com');
+    await deleteMyAccount();
+    await signOut();
+    expect(await asServer(`/rest/v1/profiles?id=eq.${id}`)).toEqual([]);
+    expect((await logins()).map((login) => login.id)).not.toContain(id);
+  });
+
   test('a parent deletes their own account, and only that', async () => {
     await signIn('admin@example.com');
     const id = await people.addPerson(parentOf('Gone', [YUSUF, student(12)]));

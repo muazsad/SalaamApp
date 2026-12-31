@@ -139,6 +139,15 @@ test.each([
   await lands('/sign-in');
 });
 
+test('someone with no view can still delete their own account', async () => {
+  await open('/', NEITHER);
+  await press('Delete my account');
+  server.deleteMyAccount.mockResolvedValue();
+  await fireEvent.press((await screen.findAllByRole('button', { name: 'Delete my account' })).at(-1)!);
+  await lands('/sign-in');
+  expect(server.deleteMyAccount).toHaveBeenCalledTimes(1);
+});
+
 test('a teacher made inactive is moved out of the staff view', async () => {
   await open('/staff/record', TEACHER);
   await lands('/staff/record');
