@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
+import NotFound from '@/app/+not-found';
 import Account from '@/app/account';
 import Index from '@/app/index';
 import * as ParentLayout from '@/app/parent/_layout';
@@ -68,6 +69,7 @@ const Root = () => (
 );
 const ROUTES = {
   _layout: Root,
+  '+not-found': NotFound,
   index: Index,
   'sign-in': SignIn,
   account: Account,
@@ -93,7 +95,7 @@ async function open(address: string, me: Me | null | 'signed out') {
 const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
-test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/manage/people', '/staff/attendance?classId=class-1', '/parent/record', '/account'])(
+test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/manage/people', '/staff/attendance?classId=class-1', '/parent/record', '/account', '/nowhere'])(
   'someone signed out who opens %s has to sign in',
   async (address) => {
     await open(address, 'signed out');
@@ -107,6 +109,8 @@ test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/man
 test.each([
   ['a teacher', TEACHER, '/', '/staff/record'],
   ['a teacher', TEACHER, '/parent/record', '/staff/record'],
+  ['a teacher', TEACHER, '/staff/nowhere', '/staff/record'],
+  ['a parent', PARENT, '/nowhere', '/parent/record'],
   ['a teacher', TEACHER, '/sign-in', '/staff/record'],
   ['a parent', PARENT, '/', '/parent/record'],
   ['a parent', PARENT, '/staff/record', '/parent/record'],
