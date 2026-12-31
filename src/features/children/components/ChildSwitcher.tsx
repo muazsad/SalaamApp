@@ -51,6 +51,6 @@ export function ChildSwitcher({ all, child, onChoose }: Props) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target },
-  name: { flexShrink: 1 },
+  name: { flexShrink: 1, minWidth: 0 }, // without the 0, a browser does not break a very long word
   pressed: { opacity: 0.7 },
 });
