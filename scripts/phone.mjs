@@ -7,7 +7,9 @@ import { reloadEmailTemplate } from './reload-email-template.mjs';
 
 // Parts of Supabase that the app does not use yet. Without them it starts faster.
 const NOT_NEEDED = 'studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime,edge-runtime';
-const COUNT_LOGINS = ['exec', 'supabase_db_controlpad', 'psql', '-U', 'postgres', '-Atc', 'select count(*) from auth.users'];
+// An empty database, or the made-up school as it was before its students had lessons.
+const NEEDS_SCHOOL = `select not exists (select from auth.users)
+  or (exists (select from auth.users where email = 'kareem@example.com') and not exists (select from public.recitations))`;
 
 function run(command, args, options = {}) {
   const { status, stdout } = spawnSync(command, args, { encoding: 'utf8', ...options });
@@ -42,7 +44,8 @@ console.log('Starting the local database. The first time, it downloads for a few
 supabase('stop'); // keeps the data. A database that is already running would miss new settings.
 supabase('start', '--exclude', NOT_NEEDED);
 supabase('migration', 'up');
-if (run('docker', COUNT_LOGINS).text === '0') supabase('db', 'reset'); // loads the made-up school
+const needsSchool = run('docker', ['exec', 'supabase_db_controlpad', 'psql', '-U', 'postgres', '-Atc', NEEDS_SCHOOL]);
+if (needsSchool.text === 't') supabase('db', 'reset'); // loads the made-up school
 
 const status = run('npx', ['supabase', 'status', '--output', 'json']);
 const key = status.ok && JSON.parse(status.text).PUBLISHABLE_KEY;
@@ -52,7 +55,7 @@ await reloadEmailTemplate('http://127.0.0.1:54321');
 console.log(`
 The database is ready. Sign in on the phone with one of these made-up emails:
   maryam@example.com    a teacher
-  parent01@example.com  a parent
+  parent01@example.com  a parent of two children with lessons
   kareem@example.com    a teacher who is also a parent
   admin@example.com     an admin
 The code arrives in the test inbox: http://127.0.0.1:54324 on this computer, or http://${address}:54324 on the phone.

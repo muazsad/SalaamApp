@@ -84,6 +84,7 @@ function FinishedJuz({ childId, juz, finished_on, today }: { childId: string; ju
 const styles = StyleSheet.create({
   section: { gap: spacing.s },
   square: {
+    flexGrow: 1, // as high as the others in its row
     minHeight: touch.target,
     borderRadius: corners.control,
     borderWidth: 1,

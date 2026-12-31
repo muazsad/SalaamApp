@@ -17,7 +17,7 @@ export default function ParentLayout() {
   return (
     <ChosenChild>
       <Tabs>
-        <TabSlot />
+        <TabSlot style={styles.screens} />
         <TabList style={[styles.bar, { paddingBottom: bottom }]}>
           <TabTrigger name="record" href="/parent/record" asChild>
             <TabButton label="Daily record" />
@@ -32,5 +32,6 @@ export default function ParentLayout() {
 }
 
 const styles = StyleSheet.create({
+  screens: { flex: 1 }, // otherwise a long screen pushes the bar off the phone
   bar: { backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.rule },
 });

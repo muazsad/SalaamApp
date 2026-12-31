@@ -50,13 +50,13 @@ function JuzTests({ tests, booked, today }: { tests: Progress['tests']; booked: 
         const date = fullDate(test.day, today);
         return (
           <View key={test.id} accessible accessibilityLabel={`${portionText(test)}, ${date}. ${word}`} style={styles.test}>
-            <AppText weight="medium">{portionText(test)}</AppText>
+            <View style={styles.row}>
+              <AppText weight="medium">{portionText(test)}</AppText>
+              <PartMark name={word} result={test.result} />
+            </View>
             <AppText variant="label" color={colors.quiet}>
               {date}
             </AppText>
-            <View style={styles.mark}>
-              <PartMark name={word} result={test.result} />
-            </View>
           </View>
         );
       })}
@@ -72,7 +72,7 @@ function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day 
     <Card title="Sabaq lines each week">
       {weeks.map(({ monday, label, lines }) => (
         <View key={monday} accessible accessibilityLabel={`${label}: ${linesText(lines)}`}>
-          <View style={styles.week}>
+          <View style={styles.row}>
             <AppText variant="control">{label}</AppText>
             <AppText variant="control" weight="medium">
               {linesText(lines)}
@@ -92,8 +92,7 @@ function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day 
 
 const styles = StyleSheet.create({
   test: { gap: spacing.xs },
-  mark: { flexDirection: 'row' },
-  week: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.s },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s },
   track: { height: spacing.s, borderRadius: spacing.xs, backgroundColor: colors.paper },
   bar: { height: spacing.s, borderRadius: spacing.xs, backgroundColor: colors.pen },
 });

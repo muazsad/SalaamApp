@@ -148,6 +148,17 @@ test('a load that fails offers to try again, and signing out stays possible', as
   await sees('Tuesday 29 December');
 });
 
+test('pulling the screen down loads everything on it again', async () => {
+  await open();
+  await sees('What is next');
+  const before = server.getWeek.mock.calls.length;
+  const [control] = screen.root!.queryAll(({ type }) => type === 'RCTRefreshControl');
+  await fireEvent(control, 'refresh');
+  await waitFor(() => expect(server.getWeek.mock.calls.length).toBeGreaterThan(before));
+  expect(server.getParentHome.mock.calls.length).toBeGreaterThan(1);
+  expect(server.getNext.mock.calls.length).toBeGreaterThan(1);
+});
+
 test('a child who has left keeps the past, without what is next', async () => {
   server.getParentHome.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], children: [{ ...YUSUF, left_on: '2026-12-30' }] });
   await open();

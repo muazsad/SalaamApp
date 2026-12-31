@@ -31,11 +31,14 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npx supabase start` and `npx supabase stop`: the local database. Docker must be running.
 - `npm run db:test`: the pgTAP tests in `supabase/tests`. `npx supabase db reset` rebuilds the local database from the migrations and `supabase/seed.sql`.
 - `npm run auth:test`: checks the sign-in settings on the running local stack.
+- `npm run parent:test`: checks on the running local stack that a parent's phone gets only their own children and no mistake counts.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
 
 - Who may open which screen is decided in `features/auth/components/AppStack.tsx`. A new staff or parent screen is guarded if its file is in `src/app/staff` or `src/app/parent`. A screen anywhere else is open to everyone until it is added there.
+- The parent view asks by name for the children someone is a parent of, and for the columns it needs. A teacher or an admin may read far more than a parent, so never lean on the database rules alone in `features/children/api.ts`.
+- `features/recitations/api.ts` still answers with practice students from the phone's memory, while the parent view reads the database. Nothing a teacher records reaches a parent until the first is connected.
 - Asking for a code must never show whether an email has an account. Keep `sendCodeProblem` in `features/auth/rules.ts` strict, and do not make the screen wait for the server's answer.
 - All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
 - When things sit side by side, use `useStacked()` to put them under each other at large text sizes.

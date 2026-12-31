@@ -24,6 +24,7 @@ jobs:
       - run: npx supabase start --exclude studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime,edge-runtime
       - run: npm run db:test
       - run: npm run auth:test
+      - run: npm run parent:test
       - name: Check that src/types/database.ts matches the migrations
         run: |
           npm run db:types

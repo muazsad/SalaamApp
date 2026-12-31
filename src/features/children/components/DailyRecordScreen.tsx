@@ -77,13 +77,13 @@ function Recited({ lessons }: { lessons: Lesson[] }) {
       <Card title="Recited">
         {recordLines(lessons).map(({ id, name, portion, result, word }) => (
           <View key={id} accessible accessibilityLabel={`${name}: ${portion}. ${word}`} style={styles.line}>
-            <AppText variant="label" weight="medium" color={colors.quiet}>
-              {name}
-            </AppText>
-            <AppText weight="medium">{portion}</AppText>
-            <View style={styles.mark}>
+            <View style={styles.top}>
+              <AppText variant="label" weight="medium" color={colors.quiet}>
+                {name}
+              </AppText>
               <PartMark name={word} result={result} />
             </View>
+            <AppText weight="medium">{portion}</AppText>
           </View>
         ))}
       </Card>
@@ -131,5 +131,5 @@ function WhatIsNext({ child, today }: { child: Child; today: Day }) {
 
 const styles = StyleSheet.create({
   line: { gap: spacing.xs },
-  mark: { flexDirection: 'row' }, // keeps the mark as wide as its words
+  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
 });

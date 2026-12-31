@@ -26,7 +26,7 @@ export function PartMark({ name, result }: Props) {
     <View style={[styles.mark, look && { backgroundColor: look.tint, borderColor: look.color }, result === 'none' && styles.none]}>
       {look && <Icon name={look.icon} color={color} size={16} />}
       {result === 'none' && <Icon name="minus" color={color} size={16} />}
-      <AppText variant="label" weight="medium" color={color}>
+      <AppText variant="label" weight="medium" color={color} style={styles.name}>
         {name}
       </AppText>
     </View>
@@ -35,6 +35,7 @@ export function PartMark({ name, result }: Props) {
 
 const styles = StyleSheet.create({
   mark: {
+    maxWidth: '100%', // so that long words wrap at the largest text sizes
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -45,5 +46,6 @@ const styles = StyleSheet.create({
     borderColor: colors.edge,
     backgroundColor: colors.card,
   },
+  name: { flexShrink: 1 },
   none: { borderColor: 'transparent', backgroundColor: 'transparent' },
 });
