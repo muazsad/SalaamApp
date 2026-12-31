@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
+import { useStacked } from '@/components/useStacked';
 import { colors, corners, spacing, touch } from '@/theme';
 
 export type Result = 'good' | 'mistakes' | 'fail';
@@ -12,9 +13,6 @@ const CHOICES = [
   { result: 'fail', word: 'Fail', icon: 'repeat', fill: colors.fail, tint: colors.failTint, onFill: colors.card, onTint: colors.fail },
 ] as const;
 
-/** Below this width, measured in normal-size text, "Mistakes" no longer fits in a third of a row. */
-const ROW_NEEDS = 340;
-
 type Props = { value: Result | null; onChange: (result: Result) => void };
 
 /**
@@ -23,8 +21,7 @@ type Props = { value: Result | null; onChange: (result: Result) => void };
  * fade to their tint.
  */
 export function ResultPicker({ value, onChange }: Props) {
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = width / fontScale < ROW_NEEDS;
+  const stacked = useStacked();
   return (
     <View
       accessibilityRole="radiogroup"

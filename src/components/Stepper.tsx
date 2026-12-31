@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
 import { stepDown, stepUp, type Range } from '@/components/step';
+import { useStacked } from '@/components/useStacked';
 import { colors, corners, spacing, touch } from '@/theme';
 
 type Props = Range & {
@@ -17,34 +18,41 @@ type Props = Range & {
 };
 
 export function Stepper({ label, value, onChange, emptyText, widePlus = false, min, max }: Props) {
+  const stacked = useStacked();
   const shown = value === null ? emptyText : String(value);
+  const valueText = (
+    <AppText
+      variant={value === null ? 'control' : 'studentName'}
+      weight={value === null ? 'regular' : 'semibold'}
+      color={value === null ? colors.quiet : colors.pen}
+      accessibilityLabel={`${label}, ${shown}`}
+      accessibilityLiveRegion="polite"
+      style={[styles.value, !stacked && styles.valueBetween]}>
+      {shown}
+    </AppText>
+  );
   return (
     <View style={styles.stepper}>
       <AppText variant="label" color={colors.quiet}>
         {label}
       </AppText>
+      {stacked && valueText}
       <View style={styles.row}>
         <StepButton
           icon="minus"
           accessibilityLabel={`${label}, one less`}
           disabled={value === null || value <= min}
           onPress={() => onChange(stepDown(value, { min, max }))}
+          fill={stacked}
         />
-        <AppText
-          variant={value === null ? 'control' : 'studentName'}
-          weight={value === null ? 'regular' : 'semibold'}
-          color={value === null ? colors.quiet : colors.pen}
-          accessibilityLabel={`${label}, ${shown}`}
-          accessibilityLiveRegion="polite"
-          style={styles.value}>
-          {shown}
-        </AppText>
+        {!stacked && valueText}
         <StepButton
           icon="plus"
           accessibilityLabel={`${label}, one more`}
           disabled={value !== null && value >= max}
           onPress={() => onChange(stepUp(value, { min, max }))}
           wide={widePlus}
+          fill={stacked}
         />
       </View>
     </View>
@@ -57,9 +65,11 @@ type StepButtonProps = {
   disabled: boolean;
   onPress: () => void;
   wide?: boolean;
+  /** Share the full width with the other button. */
+  fill: boolean;
 };
 
-function StepButton({ icon, accessibilityLabel, disabled, onPress, wide }: StepButtonProps) {
+function StepButton({ icon, accessibilityLabel, disabled, onPress, wide, fill }: StepButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -70,6 +80,7 @@ function StepButton({ icon, accessibilityLabel, disabled, onPress, wide }: StepB
       style={({ pressed }) => [
         styles.button,
         wide && styles.wide,
+        fill && styles.fill,
         disabled && styles.disabled,
         pressed && styles.pressed,
       ]}>
@@ -81,7 +92,8 @@ function StepButton({ icon, accessibilityLabel, disabled, onPress, wide }: StepB
 const styles = StyleSheet.create({
   stepper: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
-  value: { flex: 1, textAlign: 'center' },
+  value: { textAlign: 'center' },
+  valueBetween: { flex: 1 },
   button: {
     minWidth: touch.target,
     minHeight: touch.target,
@@ -93,6 +105,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wide: { minWidth: touch.target * 2.5 },
+  fill: { flexGrow: 1 },
   disabled: { backgroundColor: colors.paper },
   pressed: { opacity: 0.7 },
 });
