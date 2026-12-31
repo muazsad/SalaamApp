@@ -8,8 +8,7 @@
     "scheme": "controlpad",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.example.controlpad",
-      "supportsTablet": true
+      "bundleIdentifier": "com.example.controlpad"
     },
     "android": {
       "package": "com.example.controlpad",
