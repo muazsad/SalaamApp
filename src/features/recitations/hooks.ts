@@ -54,8 +54,9 @@ export function useChangeLesson(of: ClassDay) {
       if (changed) {
         client.setQueryData<Student[]>(classDayKey(of), (students) => students?.map((student) => (student.id === changed.id ? changed : student)));
       }
-      // What is next, and when each juz was heard, also show on other days.
-      void client.invalidateQueries({ queryKey: ['class-day'], refetchType: changed ? 'none' : 'active' });
+      // The rest of the class loads again as well, because Save goes on to the next student, whom someone
+      // else may have heard meanwhile. What is next, and when each juz was heard, also show on other days.
+      void client.invalidateQueries({ queryKey: ['class-day'] });
       // The same lessons on the student page, on the attendance list and in the parent view.
       for (const queryKey of [['students'], ['student'], ['roll'], ['parent-home'], ['child']]) void client.invalidateQueries({ queryKey });
     },
