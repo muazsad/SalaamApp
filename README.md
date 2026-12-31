@@ -69,7 +69,7 @@ This runs types, lint and tests. GitHub runs the same on every pull request.
 npx supabase start
 ```
 
-It comes with a made-up school: two classes, 20 students, three staff and their parents. Three of the students have lessons up to the last school day, so that a parent has something to read: sign in as `parent01@example.com` for two of them, or as `kareem@example.com` to see Yusuf's page as a teacher. The list of logins is at the top of `supabase/seed.sql`. To go back to that school after trying things out:
+It comes with a made-up school: two classes, 25 students, three staff and their parents. Everyone has lessons up to the last school day but Aisha and Noor, who are new. Sign in as `parent01@example.com` to read two of them, or as `kareem@example.com` to record a class of 15. The list of logins is at the top of `supabase/seed.sql`. To go back to that school after trying things out:
 
 ```sh
 npx supabase db reset

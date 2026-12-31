@@ -1,19 +1,19 @@
--- A made-up school, for the local database only: two classes, 20 students, three staff and their
--- parents. `npx supabase db reset` empties the local database and loads this again.
+-- A made-up school, for the local database and the test site: two classes, 25 students, three staff and
+-- their parents. `npx supabase db reset` empties the local database and loads this again.
 --
 -- Nobody here is real. The email addresses end in example.com and the phone numbers are 555-01xx,
 -- both of which are set aside so that they never reach anyone.
 --
--- Yusuf, Safiya and Idris have lessons up to the last school day, so that a parent has something to
--- read. The other students are new: they have no set-up and no lessons yet.
+-- Everyone has lessons up to the last school day, so that a teacher can go on where they stopped and a
+-- parent has something to read. Only Aisha and Noor are new: they have no set-up and no lessons yet.
 --
 --   admin@example.com       admin
 --   kareem@example.com      teaches Class 1, and is a parent of Idris in Class 2
 --   maryam@example.com      teaches Class 2
 --   parent01@example.com    a parent of two children, one in each class: Yusuf and Safiya
 --   parent02@example.com    the other parent of Yusuf
---   parent03@example.com    a parent of two children in different classes, both new
---   parent04@example.com    a parent of one child, and so on to parent17@example.com
+--   parent03@example.com    a parent of three children, two in Class 1 and one in Class 2
+--   parent04@example.com    and so on to parent17@example.com, with one or two children each
 --   (no email)              a parent who only gets texts, and cannot sign in
 
 insert into public.school_settings (school_name, time_zone) values ('Made-up Quran School', 'America/New_York');
@@ -76,21 +76,23 @@ insert into public.class_teachers (class_id, teacher_id) values
   ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000002'),
   ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000003');
 
--- Students 1 to 10 are in Class 1, and 11 to 20 in Class 2.
+-- Students 1 to 10 and 21 to 25 are in Class 1, and 11 to 20 in Class 2.
 insert into public.students (id, full_name, class_id)
 select ('00000000-0000-4000-8000-0000000003' || to_char(n, 'FM00'))::uuid,
        name || ' Example',
-       case when n <= 10 then '00000000-0000-4000-8000-000000000201'::uuid
+       case when n <= 10 or n > 20 then '00000000-0000-4000-8000-000000000201'::uuid
             else '00000000-0000-4000-8000-000000000202'::uuid end
 from unnest(array[
   'Yusuf', 'Aisha', 'Ibrahim', 'Zaynab', 'Musa', 'Hafsa', 'Dawud', 'Sumayya', 'Ismail', 'Ruqayya',
-  'Idris', 'Safiya', 'Haroon', 'Asma', 'Sulayman', 'Layla', 'Yunus', 'Huda', 'Zakariya', 'Noor'
+  'Idris', 'Safiya', 'Haroon', 'Asma', 'Sulayman', 'Layla', 'Yunus', 'Huda', 'Zakariya', 'Noor',
+  'Bilal', 'Maryam', 'Yahya', 'Khadija', 'Umar'
 ]) with ordinality as students (name, n);
 
 -- parent01 has Yusuf (1) and Safiya (12). parent02 is Yusuf's other parent. Kareem has Idris (11).
 -- Hana, who only gets texts, has Aisha (2). parent03 to parent17 have the other children.
 -- Two children share a parent, so that no child is left without one: 3 to 10 and 13 to 20 are 16
--- children for 15 parents, and Noor (20) goes to parent03 as well.
+-- children for 15 parents, and Noor (20) goes to parent03 as well. Students 21 to 25 are brothers and
+-- sisters of 3 to 7.
 insert into public.guardians (profile_id, student_id)
 select ('00000000-0000-4000-8000-000000000' || parent)::uuid,
        ('00000000-0000-4000-8000-0000000003' || student)::uuid
@@ -98,7 +100,8 @@ from (values
   ('101', '01'), ('101', '12'), ('102', '01'), ('002', '11'), ('118', '02'),
   ('103', '03'), ('104', '04'), ('105', '05'), ('106', '06'), ('107', '07'), ('108', '08'),
   ('109', '09'), ('110', '10'), ('111', '13'), ('112', '14'), ('113', '15'), ('114', '16'),
-  ('115', '17'), ('116', '18'), ('117', '19'), ('103', '20')
+  ('115', '17'), ('116', '18'), ('117', '19'), ('103', '20'),
+  ('103', '21'), ('104', '22'), ('105', '23'), ('106', '24'), ('107', '25')
 ) as links (parent, student);
 
 -- Lessons --------------------------------------------------------------------
@@ -235,4 +238,85 @@ begin
     (idris,  'sabaq',      1, null, 2,    idris_ayah, null, null,  false, null),
     (idris,  'dhor',       1, 30,   null, null, null, '{4}',       false, null),
     (safiya, 'sabaq',      1, null, 102,  1,    null, null,        false, null);
+end $$;
+
+-- Everybody else. Each row is one student: the lines on a page, the juz, the finished ones, where the
+-- sabaq was 20 school days ago (surah and ayah), how many ayahs and lines a day, and the first page.
+do $$
+declare
+  one record;
+  on_day record;
+  who uuid;
+  teacher uuid;
+  ayah integer;
+  half integer;   -- how many dhors so far. Each is half a juz, in the order of the finished ones.
+  mix integer;    -- spreads the results over the days, so that no two students are alike
+  how public.recitation_result;
+  dhor_how public.recitation_result;
+  dhor jsonb;
+begin
+  for one in select * from (values
+    -- student, lines on a page, juz, finished, surah, ayah, ayahs, lines, page
+    ( 3,   13,  3, '{1,2}'::integer[],                               2, 255, 1,  7,   58),
+    ( 4,   15,  4, '{1,2,3}',                                        3, 100, 3,  6,   62),
+    ( 5,   16, 18, '{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17}',    23,  20, 4,  4,  313),
+    ( 6,   15,  2, '{1,30}',                                         2, 150, 2,  4,   22),
+    ( 7, null,  1, '{30}',                                           2,  30, 2,  4,    2),
+    ( 8,   13,  5, '{1,2,3,4}',                                      4,  30, 3,  8,  114),
+    ( 9,   15,  7, '{1,2,3,4,5,6}',                                  6,   1, 3,  6,  122),
+    (10,    9, 29, '{30}',                                          67,   1, 1,  2, 1766),
+    (13,   15,  2, '{1}',                                            2, 200, 2,  4,   22),
+    (14,   13,  4, '{1,2,3}',                                        3, 120, 3,  7,   86),
+    (15,   15,  8, '{1,2,3,4,5,6,7}',                                7,   1, 4,  6,  142),
+    (16,   16,  1, '{30}',                                           2,  60, 2,  4,    2),
+    (17,   15,  6, '{1,2,3,4,5}',                                    5,   1, 2,  8,  102),
+    (18,   15, 17, '{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}',      21,  20, 4,  5,  322),
+    (19, null,  3, '{1,2,30}',                                       3,  30, 2,  3,   42),
+    (21,   17, 10, '{1,2,3,4,5,6,7,8,9}',                            9,   1, 3,  6,  147),
+    (22,   15, 12, '{1,2,3,4,5,6,7,8,9,10,11}',                     11,  10, 4,  8,  222),
+    (23,   15,  3, '{1,2}',                                          3,   5, 3,  5,   42),
+    (24,   14, 21, '{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20}', 30, 1, 2, 3, 489),
+    (25,   15, 15, '{1,2,3,4,5,6,7,8,9,10,11,12,13,14}',            17,   5, 4,  5,  282)
+  ) as made (n, print, juz, finished, surah, first_ayah, ayahs, lines, page) loop
+    who := ('00000000-0000-4000-8000-0000000003' || to_char(one.n, 'FM00'))::uuid;
+    teacher := case when one.n <= 10 or one.n > 20 then '00000000-0000-4000-8000-000000000002' else '00000000-0000-4000-8000-000000000003' end;
+    insert into public.student_setup (student_id, lines_per_page, print_name, current_juz)
+    values (who, one.print, case when one.print is null then 'Made-up old print' end, one.juz);
+    insert into public.finished_juz (student_id, juz, finished_on)
+    select who, juz, private.school_today() - 40 - 70 * (cardinality(one.finished) - nth)::integer
+    from unnest(one.finished) with ordinality as done (juz, nth);
+
+    ayah := one.first_ayah;
+    half := one.n;
+    for on_day in select back, day from seed_days where back <= 20 order by back desc loop
+      if (one.n * 7 + on_day.back * 5) % 23 = 0 then
+        insert into public.attendance values (who, on_day.day, 'absent', teacher);
+        continue;
+      end if;
+      mix := (one.n * 5 + on_day.back * 3) % 11;
+      how := case when mix = 0 then 'fail' when mix <= 2 then 'mistakes' else 'good' end;
+      dhor_how := case when mix = 5 then 'fail' when mix = 7 then 'mistakes' else 'good' end;
+      dhor := jsonb_build_object('juz', one.finished[half / 2 % cardinality(one.finished) + 1],
+                                 'quarters', case half % 2 when 0 then '[1, 2]' else '[3, 4]' end::jsonb);
+      perform pg_temp.seed_lesson(who, teacher, on_day.day, 'sabaq', 1::smallint,
+        jsonb_build_object('start_surah', one.surah, 'start_ayah', ayah, 'end_surah', one.surah, 'end_ayah', ayah + one.ayahs - 1, 'lines', one.lines),
+        how, case how when 'fail' then 9 when 'mistakes' then 3 end, case how when 'fail' then 'Please listen to this at home tonight.' end);
+      perform pg_temp.seed_lesson(who, teacher, on_day.day, 'sabaq_para', 1::smallint,
+        jsonb_build_object('juz', one.juz, 'page_from', one.page, 'page_to', one.page + 4 + (20 - on_day.back) / 4), 'good');
+      perform pg_temp.seed_lesson(who, teacher, on_day.day, 'dhor', 1::smallint, dhor,
+        dhor_how, case dhor_how when 'fail' then 8 when 'mistakes' then 2 end);
+      if how <> 'fail' then
+        ayah := ayah + one.ayahs;
+      end if;
+      if dhor_how <> 'fail' then
+        half := half + 1;
+      end if;
+    end loop;
+
+    insert into public.next_portions (student_id, kind, juz, start_surah, start_ayah, page_from, quarters) values
+      (who, 'sabaq',      null,    one.surah, ayah, null,     null),
+      (who, 'sabaq_para', one.juz, null,      null, one.page, null),
+      (who, 'dhor', one.finished[half / 2 % cardinality(one.finished) + 1], null, null, null,
+        case half % 2 when 0 then '{1,2}' else '{3,4}' end::smallint[]);
+  end loop;
 end $$;

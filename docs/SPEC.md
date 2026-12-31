@@ -569,7 +569,7 @@ Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every sessi
 ### Phase 1: Database and sign-in
 
 - Apply Appendix A. Turn the database checks in section 10 into pgTAP tests.
-- Seed a made-up school: two classes, 20 students, three staff, parents, and one teacher who is also a parent.
+- Seed a made-up school: two classes, 25 students, three staff, parents, and one teacher who is also a parent.
 - `create-first-admin.mjs`: makes the first admin and the school settings row, run from your own computer.
 - Sign-in, the two views, switching between them, and the account screen.
 

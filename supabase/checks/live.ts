@@ -7,6 +7,10 @@ const secret = process.env.LOCAL_SECRET_KEY ?? '';
 
 export const student = (n: number) => `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`;
 
+/** The ids of the two classes. Students 21 to 25 came later, and are in Class 1. */
+export const inClass1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 21, 22, 23, 24, 25].map(student);
+export const inClass2 = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(student);
+
 /** Every mistake count is set to this for as long as the checks run, so that it is easy to spot. */
 export const COUNT = 987;
 
@@ -51,7 +55,7 @@ export function* insideOf(value: unknown): Generator<unknown> {
 export async function expectNoOtherStudent(own: string[]) {
   expect(sent.length).toBeGreaterThan(10);
   const everyone = await asServer<{ id: string; full_name: string }[]>('/rest/v1/students?select=id,full_name');
-  expect(everyone).toHaveLength(20);
+  expect(everyone).toHaveLength(25);
   const others = everyone.filter(({ id }) => !own.includes(id)).flatMap(({ id, full_name }) => [id, full_name]);
   for (const { body } of sent) expect([...insideOf(body)].filter((one) => others.includes(String(one)))).toEqual([]);
 }

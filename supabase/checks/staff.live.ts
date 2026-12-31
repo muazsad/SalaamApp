@@ -9,7 +9,7 @@ import * as students from '@/features/students/api';
 import type { SetupToSave } from '@/features/students/setup';
 import { addDays, schoolToday } from '@/lib/dates';
 
-import { asServer, COUNT, expectNoOtherStudent, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
+import { asServer, COUNT, expectNoOtherStudent, inClass1, inClass2, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
 
 const CLASS_1 = '00000000-0000-4000-8000-000000000201';
 const CLASS_2 = '00000000-0000-4000-8000-000000000202';
@@ -18,8 +18,6 @@ const YUSUF = student(1);
 const AISHA = student(2);
 const IBRAHIM = student(3);
 const IDRIS = student(11);
-const inClass1 = Array.from({ length: 10 }, (_, n) => student(n + 1));
-const inClass2 = Array.from({ length: 10 }, (_, n) => student(n + 11));
 const NEW_YORK = 'America/New_York';
 const today = schoolToday(NEW_YORK);
 const LAST_WEEK = addDays(today, -7);
@@ -86,7 +84,7 @@ test('an admin is sent every class', async () => {
   await signIn('admin@example.com');
   const { classes, list } = await openEverything();
   expect(classes).toEqual(['Class 1', 'Class 2']);
-  expect(list).toHaveLength(20);
+  expect(list).toHaveLength(25);
 });
 
 test('a teacher made inactive is sent no class and no student', async () => {
@@ -146,8 +144,8 @@ test('attendance is saved, corrected, and says who marked it', async () => {
     marked: [{ id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'late' }],
   });
   const roll = await attendance.getRoll(CLASS_1, today);
-  expect(roll).toHaveLength(10);
-  expect(roll.filter(({ status }) => status === 'present')).toHaveLength(8);
+  expect(roll).toHaveLength(15);
+  expect(roll.filter(({ status }) => status === 'present')).toHaveLength(13);
   expect(roll.find(({ id }) => id === AISHA)?.status).toBe('absent');
   expect(await alertsFor(AISHA)).toEqual(['absence', 'absence_review']);
   expect((await attendanceOn(today)).get(YUSUF)?.marked_by).toBe(KAREEM);
@@ -164,7 +162,7 @@ test('an untouched "present" never undoes an absence that someone else marked me
   await signIn('kareem@example.com');
   await attendance.saveAttendance(today, { assumedPresent: inClass1, marked: [] }); // loaded before the absence
   const saved = await attendanceOn(today);
-  expect(saved.size).toBe(10);
+  expect(saved.size).toBe(15);
   expect(saved.get(AISHA)?.status).toBe('absent');
   expect(await alertsFor(AISHA)).toEqual(['absence', 'absence_review']);
 });
