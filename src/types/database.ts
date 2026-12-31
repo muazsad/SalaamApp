@@ -369,6 +369,14 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"delete_recitation":
+{ Args: { "p_day": string,"p_kind": Database["public"]['Enums']["recitation_kind"],"p_put_back"?: Json,"p_slot": number,"p_student_id": string }; Returns: undefined
+                           },
+"juz_heard":
+{ Args: { "p_class_id": string,"p_day": string,"p_student_id"?: string }; Returns: {
+              "heard": Json,"student_id": string
+            }[]
+                           },
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
