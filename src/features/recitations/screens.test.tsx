@@ -27,7 +27,7 @@ beforeEach(async () => {
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
   jest.mocked(auth.getUserId).mockResolvedValue('teacher');
-  jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Maryam Example', email: null, staffName: 'Ustadha Maryam', isParent: false });
+  jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Maryam Example', email: null, staffName: 'Ustadha Maryam', isAdmin: false, isParent: false });
   online(true);
   queryClient.clear();
   await renderRouter('./src/app', { initialUrl: '/' });

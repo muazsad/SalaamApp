@@ -1,0 +1,244 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+
+import { AppText } from '@/components/AppText';
+import { BackButton, useGoBack } from '@/components/BackButton';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { EmptyState } from '@/components/EmptyState';
+import { Field } from '@/components/Field';
+import { FormPart } from '@/components/FormPart';
+import { Header } from '@/components/Header';
+import { useLeaveGuard } from '@/components/LeaveGuard';
+import { Question } from '@/components/Question';
+import { Screen } from '@/components/Screen';
+import { fullDate } from '@/features/children/days';
+import { NameRow } from '@/features/recitations/components/StudentRow';
+import { newId } from '@/lib/newId';
+import { colors } from '@/theme';
+
+import { deleteStudent, saveStudent, setLeft } from '../api';
+import { hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
+import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
+import type { Everyone, ManagedClass, ManagedStudent } from '../types';
+import { messagesText, notSaved } from '../wording';
+import { Choices } from './Choices';
+import { SaveArea } from './SaveArea';
+import { type ManageProps, WithEveryone } from './WithEveryone';
+
+const LIST = '/staff/manage/students';
+
+/** Adds a student, then opens the student's page, where the parents are added. */
+export function NewStudentScreen() {
+  return (
+    <WithEveryone title="Add a student" back={LIST}>
+      {({ everyone }) => <NewStudent classes={everyone.classes} />}
+    </WithEveryone>
+  );
+}
+
+function NewStudent({ classes }: { classes: ManagedClass[] }) {
+  const router = useRouter();
+  const [id] = useState(newId);
+  const form = useDraft((): Draft => ({ name: '', classId: onlyClass(classes) }));
+  const save = useSave(saveStudent);
+  const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you entered for this student will be lost.', onLeave: () => {} });
+  return (
+    <Screen>
+      <Header title="Add a student" before={<BackButton to={LIST} />} />
+      <Card>
+        <StudentFields {...form} classes={classes} />
+        <SaveArea
+          label="Add the student"
+          lacks={missing(form.draft)}
+          edited={form.edited}
+          saving={save.isPending}
+          problem={save.error && notSaved(save.error)}
+          onSave={() =>
+            save.mutate([{ id, full_name: tidyName(form.draft.name), class_id: form.draft.classId ?? '' }, true], {
+              onSuccess: () => {
+                guard.stop();
+                router.replace({ pathname: '/staff/manage/students/[studentId]', params: { studentId: id } });
+              },
+            })
+          }
+        />
+      </Card>
+      {guard.question}
+    </Screen>
+  );
+}
+
+type Draft = { name: string; classId: string | null };
+
+const missing = ({ name, classId }: Draft) => (tidyName(name) === '' ? 'Enter a name' : classId === null ? 'Choose a class' : null);
+
+function StudentFields({ draft, change, classes }: { draft: Draft; change: (changes: Partial<Draft>) => void; classes: ManagedClass[] }) {
+  return (
+    <>
+      <Field label="Name of the student" value={draft.name} onChangeText={(name) => change({ name })} maxLength={MAX_NAME} autoCorrect={false} />
+      <FormPart title="Class">
+        {classes.length === 0 && <AppText>There are no classes yet. Add one under Classes first.</AppText>}
+        <Choices
+          choices={classes.map(({ id, name }) => ({ id, label: name }))}
+          chosen={draft.classId === null ? [] : [draft.classId]}
+          onPress={(classId) => change({ classId })}
+        />
+      </FormPart>
+    </>
+  );
+}
+
+/** What an admin can change about a student. The lessons and the set-up are on the page under Students. */
+export function ManageStudentScreen({ studentId }: { studentId: string }) {
+  return (
+    <WithEveryone title="Student" back={LIST}>
+      {(props) => {
+        const student = props.everyone.students.find(({ id }) => id === studentId);
+        if (student) return <StudentPage student={student} {...props} />;
+        return (
+          <Screen>
+            <Header title="Student" before={<BackButton to={LIST} />} />
+            <EmptyState title="This student is not there any more." />
+          </Screen>
+        );
+      }}
+    </WithEveryone>
+  );
+}
+
+function StudentPage({ student, everyone, today }: ManageProps & { student: ManagedStudent }) {
+  const goBack = useGoBack(LIST);
+  const { refreshing, onRefresh } = useRefreshEveryone();
+  const save = useSave(saveStudent);
+  const left = useSave(setLeft);
+  const remove = useRemove(deleteStudent);
+  const form = useDraft((): Draft => ({ name: student.full_name, classId: student.class_id }));
+  const guard = useLeaveGuard({
+    edited: form.edited,
+    saving: save.isPending || left.isPending || remove.isPending,
+    message: `What you changed for ${student.full_name} will be lost.`,
+    onLeave: () => {},
+  });
+  return (
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+      <Header title={student.full_name} before={<BackButton to={LIST} />} />
+      <Card>
+        <StudentFields {...form} classes={everyone.classes} />
+        <SaveArea
+          label={form.edited ? 'Save' : 'Saved'}
+          lacks={missing(form.draft)}
+          edited={form.edited}
+          saving={save.isPending}
+          problem={save.error && notSaved(save.error)}
+          onSave={() =>
+            save.mutate([{ id: student.id, full_name: tidyName(form.draft.name), class_id: form.draft.classId ?? student.class_id }, false], {
+              onSuccess: form.saved,
+            })
+          }
+        />
+      </Card>
+      <Parents student={student} people={everyone.people} />
+      <Card title="Leaving the school">
+        {hasLeft(student, today) ? (
+          <>
+            <AppText>{`Marked as left on ${fullDate(student.left_on ?? today, today)}. Teachers no longer see ${student.full_name} in the class.`}</AppText>
+            <Button kind="plain" label="Back at the school" disabled={left.isPending} onPress={() => left.mutate([student.id, null])} />
+          </>
+        ) : (
+          <>
+            <AppText>A student who is marked as left is no longer in the class, but every record is kept.</AppText>
+            <Button kind="plain" label="Mark as left" disabled={left.isPending} onPress={() => left.mutate([student.id, today])} />
+          </>
+        )}
+        {left.error && (
+          <AppText accessibilityRole="alert" weight="medium">
+            {notSaved(left.error)}
+          </AppText>
+        )}
+        <DeleteStudent
+          name={student.full_name}
+          deleting={remove.isPending}
+          problem={remove.error && notSaved(remove.error, { done: 'deleted' })}
+          onDelete={() =>
+            remove.mutate([student.id], {
+              onSuccess: () => {
+                guard.stop();
+                goBack();
+              },
+            })
+          }
+        />
+      </Card>
+      {guard.question}
+    </Screen>
+  );
+}
+
+function Parents({ student, people }: { student: ManagedStudent; people: Everyone['people'] }) {
+  const router = useRouter();
+  const parents = people.filter(({ child_ids }) => child_ids.includes(student.id));
+  return (
+    <Card title="Parents">
+      {parents.length === 0 && <AppText color={colors.quiet}>Nobody gets messages about this student yet.</AppText>}
+      {parents.map((parent) => (
+        <NameRow
+          key={parent.id}
+          name={parent.full_name}
+          line={messagesText(parent)}
+          onPress={() => router.push({ pathname: '/staff/manage/people/[personId]', params: { personId: parent.id } })}
+        />
+      ))}
+      <Button
+        kind="plain"
+        label="Add a parent"
+        onPress={() => router.push({ pathname: '/staff/manage/people/new', params: { role: 'parent', childId: student.id } })}
+      />
+      <AppText variant="label" color={colors.quiet}>
+        To link someone who already has a login, open them under People.
+      </AppText>
+    </Card>
+  );
+}
+
+type DeleteProps = { name: string; deleting: boolean; problem: string | null; onDelete: () => void };
+
+/** Asks twice, because it removes every record. */
+function DeleteStudent({ name, deleting, problem, onDelete }: DeleteProps) {
+  const [asking, setAsking] = useState<'first' | 'second' | null>(null);
+  const stop = () => setAsking(null);
+  return (
+    <>
+      {problem !== null && (
+        <AppText accessibilityRole="alert" weight="medium">
+          {problem}
+        </AppText>
+      )}
+      <Button kind="plain" label={deleting ? 'Deleting' : 'Delete for good'} disabled={deleting} onPress={() => setAsking('first')} />
+      {asking === 'first' && (
+        <Question
+          title={`Delete ${name} for good?`}
+          message="This deletes every lesson, juz, test and day of attendance, for teachers and parents too. For a student who has left the school, use Mark as left instead."
+          yes="Delete for good"
+          no="Keep the student"
+          onYes={() => setAsking('second')}
+          onNo={stop}
+        />
+      )}
+      {asking === 'second' && (
+        <Question
+          noFirst
+          title="Are you sure?"
+          message={`Every record of ${name} will be gone, and nobody can bring it back.`}
+          yes="Yes, delete every record"
+          no="Keep the student"
+          onYes={() => {
+            stop();
+            onDelete();
+          }}
+          onNo={stop}
+        />
+      )}
+    </>
+  );
+}

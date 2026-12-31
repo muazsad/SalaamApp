@@ -28,9 +28,9 @@ jest.mock('@/features/children/api');
 jest.mock('@/features/students/api');
 
 const server = jest.mocked(api);
-const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isParent: false };
-const PARENT: Me = { fullName: 'Amina Example', email: 'parent01@example.com', staffName: null, isParent: true };
-const BOTH: Me = { fullName: 'Kareem Example', email: 'kareem@example.com', staffName: 'Ustadh Kareem', isParent: true };
+const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isAdmin: false, isParent: false };
+const PARENT: Me = { fullName: 'Amina Example', email: 'parent01@example.com', staffName: null, isAdmin: false, isParent: true };
+const BOTH: Me = { fullName: 'Kareem Example', email: 'kareem@example.com', staffName: 'Ustadh Kareem', isAdmin: false, isParent: true };
 const NEITHER: Me = { ...TEACHER, staffName: null };
 
 let tellApp: (userId: string | null) => void;

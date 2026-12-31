@@ -1,6 +1,6 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
-import { hasDatabase, supabase } from '@/lib/supabase';
+import { callFunction, hasDatabase, supabase } from '@/lib/supabase';
 
 import { type Me, sendCodeProblem, SignInError, signInProblem } from './rules';
 
@@ -31,6 +31,11 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut({ scope: 'local' });
 }
 
+/** Deletes the login and the personal details of the person who is signed in. The students' records stay. */
+export async function deleteMyAccount(): Promise<void> {
+  await callFunction('delete-my-account');
+}
+
 /** Who is signed in on this phone, or null. Fails if the session is too old and cannot be renewed now. */
 export async function getUserId(): Promise<string | null> {
   const { data, error } = await supabase.auth.getSession();
@@ -53,7 +58,7 @@ export function onUserChange(callback: (userId: string | null) => void): () => v
 export async function getMe(userId: string): Promise<Me | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('full_name, email, staff(display_name, is_active), guardians(student_id)')
+    .select('full_name, email, staff(display_name, is_admin, is_active), guardians(student_id)')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
@@ -62,6 +67,7 @@ export async function getMe(userId: string): Promise<Me | null> {
     fullName: data.full_name,
     email: data.email,
     staffName: data.staff?.is_active ? data.staff.display_name : null,
+    isAdmin: data.staff !== null && data.staff.is_active && data.staff.is_admin,
     isParent: data.guardians.length > 0,
   };
 }

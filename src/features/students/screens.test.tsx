@@ -51,7 +51,7 @@ beforeEach(async () => {
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
   jest.mocked(auth.getUserId).mockResolvedValue('teacher');
-  jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Kareem Example', email: null, staffName: 'Ustadh Kareem', isParent: false });
+  jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Kareem Example', email: null, staffName: 'Ustadh Kareem', isAdmin: false, isParent: false });
   jest.mocked(children.getLastHeard).mockResolvedValue('2026-12-22');
   jest.mocked(attendance.getRoll).mockImplementation(async (_class, day) => roll.map((row) => ({ ...row, status: day === TODAY ? row.status : null })));
   jest.mocked(attendance.saveAttendance).mockImplementation(async (day, { assumedPresent, marked }) => {

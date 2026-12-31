@@ -6,6 +6,8 @@ export type Me = {
   email: string | null;
   /** What parents see, such as "Ustadh Kareem". Null for someone who is not active staff. */
   staffName: string | null;
+  /** An admin is a member of staff who also gets Manage. */
+  isAdmin: boolean;
   isParent: boolean;
 };
 
