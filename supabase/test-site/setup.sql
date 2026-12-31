@@ -2,8 +2,9 @@
 -- visitor from spoiling them for the next, and a reset every night. scripts/test-site-sql.mjs fills in
 -- the names in double braces and prints the whole. README.md next to this file says how to run it.
 --
--- This is not a migration, so no other database ever gets it. If it were run on another one anyway,
--- test_site.reset() would refuse there: see test_site.check_database.
+-- This is not a migration, so no other database ever gets it. If it were run on another one anyway, it
+-- would stop at test_site.check_database below, and leave nothing behind: it is all one transaction.
+begin;
 
 create schema if not exists test_site;
 revoke all on schema test_site from public, anon, authenticated, service_role;
@@ -46,6 +47,8 @@ begin
   end if;
 end $$;
 
+select test_site.check_database();
+
 -- Nobody spoils it for the next --------------------------------------------------------------------
 
 create table if not exists test_site.shared_logins (id uuid primary key);
@@ -58,7 +61,7 @@ select id from (values {{shared_ids}}) as shared (id);
 create or replace function test_site.is_visitor() returns boolean
 language sql stable set search_path = '' as $$ select session_user <> 'postgres' $$;
 
-/** Logins: made-up ones only, and the shared ones keep their email and password. */
+/** Logins: made-up ones only, and the shared ones stay as they are, except for when they were last used. */
 create or replace function test_site.guard_logins() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -71,6 +74,8 @@ begin
     tg_op = 'DELETE'
     or (new.id, new.email, new.phone, new.encrypted_password, new.banned_until, new.deleted_at)
        is distinct from (old.id, old.email, old.phone, old.encrypted_password, old.banned_until, old.deleted_at)
+    -- Notes that a login keeps about itself. They travel with every request, so long ones break the login.
+    or new.raw_user_meta_data is distinct from old.raw_user_meta_data
     or coalesce(new.email_change, '') <> '' or coalesce(new.phone_change, '') <> ''
   ) then
     raise exception 'Everyone who tries the test site shares this login, so it stays as it is.';
@@ -95,6 +100,30 @@ drop trigger if exists guard_sign_up on auth.users;
 create constraint trigger guard_sign_up after insert on auth.users
 deferrable initially deferred for each row execute function test_site.guard_sign_up();
 
+/** Nobody signs out the others who use the same login. Signing out still works on the visitor's own device. */
+create or replace function test_site.guard_sessions() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if test_site.is_visitor() and exists (select from test_site.shared_logins where id = old.user_id) then
+    return null; -- it stays until the reset
+  end if;
+  return old;
+end $$;
+create or replace trigger guard_sessions before delete on auth.sessions
+for each row execute function test_site.guard_sessions();
+
+/** Nobody adds a second step, such as a code from their own phone, to a login that everyone uses. */
+create or replace function test_site.guard_second_step() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if test_site.is_visitor() and exists (select from test_site.shared_logins where id = new.user_id) then
+    raise exception 'Everyone who tries the test site shares this login, so it stays as it is.';
+  end if;
+  return new;
+end $$;
+create or replace trigger guard_second_step before insert on auth.mfa_factors
+for each row execute function test_site.guard_second_step();
+
 create or replace function test_site.guard_profiles() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -106,20 +135,25 @@ end $$;
 create or replace trigger guard_profiles before insert or update on public.profiles
 for each row execute function test_site.guard_profiles();
 
-/** The shared teacher stays a teacher, and the shared admin an admin. */
+/** The shared teacher stays a teacher, the shared admin an admin, and the shared parent only a parent. */
 create or replace function test_site.guard_staff() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  -- Saving someone who is on the staff already begins as an insert too.
+  was public.staff := case when tg_op = 'INSERT' then null else old end;
 begin
-  if test_site.is_visitor() and exists (select from test_site.shared_logins where id = old.profile_id) then
-    if tg_op = 'DELETE' then
-      raise exception 'Everyone who tries the test site shares this login, so it stays as it is.';
-    elsif (new.is_admin, new.is_active) is distinct from (old.is_admin, old.is_active) then
-      raise exception 'Everyone who tries the test site shares this login, so it stays as it is.';
-    end if;
+  if tg_op = 'INSERT' then
+    select * into was from public.staff where profile_id = new.profile_id;
+  end if;
+  if test_site.is_visitor() and exists (select from test_site.shared_logins where id in (was.profile_id, new.profile_id)) and (
+    tg_op = 'DELETE'
+    or (new.profile_id, new.is_admin, new.is_active) is distinct from (was.profile_id, was.is_admin, was.is_active)
+  ) then
+    raise exception 'Everyone who tries the test site shares this login, so it stays as it is.';
   end if;
   return case when tg_op = 'DELETE' then old else new end;
 end $$;
-create or replace trigger guard_staff before update or delete on public.staff
+create or replace trigger guard_staff before insert or update or delete on public.staff
 for each row execute function test_site.guard_staff();
 
 /** The shared teacher keeps a class, and the shared parent keeps the children. */
@@ -164,6 +198,7 @@ begin
   from pg_catalog.pg_tables where schemaname = 'public';
   execute 'truncate ' || everything || ' restart identity';
   delete from auth.users where true;
+  delete from auth.audit_log_entries where true; -- it has the names and emails of everyone who was added
 
   execute (select seed from test_site.school);
 
@@ -182,3 +217,5 @@ revoke all on all tables in schema test_site from public, anon, authenticated, s
 -- 4 am in New York, or 3 am in winter.
 select cron.schedule('reset-test-site', '0 8 * * *', 'select test_site.reset()');
 select test_site.stop_sender();
+
+commit;
