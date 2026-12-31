@@ -10,9 +10,10 @@ import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Question } from '@/components/Question';
 import type { Day } from '@/lib/dates';
+import { useToday } from '@/lib/useToday';
 import { colors, spacing, touch } from '@/theme';
 
-import { useChangeLesson, useClassDay, useStaffHome, useToday } from '../hooks';
+import { useChangeLesson, useClassDay, useStaffHome } from '../hooks';
 import { afterSave, isAway, partName, partsOf, recordOf, samePart } from '../lesson';
 import type { Part, Student } from '../types';
 import { FinishedJuzSheet } from './FinishedJuzSheet';

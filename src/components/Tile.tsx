@@ -9,24 +9,27 @@ type Props = {
   caption?: string;
   selected: boolean;
   onPress: () => void;
+  disabled?: boolean;
   /** What a screen reader says, such as "Ayah 76, 6 lines". */
   accessibilityLabel: string;
 };
 
 /** A small choice in a row or grid, such as an ayah or a quarter of a juz. */
-export function Tile({ label, caption, selected, onPress, accessibilityLabel }: Props) {
+export function Tile({ label, caption, selected, onPress, disabled = false, accessibilityLabel }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
         selected && styles.selected,
+        disabled && styles.disabled,
         pressed && styles.pressed,
       ]}>
-      <AppText variant="control" weight="semibold" color={selected ? colors.pen : colors.ink} style={styles.text}>
+      <AppText variant="control" weight="semibold" color={selected ? colors.pen : disabled ? colors.quiet : colors.ink} style={styles.text}>
         {label}
       </AppText>
       {caption !== undefined && (
@@ -53,5 +56,6 @@ const styles = StyleSheet.create({
   },
   text: { textAlign: 'center' },
   selected: { backgroundColor: colors.penTint, borderColor: colors.pen },
+  disabled: { backgroundColor: colors.paper, borderColor: colors.rule },
   pressed: { opacity: 0.7 },
 });

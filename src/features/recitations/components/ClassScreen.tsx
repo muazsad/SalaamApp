@@ -15,9 +15,10 @@ import { TextField } from '@/components/TextField';
 import { Tile } from '@/components/Tile';
 import { AccountButton } from '@/features/auth/components/AccountButton';
 import { dayText, type Day } from '@/lib/dates';
+import { useToday } from '@/lib/useToday';
 import { colors, corners, spacing, touch } from '@/theme';
 
-import { useClassDay, useStaffHome, useToday } from '../hooks';
+import { useClassDay, useStaffHome } from '../hooks';
 import { classList, hereText, matches, partToOpen, SEARCH_FROM } from '../lesson';
 import type { StaffHome, Student } from '../types';
 import { DaySheet } from './DaySheet';

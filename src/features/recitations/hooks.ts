@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 
-import { schoolToday, type Day } from '@/lib/dates';
+import type { Day } from '@/lib/dates';
 
 import * as api from './api';
 import type { Part, SaveInput, Student } from './types';
@@ -51,19 +49,4 @@ export function useChangeLesson(classId: string, day: Day) {
       void client.invalidateQueries({ queryKey: ['class-day'], refetchType: 'none' });
     },
   });
-}
-
-/** Today at the school, also when the app stays open past midnight. */
-export function useToday(timeZone: string): Day {
-  const [today, setToday] = useState(() => schoolToday(timeZone));
-  useEffect(() => {
-    const check = () => setToday(schoolToday(timeZone));
-    const timer = setInterval(check, 60_000);
-    const listener = AppState.addEventListener('change', check);
-    return () => {
-      clearInterval(timer);
-      listener.remove();
-    };
-  }, [timeZone]);
-  return today;
 }

@@ -5,11 +5,13 @@ import { renderRouter } from 'expo-router/testing-library';
 
 import Account from '@/app/account';
 import Index from '@/app/index';
-import ParentLayout from '@/app/parent/_layout';
+import * as ParentLayout from '@/app/parent/_layout';
+import ParentProgress from '@/app/parent/progress';
 import ParentHome from '@/app/parent/record/index';
 import SignIn from '@/app/sign-in';
 import StaffLayout from '@/app/staff/_layout';
 import StaffHome from '@/app/staff/record/index';
+import * as children from '@/features/children/api';
 
 import * as api from './api';
 import { AppStack } from './components/AppStack';
@@ -17,6 +19,7 @@ import { lastView } from './lastView';
 import { type Me, SignInError } from './rules';
 
 jest.mock('./api');
+jest.mock('@/features/children/api');
 
 const server = jest.mocked(api);
 const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isParent: false };
@@ -30,6 +33,7 @@ let client: QueryClient;
 beforeEach(() => {
   jest.resetAllMocks();
   lastView.forget();
+  jest.mocked(children.getParentHome).mockReturnValue(new Promise(() => {})); // not what is tested here
   server.isConnectedToDatabase.mockReturnValue(true);
   server.onUserChange.mockImplementation((callback) => {
     tellApp = callback;
@@ -54,6 +58,7 @@ const ROUTES = {
   'staff/record/index': StaffHome,
   'parent/_layout': ParentLayout,
   'parent/record/index': ParentHome,
+  'parent/progress': ParentProgress,
 };
 
 async function open(address: string, me: Me | null | 'signed out') {
@@ -79,6 +84,8 @@ test.each([
   ['a teacher', TEACHER, '/sign-in', '/staff/record'],
   ['a parent', PARENT, '/', '/parent/record'],
   ['a parent', PARENT, '/staff/record', '/parent/record'],
+  ['a parent', PARENT, '/parent/progress', '/parent/progress'],
+  ['a teacher', TEACHER, '/parent/progress', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/parent/record', '/parent/record'],
 ])('%s %# who opens the app lands in the right view', async (_who, me, address, path) => {
