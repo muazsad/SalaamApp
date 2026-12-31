@@ -1,0 +1,1338 @@
+# ControlPad app: build specification, version 1
+
+Written 30 December 2026, for Claude Code. Revised the same day; Appendix C lists what changed and why. Save this file as `docs/SPEC.md` in an empty project folder.
+
+**What we are building.** One phone app for Salaam Institute in Springfield, Massachusetts. Teachers record each recitation in a few taps. Parents get the day's record as a message and can look back at past days in the app.
+
+**Why.** The school already has a website, ControlPad, that records Quran lessons. Teachers stopped using it because it showed too much on a phone. When a choice trades teacher speed against anything else, teacher speed wins.
+
+**What version 1 is.** Quran lessons, attendance, and the parent's view of both. The rest of ControlPad (school grades, tuition, announcements and more) stays on the website and moves over later, in the order given in section 13.
+
+**Who it is for.** One school with a few teachers. The first draft assumed about 10 students per class, but ControlPad was planned for 50 or more students, sometimes under one teacher. Every list must work for both. **Confirm the real class sizes before Phase 2.**
+
+**Other documents.** `docs/HANDOFF.md` describes the old website. For version 1, this file wins wherever the two disagree.
+
+**How to use this file**
+
+1. Start Claude Code in the project folder and say: "Read docs/SPEC.md and do Phase 0 only."
+2. After each phase, check its "Done when" list on a real phone before asking for the next one.
+3. If the school changes its mind, change this file first, then ask for the code to follow.
+
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 After version 1 · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+
+---
+
+## 1. Decisions
+
+### Settled so far
+
+| Topic | Decision |
+|---|---|
+| App | One app on the App Store and Google Play. Teachers and parents sign in to different views. |
+| Stack | React Native with Expo, and Supabase for the database and sign-in. |
+| Results | **Good** (green), **Mistakes** (yellow) or **Fail** (red), for every recitation. Good and Mistakes move on. Fail sets the same portion again. |
+| Entering a lesson | One student at a time, on a big, simple screen. Never a grid of the whole class to fill in. |
+| Mushaf | Every student may use a different print from a different publisher. Nothing may depend on one publisher's page layout. |
+| What is recorded | Sabaq: how many lines. Sabaq para: how many pages and which ones. Dhor: which juz and how much of it. The teacher can also count mistakes, but never has to. |
+| What parents see | The result and the teacher's note. Never the number of mistakes. |
+| Messages | One message a day with the day's record, and an alert when a student is absent. Past days are in the app. No signature. |
+| Internet | The classroom Wi-Fi is reliable, so there is no offline mode. |
+| School | Salaam Institute only. The app will not serve other schools. |
+| Database | A new, empty one. Nothing is copied from the website. |
+| Absences | Admins are told first. Parents are told an hour later, unless it has been corrected. |
+| Texting | Version 1 starts with app notifications. SMS follows as soon as the school's number is approved (Phase 8). |
+
+### Assumed until someone confirms
+
+Build with these. The last column shows what changes if one is wrong.
+
+| # | Assumption | If it is wrong |
+|---|---|---|
+| A1 | Once SMS works, parents with the app get notifications and parents without it get texts. Absence alerts go out both ways. | The sender in Phase 8. |
+| A2 | Attendance is taken once a day: present, late, absent or excused. Excused means the school already knows, so no alert goes out. | `attendance` table and its screen. |
+| A3 | The class teacher or an admin hears juz tests. They are recorded like dhor. | The juz test form. |
+| A4 | School runs Monday to Thursday and Saturday, as on the website. The daily message goes out at 5:00 pm. | School settings. No code. |
+| A5 | Everyone who signs in has an email address. A parent who only gets texts needs just a phone number. | Sign-in screen and Supabase Auth settings. |
+| A6 | The app is in English only. | Every screen, so ask before Phase 2. |
+| A7 | The book's Salah, Home Learning, Signature and Parent's Comments columns are not needed. | New tables. Nothing existing changes. |
+| A8 | The school is in Massachusetts, so the Supabase region is US East and the time zone is `America/New_York`. The school still has to check which student privacy rules apply to it. | Moving region later means moving the whole database. |
+| A9 | The app is called "ControlPad", because it will grow beyond Hifdh. | The name and icon can change at any time. **Choose the bundle ID in Phase 0** (for example `org.yourschool.controlpad`), because it is permanent once the app is in a store. |
+| A10 | Sabaq lines marked Fail do not count toward the student's total or pace. | One rule in `features/recitations`. |
+
+---
+
+## 2. People
+
+| | Parent | Teacher | Admin |
+|---|---|---|---|
+| See a student's records | Own children | Own class | Everyone |
+| See mistake counts | No | Own class | Everyone |
+| Record or correct recitations and attendance | No | Own class | Everyone |
+| Set a student's mushaf, current juz and finished juz | No | Own class | Everyone |
+| Add students, parents, teachers and classes | No | No | Yes |
+| Change school settings | No | No | Yes |
+
+- An admin creates every account. There is no public sign-up.
+- One person can be both a teacher and a parent. They get a "Switch view" button on the account screen. A teacher whose child is in another class sees that child as any parent would, without mistake counts.
+- A child can have several parents, each with their own login. A parent can have several children.
+- An admin is a member of staff with extra tools, so an admin can also teach a class.
+- Store only what the app needs: names, parents' and teachers' emails, parents' phone numbers for texting, attendance and recitations. No birth dates, photos, addresses or ID numbers. Students have no login.
+
+---
+
+## 3. Recording a recitation
+
+This is the heart of the app. A normal sabaq must take four taps: student, last ayah, result, Save. Sabaq para and dhor are already filled in, so when nothing changed they take two each: result, Save. A whole student is then eight taps and should take under 15 seconds.
+
+### What each kind needs
+
+| Kind | The teacher enters | Already filled in |
+|---|---|---|
+| Sabaq | Last ayah, lines | Start, from what was set as next. Lines are estimated. |
+| Sabaq para | First and last page, as printed in the student's own mushaf | The pages from last time |
+| Dhor 1 and Dhor 2 | Juz, and which quarters of it | What was set as next for that dhor |
+| Juz test | Juz, and which quarters of it | The booked test, full juz |
+
+Every kind also takes a result, an optional count of mistakes, and an optional note to parents (up to 500 characters).
+
+- **The result is the teacher's judgement.** The app never works it out from the count.
+- **Not counted is not zero.** If the teacher did not count, send `p_mistakes` as null and show nothing. Never show "0 mistakes" for a lesson that was not counted.
+- **Second dhor.** Ask for Dhor 2 only if one is set as next for that student. Otherwise show a small "Add a second dhor" button.
+
+- **Stopped partway.** A long ayah can take several days. For sabaq, a checkbox records that the student stopped inside the last ayah.
+- **Order of surahs.** Some students work through Juz 30 backwards, from An-Nas to An-Naba. Each student is set to forwards or backwards.
+- **Corrections.** Saving the same student, day, kind and dhor number again replaces the first save.
+- **Deletions.** Deleting today's record also puts what is next back to the deleted portion. Otherwise the student would skip a lesson nobody heard. Deleting a past record leaves what is next alone.
+
+### What comes next
+
+The app suggests the next portion and the teacher can change it in the same form. It is saved together with the recitation.
+
+| Kind | After Good or Mistakes | After Fail |
+|---|---|---|
+| Sabaq | The ayah after the last one. If stopped partway, the rest of that ayah. At the end of a surah, the next surah, or the one before it for a student working backwards. | The same ayahs |
+| Sabaq para | From the same first page to the latest sabaq (`page_to` is left empty) | The same pages |
+| Dhor | See the rules below | The same juz and quarters |
+| Juz test | Nothing, until a test is booked | The same juz, and the teacher picks a date |
+
+Dhor, after Good or Mistakes:
+
+1. If the portion did not reach the 4th quarter, continue in the same juz with the same number of quarters, or as many as are left.
+2. Otherwise move to the finished juz that has waited longest since it was last heard, starting at its 1st quarter, with the same number of quarters. Skip the juz just heard and the juz set for the other dhor. A juz never heard has waited longest. On a tie, take the lower number.
+3. If no other juz is left to choose, repeat the same one.
+
+When a teacher fills in or corrects a **past** day, do not touch what is set as next (send `p_next` as null).
+
+### Estimating lines for any mushaf
+
+Publishers break pages differently, so the app stores no page layouts. It estimates lines from the number of letters in the ayahs and the lines per page of the student's print. The teacher can correct the number, and the corrected number is what gets saved.
+
+This was tested against line-by-line data for the printed 15-line Madani mushaf. For a sabaq of 3 to 10 lines, the estimate was within one line about 97% of the time. No other print was available to test, so check the others with real students in the pilot.
+
+```ts
+// src/features/quran/lines.ts
+import surahs from './surahs.json'; // made by scripts/build-quran-index.mjs (Appendix B)
+
+export type Ayah = { surah: number; ayah: number };
+
+/** Typical page count of a print, by its lines per page. Publishers differ by a page or two. */
+export const PAGES: Record<number, number> = { 9: 1890, 13: 848, 14: 731, 15: 606, 16: 548, 17: 487 };
+const HEADING_LINES = 230; // surah titles and basmalas, which nobody counts as sabaq
+const ALL_LETTERS = surahs.reduce((sum, s) => sum + s.letters.reduce((a, b) => a + b, 0), 0);
+
+export const ayahCount = (surah: number) => surahs[surah - 1].letters.length;
+
+/** Every ayah from start to end. An end in an earlier surah means the student works backwards. */
+export function passage(start: Ayah, end: Ayah): Ayah[] {
+  const step = end.surah < start.surah ? -1 : 1;
+  const out: Ayah[] = [];
+  for (let s = start.surah; ; s += step) {
+    const first = s === start.surah ? start.ayah : 1;
+    const last = s === end.surah ? end.ayah : ayahCount(s);
+    for (let ayah = first; ayah <= last; ayah++) out.push({ surah: s, ayah });
+    if (s === end.surah) return out;
+  }
+}
+
+/** Lines the passage takes up in the student's print, or null if we do not know the print. */
+export function estimateLines(start: Ayah, end: Ayah, linesPerPage: number | null): number | null {
+  if (linesPerPage === null || !(linesPerPage in PAGES)) return null;
+  const letters = passage(start, end).reduce((sum, a) => sum + surahs[a.surah - 1].letters[a.ayah - 1], 0);
+  const textLines = PAGES[linesPerPage] * linesPerPage - HEADING_LINES;
+  return Math.max(1, Math.round((letters / ALL_LETTERS) * textLines));
+}
+```
+
+If the print is "another print" (null), show no estimate and let the teacher enter the lines.
+
+### Estimated finish
+
+Years to finish = (juz left ÷ 30) × pages × lines per page ÷ lines per day ÷ study days per year.
+
+This is how the record book's Memorisation Timescale works, and it agrees with the book to within about a month on every row except 3 lines a day. For lines per day, use the student's own pace: lines from sabaqs not marked Fail over the last four weeks, divided by days attended. Staff only.
+
+### Worked cases
+
+Turn every row into a test. They were produced by running this logic.
+
+**Lines**
+
+| Passage | 13-line | 15-line | 16-line |
+|---|---|---|---|
+| Al-Mulk 1 to 5 | 8 | 7 | 7 |
+| An-Nisa 71 to 74 | 9 | 7 | 7 |
+| An-Nisa 75 to 76 | 8 | 6 | 6 |
+| Ya-Sin 1 to 12 | 12 | 10 | 9 |
+| Al-Kahf 1 to 10 | 14 | 11 | 11 |
+| Al-Baqarah 282 | 18 | 15 | 14 |
+| An-Nas 1 back to Al-Falaq 5 | 5 | 4 | 4 |
+
+**Next sabaq**
+
+| Recited | Result | Next |
+|---|---|---|
+| An-Nisa 75 to 76 | Good | From An-Nisa 77 |
+| An-Nisa 75 to 76 | Mistakes | From An-Nisa 77 |
+| An-Nisa 75 to 76 | Fail | An-Nisa 75 to 76 again |
+| An-Nisa 170 to 176, forwards | Good | From Al-Ma'idah 1 |
+| Al-Falaq 1 to 5, backwards | Good | From Al-Ikhlas 1 |
+| Al-Baqarah 282, stopped partway | Good | The rest of Al-Baqarah 282 |
+| An-Nas 1 to 6, forwards | Good | Nothing left. Ask the teacher. |
+
+**Next dhor**, when the days since last heard are Juz 1: 2, Juz 2: 6, Juz 3: 5, Juz 4: 1, Juz 30: 2
+
+| Recited | Result | Next |
+|---|---|---|
+| Juz 2, 1st quarter | Good | Juz 2, 2nd quarter |
+| Juz 2, first half | Good | Juz 2, second half |
+| Juz 2, second half | Good | Juz 3, first half |
+| Juz 2, full, with the other dhor set to Juz 3 | Good | Juz 1, full |
+| Juz 2, first half | Fail | Juz 2, first half again |
+| Juz 30, full, with no other juz finished | Good | Juz 30, full |
+
+**Finish**
+
+| Print | Lines a day | App | Book |
+|---|---|---|---|
+| 13-line | 13 | 4 years 3 months | 4 years 3 months |
+| 13-line | 39 | 1 year 5 months | 1 year 6 months |
+| 15-line | 10 | 4 years 7 months | 4 years 6 months |
+
+**Words for results**
+
+| Saved as | Teachers see | Parents see |
+|---|---|---|
+| `good` | Good | Good |
+| `mistakes` | Mistakes | Passed with mistakes |
+| `fail` | Fail | To repeat |
+
+**Wording of portions**, used in the app and in messages
+
+| Portion | Text |
+|---|---|
+| 4:75 to 4:76 | An-Nisa 75 to 76 |
+| 4:75 only | An-Nisa 75 |
+| 113:1 to 114:6 | Al-Falaq 1 to An-Nas 6 |
+| 2:282, stopped partway | Al-Baqarah 282 (in part) |
+| Juz 5, pages 82 to 89 | Juz 5, pages 82 to 89 |
+| Juz 2, all quarters | Juz 2 |
+| Juz 2, quarters 1 and 2 | First half of Juz 2 |
+| Juz 2, quarters 1 to 3 | First three quarters of Juz 2 |
+| Juz 2, quarter 1 | 1st quarter of Juz 2 |
+| Juz 2, quarters 1 and 3 | 1st and 3rd quarters of Juz 2 |
+
+---
+
+## 4. Screens
+
+```
+Sign in
+├─ Staff view    Record · Students · Manage (admins only)
+├─ Parent view   Daily record · Progress
+└─ Account       opened from the header in either view
+```
+
+If `docs/screens/` holds pictures of the design, follow them for layout. Where a picture and this file disagree, this file wins. Every screen needs loading, empty and error states, and every list can be pulled down to refresh.
+
+### Sign in
+
+Enter an email, then the 6-digit code sent to it. Always answer "If this email is registered with the school, a code is on its way", so nobody can find out who has an account. A small "Use a password instead" link exists for the app store reviewers' accounts.
+
+### Record (staff home)
+
+- Title "Today's class", the date, and how many students are here. Tapping the date opens an earlier day, to fill in what was missed. Future days cannot be chosen.
+- A list with one large row per student: the name, and a small mark for each part of the lesson (Sabaq, Para, Dhor). The marks only show progress and cannot be tapped.
+- Students who still need something recorded come first. Finished students move below with a tick. A search box appears when the class has more than 15 students.
+- One tap anywhere on the row opens the record form at the first part not yet recorded. A small arrow on the row opens the student page.
+
+| Mark | Looks like |
+|---|---|
+| Not recorded | White with an outline |
+| Good | Green tint, with a tick |
+| Mistakes | Yellow tint, with an exclamation mark |
+| Fail | Red tint, with a repeat arrow |
+| No finished juz yet | A dash for dhor |
+
+- An absent student's row sits at the bottom. It says "Absent" and how the parents' alert went: "Parents will be told at 9:05", "Parents told", "Not reached, please call" or "No parent to alert". An excused student's row says "Excused". Neither opens the record form until attendance is corrected.
+- Until attendance is taken, a "Take attendance" button takes the place of the count. Lessons can still be recorded first.
+- "Record a juz test" below the list picks a student, then opens the form.
+- Admins, and teachers with more than one class, get a class picker.
+
+### Attendance
+
+Everyone starts as Present. Tap a student to switch between Present, Late, Absent and Excused, then save once. It can be reopened and corrected.
+
+### Record form
+
+- One student fills the screen, one part at a time. From top to bottom: the student's name in large type, tabs for the parts (with a tick on the ones done), the portion, three large result buttons, Save.
+- The result buttons are the biggest things on the screen: green Good, yellow Mistakes, red Fail, each with its word and an icon.
+- The mistake counter, the note and what is next sit in one closed row called "Details". What is next also shows there as one short line, so the teacher can see it without opening anything.
+- **Save moves on by itself:** to the student's next part, and after the last part to the next student who still needs a lesson. Any part can be skipped by tapping another tab or going back to the list.
+- The lower half is the same component in the same place on every kind.
+- **Sabaq:** tiles for the next 15 ayahs, each with its number and the estimated lines up to it. Tapping one marks everything from the start to there. "More" adds 15. Where the tiles pass into another surah, show its name. Tapping "From An-Nisa 75" opens a surah and ayah picker. The lines have their own minus and plus.
+- **Sabaq para:** first page and last page with minus and plus. Tapping a number opens the keypad. The juz can be changed.
+- **Dhor:** finished juz only, each showing the days since it was last heard. Four quarters to tap, with shortcuts for full juz, first half and second half.
+- **Juz test:** like dhor, but the current juz can also be chosen. When a test on the current juz is passed, ask "Mark Juz 5 as finished?" If yes, add it to finished juz and ask which juz is next. A test can be booked with a date.
+- Save needs a portion and a result. If saving fails, keep everything on screen, say "Not saved. Check the connection and try again", and offer Retry. Leaving with unsaved changes asks first.
+- Opening a part that is already recorded shows the saved record, to correct or delete.
+
+### Students, and the student page
+
+- A searchable list. Admins see all classes.
+- **Set-up:** lines per page, publisher, current juz, finished juz, forwards or backwards. A new student has no set-up yet, so ask for it first.
+- **History:** a week at a time, laid out like the record book, with the week's total sabaq lines.
+- **Juz:** 30 squares showing finished, current and not yet. Tapping a finished one shows when it was finished and last heard.
+- **Juz tests:** results, and any booked test.
+- **Pace and estimated finish** (section 3).
+
+### Manage (admins)
+
+- **Students:** add, move class, mark as left, delete for good. Deleting asks twice, because it removes every record.
+- **People:** add a parent or teacher, link parents to children, remove a login. Each person shows "Messages on" or "No messages yet", so the school can see who still needs help with the app. "Share invitation" opens the phone's share sheet with a ready-written message: the app link and the email to sign in with.
+- **Classes:** add, rename, choose teachers. Adding a second teacher covers an absent one.
+- **School:** name, time zone, school days, message time, how long to wait before telling parents of an absence, study days per year.
+
+### Daily record (parent home)
+
+- The child's name, which becomes a switcher for a parent with several children. The date, and whether the child was present, late or absent.
+- A row of the week's school days to tap, and arrows to other weeks. It opens on the latest day with a record.
+- What was recited, with the result for each, and the teacher's notes under the teacher's display name.
+- What is next, on the latest day only, including any booked juz test.
+- For an empty day: "Nothing was recorded on this day."
+
+### Progress (parent)
+
+The 30 juz squares, juz test results, the booked test, and sabaq lines for each of the last eight weeks.
+
+### Account
+
+Name and email, switch view, whether messages are on (with a link to the phone's settings), sign out, delete account, privacy policy, and credits.
+
+---
+
+## 5. Messages to parents
+
+### The daily record
+
+Sent at the school's message time on school days, once per child to each parent, and only if something was recorded that day.
+
+```
+Title   Yusuf, Wednesday 6 January
+Body    Sabaq: An-Nisa 75 to 76. Good
+        Sabaq para: Juz 5, pages 82 to 89. Passed with mistakes
+        Dhor 1: First half of Juz 2. To repeat
+        Dhor 2: Juz 3. Good
+        Ustadh Kareem: Fluent sabaq today. Please listen to the first half of Juz 2 at home tonight.
+```
+
+Give each note its own line, starting with the teacher's display name. Tapping the message opens that day in the app. If a record is corrected afterwards, the app shows the correction and no second message goes out.
+
+### Absence
+
+- **Admins first.** Saving a student as absent today tells every active admin about two minutes later. The short wait lets a teacher undo a slip. If several students are absent, each admin gets one notification with all the names.
+- **Then parents.** "Yusuf is absent today" goes to each parent 60 minutes after the student was marked absent. The wait is a school setting (`absence_alert_minutes`).
+- Correcting attendance to Present, Late or Excused before then stops the parents' alert.
+- Parents are told on time even if no admin has seen the notice.
+- If the absence is corrected after the alert went out, parents get a follow-up: the student arrived late, or the alert was a mistake.
+- If the student is then marked absent again, parents are alerted again. This time it takes two minutes, because they believe the child is at school. The last message a parent gets must always be the true one.
+- Excused students send nothing. Changing Absent to Excused stops an alert that has not gone out, and sends no "is at school" message.
+- Late arrivals show in the app only, unless the parents had already been told that the student was absent.
+- Filling in a past day sends nothing.
+- Recording a recitation never cancels an absence. A slip on the wrong row must not tell a parent that an absent child is at school.
+- A phone can be off or have notifications disabled. This alert does not replace the school's own way of reaching parents about a missing child, and staff see when it was not delivered.
+
+### How delivery works
+
+The database rules in Appendix A already queue absence alerts and stop duplicates. `send-messages` runs every minute and does three things:
+
+1. **Queue the daily record.** On a school day, once the school's local time has reached the message time, write one message per child and parent. Skip students with nothing recorded, and wait until a student's records have not changed for 15 minutes, so a teacher who is still typing at 5:00 pm does not send half a day. The unique rule on `messages` makes this safe to repeat.
+2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
+3. **Clean up.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone.
+
+Ask for notification permission after the first sign-in, with one sentence on why. If the answer is no, the app still works and the account screen says that messages are off.
+
+### Texting (Phase 8)
+
+The school wants this as soon as possible, so **register the number now, not when the code is ready.** Twilio currently gives about 72 hours or more for the business profile and up to 5 business days for the campaign, and a rejection starts the wait again. It needs the school's legal name and EIN, a public website with a privacy policy and texting terms, and proof of how parents agree to be texted. Add that agreement to the enrolment form now.
+
+- Keep the same queue and add a second sender, using Twilio, on the server only.
+- Text only parents who have a phone number and a date in `sms_agreed_at`. If a parent replies STOP, clear that date.
+- Until the number is approved, test with staff phones only.
+- An admin can add a parent with only a phone number. That parent gets texts and never signs in. The message above, with its title, is 264 characters, which is billed as two texts. For 40 families that is about 16,000 texts a year: roughly $200 in the US plus carrier registration fees, or $640 in the UK, at Twilio's late 2026 prices. App notifications are free.
+
+---
+
+## 6. Look and feel
+
+**The idea:** a printed form filled in with a pen. Grey is the form and blue is what the teacher entered. Green, yellow and red are only ever used for results.
+
+| Token | Value | Used for |
+|---|---|---|
+| `paper` | `#F1F4F8` | Screen background |
+| `card` | `#FFFFFF` | Cards, empty marks, inputs |
+| `ink` | `#1B2333` | Main text |
+| `quiet` | `#4F596E` | Secondary text |
+| `rule` | `#D3DAE5` | Dividers |
+| `edge` | `#B4BECE` | Borders of buttons, inputs and marks |
+| `pen` | `#213F9E` | Main buttons, anything chosen or entered |
+| `penTint` | `#E0E7F8` | Entered portions, finished juz |
+| `good` / `goodTint` | `#1B7A43` / `#DCF2E3` | Good: button, and mark |
+| `mistakes` / `mistakesTint` | `#FFC93C` / `#FFF1C7` | Mistakes: button (with `ink` text, never white), and mark |
+| `mistakesInk` | `#6B4E00` | Words on `mistakesTint` |
+| `fail` / `failTint` | `#B3261E` / `#FADCD9` | Fail: button, and mark |
+
+- **Type:** IBM Plex Sans, weights 400, 500 and 600. Sizes: 23 titles, 20 student name, 17 headings, 16 body, 15 controls, 13 labels, and 12 at the smallest.
+- **Spacing:** 4, 8, 12, 16, 24. Corners: 8 for controls, 10 for cards.
+- Touch targets are at least 48 points. The three result buttons are at least 72 points high. The plus button for mistakes is wider, because it is tapped while listening.
+- A word always goes with a colour, so nothing depends on seeing colour.
+- Text follows the phone's text size setting. Screens scroll rather than cut text off.
+- Every icon and mark has a screen reader label, such as "Yusuf, sabaq, not recorded".
+- Use the student's name or "the student", never "he" or "she".
+- Light theme only.
+
+---
+
+## 7. How it is built
+
+### Stack
+
+| Part | Choice | Notes |
+|---|---|---|
+| App | Expo SDK 58, TypeScript in strict mode | The latest stable version today. SDK 59 is in beta. If 59 is stable when you start, use it. Do not start on a beta. Needs Node 22.13 or later. |
+| Navigation | Expo Router, in `src/app` | Protect the staff and parent areas with its route guards. |
+| Server data | TanStack Query | The only cache. No other state library. |
+| Backend | Supabase | Postgres, Auth, Edge Functions, Cron and Vault. |
+| Session | `expo-sqlite` local storage | As in Expo's Supabase guide. |
+| Checks on input | Zod | For forms and Edge Function input. |
+| Dates | `date-fns` with `@date-fns/tz` | The school's time zone decides what "today" is, never the phone's. |
+| Notifications | `expo-notifications` with Expo's push service | Needs a development build. Expo Go cannot receive them. |
+| Styling | React Native `StyleSheet` and `src/theme.ts` | No UI kit. |
+| Tests | Jest (`jest-expo`), React Native Testing Library, pgTAP, Maestro | |
+
+### Folders
+
+```
+src/
+  app/                    routes only: each file arranges feature components
+    sign-in.tsx
+    account.tsx
+    staff/                record, students, manage
+    parent/               daily record, progress
+  features/
+    auth/  attendance/  recitations/  students/  people/  messages/  quran/
+                          each has api.ts (the only place that calls Supabase),
+                          hooks.ts (TanStack Query), rules and their tests, components/
+  components/             Button, Stepper, ResultPicker, Tile, Card, EmptyState, ErrorState
+  lib/                    supabase.ts, dates.ts, query.ts
+  theme.ts
+  types/database.ts       generated by Supabase, never edited
+supabase/
+  migrations/  tests/  seed.sql
+  functions/
+    _shared/              describe.ts (wording) and surah-names.ts, used by the app as well
+    send-messages/  manage-people/  delete-my-account/
+scripts/                  build-quran-index.mjs, create-first-admin.mjs
+docs/                     SPEC.md, screens/
+CLAUDE.md
+```
+
+Give staff and parent routes real folders, as above. Two route groups with the same screen name, such as `(staff)/record` and `(parent)/record`, would share one address and clash. Files in `_shared` import nothing, so both the app and the Edge Functions can load them. `describePortion(portion, surahNames)` is handed the names for that reason.
+
+### Sign-in
+
+- Send a code with `signInWithOtp({ email, options: { shouldCreateUser: false } })` and check it with `verifyOtp({ email, token, type: 'email' })`.
+- Turn off public sign-ups. Put `{{ .Token }}` in both the magic link and confirm sign-up email templates.
+- Connect an email service (SMTP) before the pilot. Supabase's built-in one sends two emails an hour.
+
+### Database
+
+Appendix A is the first migration. In short:
+
+| Table | Holds |
+|---|---|
+| `profiles`, `staff`, `guardians` | Every login, who is staff, and which children a parent has |
+| `classes`, `class_teachers`, `students` | The school |
+| `student_setup`, `finished_juz` | Each student's print, current juz and finished juz |
+| `attendance`, `recitations`, `next_portions` | The daily record and what comes next |
+| `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
+| `messages`, `push_tokens`, `push_tickets` | The message queue and parents' phones |
+| `school_settings` | One row: name, time zone, school days, message time |
+
+Three points that are easy to undo by accident:
+
+- **Mistakes have their own table.** Row rules in Postgres hide whole rows, not columns. If `mistakes` moved into `recitations`, every parent's phone could read it, even with nothing on screen.
+- **Recitations are saved through `save_recitation`.** It writes the record, the mistakes, attendance and what is next in one step, with the caller's own rights.
+- **Absence alerts are queued by a database trigger,** so they always match what was saved.
+
+Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless at this size.
+
+### Edge Functions
+
+| Function | Called by | Does |
+|---|---|---|
+| `send-messages` | Cron, every minute | Section 5 |
+| `manage-people` | Admins, from the app | Creates, changes and removes logins. Checks that the caller is an admin. Creates the login already confirmed, then its rows, and removes the login again if a row fails. |
+| `delete-my-account` | Any signed-in person | Deletes their login and personal details. Students' records stay with the school. |
+
+Schedule the sender like this, with a secret key named `cron` kept in Vault:
+
+```sql
+select cron.schedule('send-messages', '* * * * *', $$
+  select net.http_post(
+    url     := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
+               || '/functions/v1/send-messages',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_key'))
+  );
+$$);
+```
+
+Set `verify_jwt = false` for `send-messages` only, and accept only that key, using `withSupabase({ auth: 'secret:cron' }, …)` from `@supabase/server`.
+
+### Environments and keys
+
+- Three places: your computer (Supabase CLI with Docker), a staging project, and production. Real students exist only in production.
+- `eas integrations:supabase:connect` links Expo and Supabase. The app gets only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- Use publishable and secret keys. The older `anon` and `service_role` keys are being retired.
+- Secret keys and `EXPO_ACCESS_TOKEN` live only in Edge Function secrets and Vault. Turn on Expo's enhanced push security, so that a leaked phone token is useless on its own.
+
+---
+
+## 8. Rules for the code
+
+Copy this section into `CLAUDE.md` in Phase 0, so that it is read in every session.
+
+1. Read `docs/SPEC.md` before starting a task. If the code and the spec disagree, stop and ask.
+2. Do one phase at a time. Do not build ahead.
+3. Routes in `src/app` only arrange components. Only `features/*/api.ts` calls Supabase.
+4. Access rules live in the database. Hiding a button is not security. Every new table gets row level security, its own grants, and a test proving that a parent cannot read what they should not. Every new function gets its own grants too.
+5. Never edit a migration that has been applied. Add a new one, then regenerate the types.
+6. Secret keys never go in the app or in git.
+7. Rules about lines, what is next, wording and dates are plain functions with tests beside them. No rules inside components.
+8. "Today" comes from `lib/dates.ts`, in the school's time zone.
+9. Never type Quran text, surah names or ayah counts by hand or from memory. They come from `surahs.json`, made by the script in Appendix B.
+10. TypeScript stays strict. No `any`. No ignored errors without a comment saying why.
+11. Before adding a package, check that Expo or something already installed cannot do the job. Install with `npx expo install`.
+12. Expo and Supabase change often. Check their current docs or skills before using an API.
+13. Every screen handles loading, empty and error.
+14. Made-up names only, outside production. No student names in logs or error reports.
+15. `npm run check` (types, lint, tests) passes before every commit. Keep commits small.
+16. Two people build this app, each with their own Claude. Pull the latest code before starting. Work only on a task assigned to the person you are working with, on its own branch, and open a pull request. The other person reviews it. Only one named person adds migrations.
+
+---
+
+## 9. Build phases
+
+### Phase 0: Foundations
+
+- Settle A9, then create the Supabase projects in US East.
+- Install the official skills: `claude plugin install expo@claude-plugins-official`, then `claude plugin marketplace add supabase/agent-skills` and `claude plugin install supabase@supabase-agent-skills`.
+- Create the app from Expo's default template and remove the demo screens. Set up the local Supabase stack.
+- Write `CLAUDE.md` from section 8. Add the theme, the font and the shared components.
+- Add `npm run check`, and run it on GitHub for every pull request.
+- Make a development build for one iPhone and one Android phone. The iPhone build needs the paid Apple account. Until that is ready, use Expo Go, which is enough until Phase 5.
+- Start two slow jobs now: the school's D-U-N-S number (section 11) and the texting registration (section 5).
+
+**Done when:** the app opens on both phones and shows the shared components at normal and largest text size, and `npm run check` passes on GitHub.
+
+### Phase 1: Database and sign-in
+
+- Apply Appendix A. Turn the database checks in section 10 into pgTAP tests.
+- Seed a made-up school: two classes, 20 students, three staff, parents, and one teacher who is also a parent.
+- `create-first-admin.mjs`: makes the first admin and the school settings row, run from your own computer.
+- Sign-in, the two views, switching between them, and the account screen.
+
+**Done when:** every database check passes, a seeded teacher and a seeded parent each land in the right view on a phone, and an unknown email gets the same answer as a known one.
+
+### Phase 2: Recording
+
+- Run the script in Appendix B. Build the rules in section 3 with every worked case as a test.
+- The student list and the record form for all four kinds, including corrections and deletion.
+
+**Done when:** all worked cases pass, a normal sabaq takes four taps, a whole student with nothing to change takes eight, and switching on flight mode before Save loses nothing.
+
+**Then stop and hand the phone to a Salaam teacher,** with made-up students and no instructions. Time them. Ask whether tapping the last ayah is easier than just typing the number of lines, which is all the website asked for. This is the cheapest moment to change the forms.
+
+### Phase 3: Attendance and student pages
+
+- The Attendance, Students and student page screens from section 4.
+
+**Done when:** a teacher can take attendance for ten students in under 30 seconds, set up a new student's mushaf, and read a past week as they would in the book.
+
+### Phase 4: Parent view
+
+- Daily record and Progress from section 4, including the switcher for several children.
+
+**Done when:** a parent sees only their own children, can open any past day, and the data sent to the phone contains no mistake counts.
+
+### Phase 5: Messages
+
+- All of section 5: registering phones, `send-messages`, its schedule, and the alert status on absent students' rows.
+
+**Done when:** marking a student absent reaches an admin's locked phone within about three minutes, parents are told only after the school's wait, correcting it before then sends parents nothing, the daily record arrives once at the set time, a test covers the day the clocks change, and a phone that deleted the app is removed from the list.
+
+### Phase 6: Admin tools
+
+- Manage from section 4, with the `manage-people` and `delete-my-account` functions.
+
+**Done when:** an admin can set up a class, a teacher, two students and their parents using only the app.
+
+### Phase 7: Pilot and release
+
+- During the pilot, stop recording Quran lessons and attendance on the website, and keep its texting off. Otherwise the website will report students as missing.
+- Run one class for two weeks alongside the paper book, and compare the two every day.
+- Note every time a teacher corrects the estimated lines, and in which print. Adjust `PAGES` if one print is always off in the same direction.
+- Complete section 11.
+
+**Done when:** the teachers agree that the app matches the book, and the school approves the release.
+
+### Phase 8: Texting
+
+- The texting part of section 5. Start it any time after Phase 5, as soon as the number is approved. It does not have to wait for the release.
+
+**Done when:** a parent without the app gets the daily record and an absence alert by text, a parent with the app does not get the daily record twice, STOP is respected, and nobody without a recorded agreement is texted.
+
+---
+
+## 10. Tests that must exist
+
+**Database.** The first draft of Appendix A passed 62 checks on 30 December 2026, on plain Postgres 16 with a stand-in for Supabase sign-in. It was then changed (Appendix C), and the changed version passed 42 checks aimed at the changes and the main privacy rules, on PGlite. Turn the whole list into pgTAP tests and run it on Supabase. It covers:
+
+- A parent sees only their own child, and that child's records and what is next.
+- A parent cannot read mistake counts, directly or by joining tables.
+- A parent cannot change a result, delete a record, save a recitation, change attendance, link themselves to another child, or make themselves staff.
+- A parent cannot see other people's emails, the class list, or the message queue.
+- A teacher sees and records only their own class. They cannot move students or make themselves admin.
+- A teacher who is also a parent cannot see mistakes or change records for their own child in another class.
+- A teacher made inactive loses access at once.
+- Someone signed out can read nothing.
+- Saving twice corrects the record and does not duplicate it. Leaving `p_next` empty keeps the old next portion.
+- These are refused: a future date, a dhor without quarters, a fifth quarter, and a last page before the first page.
+- Taking a juz test clears its booking. A Fail books it again.
+- Marking absent queues a notice for each active admin and, after the school's wait, one alert per parent. Undoing it in time removes both. Saving twice or filling in a past day adds none. A late arrival after the alert sends a follow-up.
+- Marking absent again after a correction alerts parents again. Undoing an alert while it is being sent still sends the correction, and never sends the alert afterwards. Excused sends nothing.
+- Saving without a mistake count stores no count, and removes an earlier one.
+- Two senders running at once never pick up the same message.
+- A phone moves to whoever signed in on it last.
+- Deleting a teacher's or parent's login keeps the students' records.
+
+**Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The daily message on the day the clocks change.
+
+**Whole app (Maestro).**
+
+1. A teacher signs in, records a sabaq, and sees that part marked as done and the next part open.
+2. A parent signs in, sees that record without a mistake count, and opens the day before.
+3. A teacher marks a student absent, then corrects it.
+
+---
+
+## 11. Release and running costs
+
+**Start these early, in the school's name.** Both stores need the school's D-U-N-S number for an organisation account, and checks take time.
+
+- **Apple:** $99 a year. Nonprofits and accredited schools can ask for the fee to be waived.
+- **Google Play:** $25 once. A personal account would first have to run a 14-day test with 12 people, so use an organisation account.
+
+**Plan for an unlisted app on Apple's side.** Apple often refuses public listings for apps made for one organisation. Submit the finished app for review with a note asking for *unlisted* distribution, and send the separate request form. People still install it from the App Store, through a link. Some developers report slow approvals, so leave time.
+
+**Reviewers need to get in.** Make a demo class of made-up students in production, with one teacher and one parent account that use passwords. Put both in the review notes for each store.
+
+**Also needed:** a privacy policy page, the stores' data forms (names, emails, learning records; no ads, no tracking), and working account deletion.
+
+| Running cost | |
+|---|---|
+| Supabase Pro, for production | $25 a month. Free projects pause after a week of low use, such as a school holiday, and have no backups. |
+| Supabase, for staging | Free, in a separate organisation |
+| Expo, including push messages | Free plan to start |
+| Email service for sign-in codes | A free tier is usually enough at this size |
+
+---
+
+## 12. Left out on purpose
+
+Do not add these without asking: offline mode, a parent signature, salah and home learning, parent comments, chat, Quran pages or text on screen, student logins, photos, dark theme, other languages, and anything in section 13.
+
+---
+
+## 13. After version 1
+
+ControlPad does more than version 1 covers. Until a feature moves, it stays on the website. `docs/HANDOFF.md` explains how each one works today. Do not build these early, and do not design version 1 in a way that blocks them.
+
+| Order | Feature | Notes |
+|---|---|---|
+| 1 | Early warnings | No new sabaq for 7 school days. A finished juz not heard for more than 21. Several Fails in a row. Needs school breaks, so holidays do not count. |
+| 2 | Admin's daily summary | Today's problems, and which teachers still have lessons or attendance to enter. |
+| 3 | Fuller attendance | Arrival times, tardy counts, and separate schedules such as *Full time* and *Quran only*. Until then, make these two separate classes. |
+| 4 | Parents reporting an absence | From the app, or by text once SMS works. An admin approves it. |
+| 5 | Announcements | To everyone or to chosen classes. |
+| 6 | School grades | Students' GCVS classes, progress and missing work, entered one student at a time. |
+| 7 | Tuition | Paid or unpaid each month. |
+| 8 | Scores and top performers | Only after grades have moved. |
+
+---
+
+## Appendix A: Database
+
+The first migration. Appendix C lists what changed from the first draft.
+
+```sql
+-- supabase/migrations/0001_initial.sql
+
+create schema if not exists private;  -- helper functions live here, out of reach of the API
+
+create type public.recitation_kind   as enum ('sabaq', 'sabaq_para', 'dhor', 'juz_test');
+create type public.recitation_result as enum ('good', 'mistakes', 'fail');  -- green, yellow, red
+create type public.attendance_status as enum ('present', 'late', 'absent', 'excused');
+create type public.message_kind      as enum ('daily_record', 'absence_review', 'absence', 'absence_correction');
+  -- absence_review goes to admins, the others to parents
+
+-- People ---------------------------------------------------------------------
+
+create table public.profiles (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  full_name  text not null check (length(trim(full_name)) between 1 and 100),
+  email      text unique,                          -- needed to sign in
+  phone      text unique check (phone ~ '^\+[1-9][0-9]{7,14}$'),  -- for texts, e.g. +14135550123
+  sms_agreed_at timestamptz,                       -- null = never text this person
+  created_at timestamptz not null default now(),
+  check (email is not null or phone is not null)
+);
+
+-- A row in staff makes someone a teacher or admin. A row in guardians makes
+-- someone a parent. One person can be both.
+create table public.staff (
+  profile_id   uuid primary key references public.profiles (id) on delete cascade,
+  display_name text not null,                      -- what parents see, e.g. "Ustadh Kareem"
+  is_admin     boolean not null default false,
+  is_active    boolean not null default true
+);
+
+create table public.classes (
+  id   uuid primary key default gen_random_uuid(),
+  name text not null unique
+);
+
+create table public.class_teachers (
+  class_id   uuid not null references public.classes (id) on delete cascade,
+  teacher_id uuid not null references public.staff (profile_id) on delete cascade,
+  primary key (class_id, teacher_id)
+);
+create index on public.class_teachers (teacher_id);
+
+create table public.students (                     -- looked after by admins
+  id         uuid primary key default gen_random_uuid(),
+  full_name  text not null check (length(trim(full_name)) between 1 and 100),
+  class_id   uuid not null references public.classes (id) on delete restrict,
+  left_on    date,
+  created_at timestamptz not null default now()
+);
+create index on public.students (class_id);
+
+create table public.guardians (
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  student_id uuid not null references public.students (id) on delete cascade,
+  primary key (profile_id, student_id)
+);
+create index on public.guardians (student_id);
+
+-- Hifdh ----------------------------------------------------------------------
+
+create table public.student_setup (                -- looked after by the teacher
+  student_id     uuid primary key references public.students (id) on delete cascade,
+  lines_per_page smallint check (lines_per_page in (9, 13, 14, 15, 16, 17)),  -- null = another print
+  print_name     text,                             -- publisher, e.g. "Taj Company"
+  current_juz    smallint not null check (current_juz between 1 and 30),
+  surah_order    text not null default 'forward' check (surah_order in ('forward', 'backward'))
+);
+
+create table public.finished_juz (
+  student_id  uuid not null references public.students (id) on delete cascade,
+  juz         smallint not null check (juz between 1 and 30),
+  finished_on date not null,
+  primary key (student_id, juz)
+);
+
+create table public.attendance (
+  student_id uuid not null references public.students (id) on delete cascade,
+  day        date not null,
+  status     public.attendance_status not null,
+  marked_by  uuid default auth.uid() references public.profiles (id) on delete set null,
+  marked_at  timestamptz not null default now(),
+  primary key (student_id, day)
+);
+
+create table public.recitations (
+  id           uuid primary key default gen_random_uuid(),
+  student_id   uuid not null references public.students (id) on delete cascade,
+  day          date not null,
+  kind         public.recitation_kind not null,
+  slot         smallint not null default 1 check (slot between 1 and 4),  -- dhor 1, dhor 2
+  juz          smallint check (juz between 1 and 30),
+  start_surah  smallint check (start_surah between 1 and 114),
+  start_ayah   smallint check (start_ayah between 1 and 286),
+  end_surah    smallint check (end_surah between 1 and 114),
+  end_ayah     smallint check (end_ayah between 1 and 286),
+  ends_partway boolean not null default false,     -- stopped inside the last ayah
+  lines        smallint check (lines between 1 and 500),
+  page_from    smallint check (page_from between 1 and 2000),
+  page_to      smallint check (page_to between 1 and 2000),
+  quarters     smallint[],
+  result       public.recitation_result not null,
+  note         text check (length(note) <= 500),   -- parents can read this
+  recorded_by  uuid references public.profiles (id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  unique (student_id, day, kind, slot),
+  constraint only_dhor_has_slots check (kind = 'dhor' or slot = 1),
+  constraint portion_fits_kind check (coalesce(
+    case kind
+      when 'sabaq' then
+        start_surah is not null and start_ayah is not null
+        and end_surah is not null and end_ayah is not null and lines is not null
+      when 'sabaq_para' then
+        juz is not null and page_from is not null and page_to >= page_from
+      else  -- dhor and juz_test
+        juz is not null and cardinality(quarters) between 1 and 4
+        and quarters <@ array[1, 2, 3, 4]::smallint[]
+    end, false))
+);
+
+-- Kept apart from recitations so that parents can never read it.
+-- No row means the teacher did not count, which is not the same as zero.
+create table public.recitation_mistakes (
+  recitation_id uuid primary key references public.recitations (id) on delete cascade,
+  mistakes      smallint not null check (mistakes between 0 and 999)
+);
+
+create table public.next_portions (                -- one current "next" per kind and slot
+  student_id  uuid not null references public.students (id) on delete cascade,
+  kind        public.recitation_kind not null,
+  slot        smallint not null default 1 check (slot between 1 and 4),
+  juz         smallint check (juz between 1 and 30),
+  start_surah smallint check (start_surah between 1 and 114),
+  start_ayah  smallint check (start_ayah between 1 and 286),
+  end_surah   smallint check (end_surah between 1 and 114),
+  end_ayah    smallint check (end_ayah between 1 and 286),
+  page_from   smallint check (page_from between 1 and 2000),
+  page_to     smallint check (page_to between 1 and 2000),  -- null = up to the latest sabaq
+  quarters    smallint[],
+  is_repeat   boolean not null default false,
+  due_on      date,                                -- only juz tests are given a date
+  updated_at  timestamptz not null default now(),
+  primary key (student_id, kind, slot)
+);
+
+-- Messages -------------------------------------------------------------------
+
+create table public.push_tokens (
+  token      text primary key,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  updated_at timestamptz not null default now()
+);
+create index on public.push_tokens (profile_id);
+
+create table public.messages (                     -- the outbox: written first, then sent
+  id         bigint generated always as identity primary key,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  student_id uuid not null references public.students (id) on delete cascade,
+  day        date not null,
+  kind       public.message_kind not null,
+  title      text not null,
+  body       text not null,
+  send_after timestamptz not null default now(),
+  sent_at    timestamptz,
+  attempts   smallint not null default 0,
+  last_error text,
+  unique (profile_id, student_id, day, kind)       -- nobody is sent the same thing twice
+);
+create index on public.messages (send_after) where sent_at is null;
+
+create table public.push_tickets (                 -- used to find phones that no longer exist
+  id         text primary key,
+  token      text not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.school_settings (
+  id                  boolean primary key default true check (id),  -- only one row can exist
+  school_name         text not null,
+  time_zone           text not null,                                -- e.g. "America/New_York"
+  school_days         smallint[] not null default '{1,2,3,4,6}',    -- 1 = Monday
+  daily_message_at    time not null default '17:00',
+  absence_alert_minutes smallint not null default 60 check (absence_alert_minutes between 2 and 240),
+  study_days_per_year smallint not null default 200 check (study_days_per_year between 1 and 366)
+);
+
+-- Who is asking? -------------------------------------------------------------
+
+create function private.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.staff
+    where profile_id = (select auth.uid()) and is_admin and is_active
+  );
+$$;
+
+create function private.is_staff() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.staff
+    where profile_id = (select auth.uid()) and is_active
+  );
+$$;
+
+-- Admins, and active teachers of the student's class.
+create function private.can_manage_student(p_student_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.is_admin() or exists (
+    select 1
+    from public.students s
+    join public.class_teachers ct on ct.class_id = s.class_id
+    join public.staff st on st.profile_id = ct.teacher_id
+    where s.id = p_student_id
+      and ct.teacher_id = (select auth.uid())
+      and st.is_active
+  );
+$$;
+
+-- The people above, and the student's own parents.
+create function private.can_view_student(p_student_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.can_manage_student(p_student_id) or exists (
+    select 1 from public.guardians
+    where student_id = p_student_id and profile_id = (select auth.uid())
+  );
+$$;
+
+create function private.can_manage_recitation(p_recitation_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.can_manage_student(
+    (select student_id from public.recitations where id = p_recitation_id)
+  );
+$$;
+
+create function private.school_today() returns date
+language sql stable security definer set search_path = '' as $$
+  select (now() at time zone (select time_zone from public.school_settings))::date;
+$$;
+
+-- Access rules ---------------------------------------------------------------
+
+alter table public.profiles            enable row level security;
+alter table public.staff               enable row level security;
+alter table public.classes             enable row level security;
+alter table public.class_teachers      enable row level security;
+alter table public.students            enable row level security;
+alter table public.guardians           enable row level security;
+alter table public.student_setup       enable row level security;
+alter table public.finished_juz        enable row level security;
+alter table public.attendance          enable row level security;
+alter table public.recitations         enable row level security;
+alter table public.recitation_mistakes enable row level security;
+alter table public.next_portions       enable row level security;
+alter table public.push_tokens         enable row level security;
+alter table public.messages            enable row level security;
+alter table public.push_tickets        enable row level security;
+alter table public.school_settings     enable row level security;
+
+revoke all on all tables in schema public from anon, authenticated;
+grant  all on all tables in schema public to service_role;
+grant select on
+  public.profiles, public.staff, public.classes, public.class_teachers, public.students,
+  public.guardians, public.student_setup, public.finished_juz, public.attendance,
+  public.recitations, public.recitation_mistakes, public.next_portions,
+  public.push_tokens, public.messages, public.school_settings
+to authenticated;
+grant insert, update, delete on
+  public.staff, public.classes, public.class_teachers, public.students, public.guardians,
+  public.student_setup, public.finished_juz, public.attendance, public.recitations,
+  public.recitation_mistakes, public.next_portions
+to authenticated;
+grant update on public.school_settings to authenticated;
+grant delete on public.push_tokens to authenticated;
+-- Only the server writes messages. push_tickets is for the server alone.
+
+create policy "own profile, or admin" on public.profiles for select to authenticated
+  using (id = (select auth.uid()) or (select private.is_admin()));
+
+create policy "everyone reads staff names" on public.staff for select to authenticated
+  using (true);
+create policy "admins write" on public.staff for all to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
+
+create policy "staff read" on public.classes for select to authenticated
+  using ((select private.is_staff()));
+create policy "admins write" on public.classes for all to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
+
+create policy "staff read" on public.class_teachers for select to authenticated
+  using ((select private.is_staff()));
+create policy "admins write" on public.class_teachers for all to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
+
+create policy "teachers and parents read" on public.students for select to authenticated
+  using (private.can_view_student(id));
+create policy "admins write" on public.students for all to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
+
+create policy "own links, or admin" on public.guardians for select to authenticated
+  using (profile_id = (select auth.uid()) or (select private.is_admin()));
+create policy "admins write" on public.guardians for all to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
+
+create policy "teachers and parents read" on public.student_setup for select to authenticated
+  using (private.can_view_student(student_id));
+create policy "teachers write" on public.student_setup for all to authenticated
+  using (private.can_manage_student(student_id)) with check (private.can_manage_student(student_id));
+
+create policy "teachers and parents read" on public.finished_juz for select to authenticated
+  using (private.can_view_student(student_id));
+create policy "teachers write" on public.finished_juz for all to authenticated
+  using (private.can_manage_student(student_id)) with check (private.can_manage_student(student_id));
+
+create policy "teachers and parents read" on public.attendance for select to authenticated
+  using (private.can_view_student(student_id));
+create policy "teachers write" on public.attendance for all to authenticated
+  using (private.can_manage_student(student_id)) with check (private.can_manage_student(student_id));
+
+create policy "teachers and parents read" on public.recitations for select to authenticated
+  using (private.can_view_student(student_id));
+create policy "teachers write" on public.recitations for all to authenticated
+  using (private.can_manage_student(student_id)) with check (private.can_manage_student(student_id));
+
+create policy "teachers only" on public.recitation_mistakes for all to authenticated
+  using (private.can_manage_recitation(recitation_id))
+  with check (private.can_manage_recitation(recitation_id));
+
+create policy "teachers and parents read" on public.next_portions for select to authenticated
+  using (private.can_view_student(student_id));
+create policy "teachers write" on public.next_portions for all to authenticated
+  using (private.can_manage_student(student_id)) with check (private.can_manage_student(student_id));
+
+create policy "own phones, or admin" on public.push_tokens for select to authenticated
+  using (profile_id = (select auth.uid()) or (select private.is_admin()));
+create policy "remove own phone" on public.push_tokens for delete to authenticated
+  using (profile_id = (select auth.uid()));
+
+create policy "teachers check alerts went out" on public.messages for select to authenticated
+  using (private.can_manage_student(student_id));
+
+create policy "everyone reads" on public.school_settings for select to authenticated
+  using (true);
+create policy "admins update" on public.school_settings for update to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
+
+-- Saving a recitation --------------------------------------------------------
+-- One call writes the record, the mistake count, attendance and what comes next,
+-- so a dropped connection can never leave half a record. Saving the same student,
+-- day, kind and slot again corrects the first save. Runs with the caller's rights.
+
+create function public.save_recitation(
+  p_student_id uuid,
+  p_day        date,
+  p_kind       public.recitation_kind,
+  p_slot       smallint,
+  p_portion    jsonb,                       -- keys are recitations column names
+  p_mistakes   smallint,                    -- null = not counted
+  p_result     public.recitation_result,
+  p_note       text  default null,
+  p_next       jsonb default null           -- keys are next_portions column names; null = leave as is
+) returns uuid
+language plpgsql security invoker set search_path = '' as $$
+declare
+  r public.recitations   := jsonb_populate_record(null::public.recitations, p_portion);
+  n public.next_portions := jsonb_populate_record(null::public.next_portions, p_next);
+  v_id uuid;
+begin
+  if p_day > private.school_today() then
+    raise exception 'A recitation cannot be dated in the future.';
+  end if;
+
+  insert into public.recitations (
+    student_id, day, kind, slot, juz, start_surah, start_ayah, end_surah, end_ayah,
+    ends_partway, lines, page_from, page_to, quarters, result, note, recorded_by
+  ) values (
+    p_student_id, p_day, p_kind, p_slot, r.juz, r.start_surah, r.start_ayah, r.end_surah, r.end_ayah,
+    coalesce(r.ends_partway, false), r.lines, r.page_from, r.page_to, r.quarters,
+    p_result, nullif(trim(p_note), ''), auth.uid()
+  )
+  on conflict (student_id, day, kind, slot) do update set
+    juz = excluded.juz,
+    start_surah = excluded.start_surah, start_ayah = excluded.start_ayah,
+    end_surah = excluded.end_surah, end_ayah = excluded.end_ayah,
+    ends_partway = excluded.ends_partway, lines = excluded.lines,
+    page_from = excluded.page_from, page_to = excluded.page_to, quarters = excluded.quarters,
+    result = excluded.result, note = excluded.note,
+    recorded_by = excluded.recorded_by, updated_at = now()
+  returning id into v_id;
+
+  if p_mistakes is null then
+    delete from public.recitation_mistakes where recitation_id = v_id;
+  else
+    insert into public.recitation_mistakes (recitation_id, mistakes)
+    values (v_id, p_mistakes)
+    on conflict (recitation_id) do update set mistakes = excluded.mistakes;
+  end if;
+
+  -- Whoever recited was here. An absence already marked is left alone on purpose: a slip
+  -- on the wrong student must never tell a parent that an absent child is at school.
+  insert into public.attendance (student_id, day, status)
+  values (p_student_id, p_day, 'present')
+  on conflict do nothing;
+
+  if p_kind = 'juz_test' then               -- the test has been taken, so clear its booking
+    delete from public.next_portions where student_id = p_student_id and kind = 'juz_test';
+  end if;
+
+  if p_next is not null then
+    insert into public.next_portions (
+      student_id, kind, slot, juz, start_surah, start_ayah, end_surah, end_ayah,
+      page_from, page_to, quarters, is_repeat, due_on
+    ) values (
+      p_student_id, p_kind, p_slot, n.juz, n.start_surah, n.start_ayah, n.end_surah, n.end_ayah,
+      n.page_from, n.page_to, n.quarters, coalesce(n.is_repeat, false), n.due_on
+    )
+    on conflict (student_id, kind, slot) do update set
+      juz = excluded.juz,
+      start_surah = excluded.start_surah, start_ayah = excluded.start_ayah,
+      end_surah = excluded.end_surah, end_ayah = excluded.end_ayah,
+      page_from = excluded.page_from, page_to = excluded.page_to, quarters = excluded.quarters,
+      is_repeat = excluded.is_repeat, due_on = excluded.due_on, updated_at = now();
+  end if;
+
+  return v_id;
+end;
+$$;
+
+-- Absence alerts -------------------------------------------------------------
+-- Queued by the database itself, so an alert always matches what was saved.
+-- Admins hear after two minutes, parents after the school's own wait, so a mistake can
+-- be corrected before any parent hears of it.
+-- The last message a parent gets must always be the true one. attempts > 0 means the
+-- sender has picked the message up, so it may already be on a parent's phone.
+
+create function private.queue_absence_alert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  child text;
+  wait  interval;
+begin
+  if new.day <> private.school_today()
+     or (tg_op = 'UPDATE' and old.status = 'absent' and new.status = 'absent') then
+    return new;
+  end if;
+
+  select full_name into child from public.students where id = new.student_id;
+
+  if new.status = 'absent' then
+    wait := make_interval(mins => coalesce(
+      (select absence_alert_minutes from public.school_settings), 60));
+
+    -- A correction nobody has seen can simply go.
+    delete from public.messages
+    where student_id = new.student_id and day = new.day
+      and kind = 'absence_correction' and attempts = 0;
+
+    -- Alert again if the last thing parents heard was a correction, or the alert was stopped.
+    -- They may believe the child is at school, so this one does not wait the full time.
+    insert into public.messages as m (profile_id, student_id, day, kind, title, body, send_after)
+    select profile_id, new.student_id, new.day, 'absence',
+           child || ' is absent today',
+           'If you think this is a mistake, please contact the school.',
+           now() + wait
+    from public.guardians where student_id = new.student_id
+    on conflict (profile_id, student_id, day, kind) do update
+      set send_after = now() + interval '2 minutes', sent_at = null, attempts = 0, last_error = null
+      where m.send_after = 'infinity' or exists (
+        select 1 from public.messages c
+        where c.profile_id = m.profile_id and c.student_id = m.student_id
+          and c.day = m.day and c.kind = 'absence_correction'
+      );
+
+    delete from public.messages                      -- so a later correction can be queued
+    where student_id = new.student_id and day = new.day and kind = 'absence_correction';
+
+    insert into public.messages (profile_id, student_id, day, kind, title, body, send_after)
+    select profile_id, new.student_id, new.day, 'absence_review',
+           child || ' is marked absent',
+           'If this is wrong, please correct it before parents are told.',
+           now() + interval '2 minutes'
+    from public.staff where is_admin and is_active
+    on conflict do nothing;
+  else
+    delete from public.messages                      -- nothing left for admins to check
+    where student_id = new.student_id and day = new.day and kind = 'absence_review';
+
+    delete from public.messages                      -- nobody has seen it yet
+    where student_id = new.student_id and day = new.day and kind = 'absence' and attempts = 0;
+
+    update public.messages set send_after = 'infinity'   -- picked up already: never retry it
+    where student_id = new.student_id and day = new.day and kind = 'absence' and sent_at is null;
+
+    if new.status <> 'excused' then
+      insert into public.messages (profile_id, student_id, day, kind, title, body)
+      select profile_id, new.student_id, new.day, 'absence_correction',
+             child || ' is at school',
+             case new.status
+               when 'late' then 'Arrived late today.'
+               else 'The earlier absence message was a mistake.'
+             end
+      from public.messages
+      where student_id = new.student_id and day = new.day and kind = 'absence'
+      on conflict do nothing;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger queue_absence_alert
+after insert or update of status on public.attendance
+for each row execute function private.queue_absence_alert();
+
+-- Phones ---------------------------------------------------------------------
+-- If a different person signs in on the same phone, the phone becomes theirs.
+
+create function private.register_push_token(p_token text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.push_tokens (token, profile_id) values (p_token, (select auth.uid()))
+  on conflict (token) do update set profile_id = excluded.profile_id, updated_at = now();
+$$;
+
+create function public.register_push_token(p_token text) returns void
+language sql security invoker set search_path = '' as $$
+  select private.register_push_token(p_token);
+$$;
+
+-- For the sender only. Hands out due messages, never the same one to two runs at once.
+-- Anything not marked as sent comes back ten minutes later, five tries in all.
+create function public.claim_due_messages(p_limit integer default 100)
+returns setof public.messages
+language sql security invoker set search_path = '' as $$
+  update public.messages m
+  set attempts = m.attempts + 1, send_after = now() + interval '10 minutes'
+  where m.id in (
+    select id from public.messages
+    where sent_at is null and send_after <= now() and attempts < 5
+    order by send_after
+    limit p_limit
+    for update skip locked
+  )
+  returning m.*;
+$$;
+
+-- Function access: nothing is callable unless it is listed here.
+revoke execute on all functions in schema private from public;
+revoke execute on all functions in schema public  from public, anon, authenticated;
+grant usage on schema private to authenticated, service_role;
+grant execute on function
+  private.is_admin(), private.is_staff(), private.can_manage_student(uuid),
+  private.can_view_student(uuid), private.can_manage_recitation(uuid),
+  private.school_today(), private.register_push_token(text)
+to authenticated, service_role;
+grant execute on function
+  public.save_recitation(uuid, date, public.recitation_kind, smallint, jsonb, smallint,
+                         public.recitation_result, text, jsonb),
+  public.register_push_token(text)
+to authenticated;
+grant execute on function public.claim_due_messages(integer) to service_role;
+```
+
+---
+
+## Appendix B: Quran index script
+
+The app needs surah names, ayah counts and the number of letters in each ayah. This script takes them from the `quran-json` package, so nothing is typed by hand. It writes `surahs.json` for the app and `surah-names.ts` for messages.
+
+```sh
+npm install --save-dev quran-json@3.1.2
+node scripts/build-quran-index.mjs
+```
+
+```js
+// scripts/build-quran-index.mjs
+// Run once. Makes the two small files the app needs from the quran-json package.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const quran = createRequire(import.meta.url)('quran-json/dist/quran.json');
+const countLetters = (text) => text.match(/\p{Lo}/gu)?.length ?? 0;
+
+const surahs = quran.map((s) => ({
+  name: s.transliteration,
+  letters: s.verses.map((v) => countLetters(v.text)),
+}));
+
+const ayahs = surahs.flatMap((s) => s.letters);
+if (surahs.length !== 114 || ayahs.length !== 6236 || ayahs.includes(0)) {
+  throw new Error('The Quran data is not what we expect. Stop and check the source.');
+}
+
+mkdirSync('src/features/quran', { recursive: true });
+writeFileSync('src/features/quran/surahs.json', JSON.stringify(surahs) + '\n');
+
+mkdirSync('supabase/functions/_shared', { recursive: true });
+writeFileSync(
+  'supabase/functions/_shared/surah-names.ts',
+  `// Made by scripts/build-quran-index.mjs. Do not edit.\nexport const SURAH_NAMES = ${JSON.stringify(surahs.map((s) => s.name), null, 2)};\n`,
+);
+
+console.log(`114 surahs, 6236 ayahs, ${ayahs.reduce((a, b) => a + b)} letters`);
+```
+
+It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY-SA 4.0) and The Noble Qur'an Encyclopedia on the account screen.
+
+---
+
+## Appendix C: Changes from the first draft
+
+| Change | Why |
+|---|---|
+| Results are Good, Mistakes and Fail, in green, yellow and red. They were Excellent, Good and Repeat. | Muaz's decision for the app. Fail still sets the same portion again. "Excellent" is gone. |
+| The home screen is a list of students. It was a table of students by lesson type. | Rows and columns on a phone are what made teachers stop using the website. |
+| Save moves to the next part, then to the next student. | Fewer taps, and no hunting for the next cell. |
+| Counting mistakes is optional and tucked away. | It must never slow a teacher down. A lesson that was not counted is not saved as zero. |
+| Second dhor is asked for only when the student has one. | One less step for most students. |
+| Deleting today's record puts back what is next. | Otherwise the student skips a lesson nobody heard. |
+| School is Salaam Institute: US East, New York time, Monday to Thursday and Saturday. | The first draft did not know the school. |
+| Added Excused to attendance. | Parents who already told the school should not get an alert. The website has it too. |
+| Fixed: marking a student absent again after a correction sent no alert. | Parents were left believing the child was at school. |
+| Fixed: undoing an absence while the alert was being sent removed all trace of it. | Parents got "absent" and never the correction. |
+| The daily message waits until records are 15 minutes old. | A teacher still entering lessons at 5:00 pm would have sent half a day. |
+| Added section 13. | ControlPad's other features are planned, not forgotten. |
+| Salaam only, with a new database. | Decided by Muaz. |
+| Admins hear of an absence first, parents an hour later. It was parents after two minutes. | Muaz's decision, and how the website works. |
+| Texting is now Phase 8, with phone numbers and consent in the database from the start. | The school wants it soon, and some parents will never install the app. |
+| Working name is ControlPad. | The bundle ID is permanent, and the app will cover more than Hifdh. |
+
+---
+
+## Sources
+
+Checked on 30 December 2026.
+
+- Expo: [SDK 58](https://expo.dev/changelog/sdk-58), [Using Supabase](https://docs.expo.dev/guides/using-supabase/), [Sending notifications](https://docs.expo.dev/push-notifications/sending-notifications/), [Skills](https://docs.expo.dev/skills/)
+- Supabase: [Row level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless), [Rate limits](https://supabase.com/docs/guides/auth/rate-limits), [Securing Edge Functions](https://supabase.com/docs/guides/functions/auth), [Scheduling functions](https://supabase.com/docs/guides/functions/schedule-functions), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Pricing](https://supabase.com/pricing), [Skills](https://supabase.com/blog/supabase-agent-skills)
+- Stores: [Apple unlisted apps](https://developer.apple.com/support/unlisted-app-distribution), [Apple enrolment](https://developer.apple.com/support/enrollment/), [Apple fee waiver](https://developer.apple.com/support/fee-waiver), [Apple account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app), [Google Play testing rule](https://support.google.com/googleplay/android-developer/answer/14151465)
+- SMS: [Twilio US prices](https://www.twilio.com/en-us/sms/pricing/us)
