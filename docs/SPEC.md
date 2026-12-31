@@ -641,7 +641,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - A parent cannot read mistake counts, directly or by joining tables.
 - A parent cannot change a result, delete a record, save a recitation, change attendance, link themselves to another child, or make themselves staff.
 - A parent cannot see other people's emails, the class list, or the message queue.
-- A teacher sees and records only their own class. They cannot move students or make themselves admin.
+- A teacher sees and records only their own class. They cannot move students or make themselves admin. They cannot record anything in the name of another teacher.
 - A teacher who is also a parent cannot see mistakes or change records for their own child in another class.
 - A teacher made inactive loses access at once.
 - Someone signed out can read nothing.
@@ -1310,6 +1310,12 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0007_right_day.sql` lets the app ask what time it is, and refuses attendance and lessons for a day that has not come yet. With the wrong date on a phone, attendance used to land on the wrong day, and no parent heard of an absence.
 
+`0008_signed_lessons.sql` is about writing to the database without the app, which anyone who is signed in can do.
+
+- A lesson carries the name of whoever recorded or last changed it, and attendance the name of whoever marked it. The app no longer says who that is: the database knows.
+- Attendance can be corrected, never deleted, because the alert about an absence would stay behind.
+- What is next has to be complete, names cannot be empty or longer than 100 letters, and school days are days of the week.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1384,6 +1390,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | The app never asks when a juz was last heard, and shows "Not heard" until something is recorded. | Decided by Muaz on 31 December 2026. |
 | The school's time zone has to be one that exists (migration 0005). | With an unknown one the app opened blank for everyone, and no admin could put it right in the app. |
 | The app goes by the server's clock, and nothing can be recorded for a day to come (migration 0007). | On a phone with the wrong date, today's absences were saved for another day, and nobody was told. |
+| The database notes who recorded a lesson and who marked attendance (migration 0008). | Without the app, a teacher could put a note to parents under another teacher's name. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
