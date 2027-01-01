@@ -8,6 +8,8 @@ import { ErrorState } from './ErrorState';
 import { Grid } from './Grid';
 import { ResultPicker } from './ResultPicker';
 import { Stepper } from './Stepper';
+import { Sheet } from './Sheet';
+import { mostInBar } from './TabbedView';
 import { TextLink } from './TextLink';
 import { Tile } from './Tile';
 
@@ -15,6 +17,8 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
 function setPhone(width: number, fontScale: number) {
   jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 3, fontScale });
@@ -27,6 +31,29 @@ test('text follows the phone text size, with no upper limit', async () => {
   const { allowFontScaling, maxFontSizeMultiplier } = screen.getByText('Hello').props;
   expect(allowFontScaling).not.toBe(false);
   expect(maxFontSizeMultiplier).toBeUndefined();
+});
+
+describe('a word that is too long for its line', () => {
+  const size = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).fontSize;
+  const broken = { nativeEvent: { lines: [{ text: 'Announcem', width: 270 }, { text: 'ents', width: 90 }] } };
+
+  test('makes the text smaller until it fits, and no smaller than at the normal setting', async () => {
+    setPhone(320, 3);
+    await render(<AppText variant="control">Announcements</AppText>);
+    const before = size('Announcements');
+    await fireEvent(screen.getByText('Announcements'), 'textLayout', broken);
+    expect(size('Announcements') / before).toBeCloseTo((270 / 360) * 0.98);
+    for (let n = 0; n < 5; n += 1) await fireEvent(screen.getByText('Announcements'), 'textLayout', broken);
+    expect(size('Announcements') * 3).toBeCloseTo(17);
+  });
+
+  test('says nothing about the next words in the same place', async () => {
+    setPhone(320, 3);
+    const { rerender } = await render(<AppText>Announcements</AppText>);
+    await fireEvent(screen.getByText('Announcements'), 'textLayout', broken);
+    await rerender(<AppText>Congratulations</AppText>);
+    expect(size('Congratulations')).toBe(16);
+  });
 });
 
 test('a button can be pressed, unless it is disabled', async () => {
@@ -106,6 +133,43 @@ test.each([360, 375, 390, 430])('tiles fill the width of the screen and are wide
   const count = Math.round(100 / parseFloat(share));
   expect([3, 6]).toContain(count);
   expect((width - 20 * 2 + 8) / count - 8).toBeGreaterThanOrEqual(48);
+});
+
+test.each([
+  [320, 3.571],
+  [320, 2],
+  [375, 3.571],
+  [390, 3.12],
+])('the bar at the bottom takes two lines at most, at %i wide and text %f times as large', (width, fontScale) => {
+  const bead = Math.round(14 * (1 + (fontScale - 1) * 0.4)); // as in useShapeSize
+  const most = Math.min(fontScale, mostInBar(width, bead));
+  const tab = (word: number) => 8 + bead + 8 + word * most + 8;
+  // How wide the words are in our font, at normal size.
+  const [record, students, summary, manage, daily, progress, grades] = [53.2, 65.9, 71.4, 57.8, 91.7, 65.9, 52.4].map(tab);
+  expect(Math.max(record + students, summary + manage)).toBeLessThanOrEqual(width);
+  expect(Math.max(daily, progress + grades)).toBeLessThanOrEqual(width);
+  expect(most).toBeGreaterThanOrEqual(1.4);
+});
+
+test.each([
+  ['stay in view around it at normal text size', 1, false],
+  ['scroll along with large text, which would leave no room for it', 3, true],
+])('the title and the button of a sheet %s', async (_name, fontScale, scrolls) => {
+  setPhone(390, fontScale);
+  await render(
+    <Sheet title="When did Abdurrahman arrive?" onClose={jest.fn()} footer={<Button label="Done" onPress={jest.fn()} />}>
+      <AppText>What is asked</AppText>
+    </Sheet>,
+  );
+  type Element = { type: string; parent: Element | null };
+  const inScroller = (element: unknown): boolean => {
+    const { type, parent } = element as Element;
+    return /ScrollView/.test(type) || (parent !== null && inScroller(parent));
+  };
+  expect(inScroller(screen.getByText('What is asked'))).toBe(true);
+  expect(inScroller(screen.getByRole('header'))).toBe(scrolls);
+  expect(inScroller(screen.getByRole('button', { name: 'Done' }))).toBe(scrolls);
+  expect(inScroller(screen.getByRole('button', { name: 'Close' }))).toBe(false);
 });
 
 describe('beads on a thread', () => {
