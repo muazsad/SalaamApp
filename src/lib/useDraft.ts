@@ -11,12 +11,15 @@ export type ToSend<Draft> = {
   changes: Partial<Draft>;
   /** The same for a list whose entries are saved one by one. */
   links: <Key extends Lists<Draft>>(key: Key) => Links<IdIn<Draft[Key]>>;
+  /** Only what an earlier try sent otherwise. For something new, which that try may have added already. */
+  corrected: Partial<Draft>;
 };
 
 export function toSend<Draft extends object>(opened: Draft, now: Draft, tried: Tried<Draft> = []): ToSend<Draft> {
   const list = <Key extends Lists<Draft>>(from: Partial<Draft>, key: Key) => from[key] as readonly IdIn<Draft[Key]>[];
   return {
     changes: changesIn(opened, now, tried),
+    corrected: changesIn(now, now, tried),
     links: (key) => linksIn(list(opened, key), list(now, key), tried.filter((sent) => key in sent).map((sent) => list(sent, key))),
   };
 }
@@ -56,12 +59,16 @@ export function useDraft<Draft extends object>(start: () => Draft, { tidy = (dra
         const saved = { ...now.opened, ...changes };
         return { opened: saved, draft: saved, tried: [] };
       }),
-    /** For a form that stays open while someone else saves: it shows theirs, except for what was changed here. */
+    /**
+     * For a form that stays open while someone else saves: it shows theirs, except for what was changed here. When
+     * that is what a try sent, the try has arrived after all, so it does not count any more.
+     */
     follow: (theirs: Draft) =>
       set((now) => {
         const changed = changesIn(tidy(now.opened), tidy(now.draft), now.tried);
         const mine = Object.fromEntries(Object.entries(now.draft).filter(([key]) => key in changed)) as Partial<Draft>;
-        return { ...now, opened: theirs, draft: { ...theirs, ...mine } };
+        const arrived = now.tried.findLastIndex((sent) => !hasSome(changesIn(tidy(theirs), sent)));
+        return { opened: theirs, draft: { ...theirs, ...mine }, tried: now.tried.slice(arrived + 1) };
       }),
   };
 }

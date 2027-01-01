@@ -1,9 +1,10 @@
 // The rules of the Manage forms: what may be saved, and what a change comes down to.
 
 import { emailInput } from '@/features/auth/rules';
+import { type Day, daysBetween } from '@/lib/dates';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
-import type { Details, ManagedClass, ManagedStudent, Person, Settings, Staff } from './types';
+import type { BreakRow, Details, ManagedClass, ManagedStudent, Person, SchoolBreak, Settings, Staff } from './types';
 
 export const MAX_NAME = 100;
 
@@ -97,6 +98,36 @@ export type TeachingDraft = Staff & { is_active: boolean };
 
 export const startTeaching = (person?: Person): TeachingDraft =>
   person?.staff ?? { display_name: '', is_admin: false, is_active: true, class_ids: [] };
+
+// School breaks -----------------------------------------------------------------
+
+export type BreakDraft = { name: string; starts_on: Day | null; ends_on: Day | null };
+
+/** A new first day after the last one moves the last one along. So a break of one day takes one choice. */
+export const startingOn = ({ ends_on }: BreakDraft, starts_on: Day): Partial<BreakDraft> =>
+  ends_on === null || ends_on < starts_on ? { starts_on, ends_on: starts_on } : { starts_on };
+
+/** What is sent of a break. Save waits for both days, so there is nothing to send about one that is not chosen. */
+export const daysChosen = ({ starts_on, ends_on, ...rest }: Partial<BreakDraft>): Partial<BreakRow> => ({
+  ...rest,
+  ...(starts_on && { starts_on }),
+  ...(ends_on && { ends_on }),
+});
+
+export const MOST_BREAK_DAYS = 366; // a wrong year would silence every warning, so the database refuses more
+
+/** What is still missing, in the words of the Save button. Null when it can be saved. */
+export function missingFromBreak({ name, starts_on, ends_on }: BreakDraft): string | null {
+  if (tidyName(name) === '') return 'Enter the name of the break';
+  if (starts_on === null || ends_on === null) return 'Choose the first day';
+  return daysBetween(starts_on, ends_on) > MOST_BREAK_DAYS ? 'Longer than a year' : null;
+}
+
+/** Now and later in the order of the calendar, and the ones that are over, the latest first. */
+export const sortBreaks = (breaks: readonly SchoolBreak[], today: Day) => ({
+  coming: breaks.filter(({ ends_on }) => ends_on >= today),
+  over: breaks.filter(({ ends_on }) => ends_on < today).reverse(),
+});
 
 // School settings ---------------------------------------------------------------
 

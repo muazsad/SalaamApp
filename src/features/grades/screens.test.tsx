@@ -252,6 +252,11 @@ describe('someone else saves the same class while it is open', () => {
     await tap('Save');
     expect(await find('Saved')).toBeDisabled(); // the grades load again by themselves
     expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    put('Math', { grade: 90 }); // a colleague corrects it
+    await act(() => queryClient.invalidateQueries());
+    await boxes('90', '', '');
+    expect(await find('Saved')).toBeDisabled();
+    expect(screen.queryByText(NOT_SAVED)).toBeNull(); // it does not come back
     await tap('Science', 'tab'); // without a question
     await waitFor(() => expect(screen.getAllByText('None before')).toHaveLength(3));
   });

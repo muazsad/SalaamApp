@@ -11,12 +11,12 @@ import { hasSome, type Links } from '@/lib/changes';
 import { callFunction, Refused, rows, supabase } from '@/lib/supabase';
 
 import { LAST_ADMIN } from '../../../supabase/functions/_shared/people';
-import type { Details, Everyone, NewPerson, Settings, StaffRow, StudentRow } from './types';
+import type { BreakRow, Details, Everyone, NewPerson, Settings, StaffRow, StudentRow } from './types';
 
 const byName = (a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name);
 
 export async function getEveryone(): Promise<Everyone> {
-  const [me, settings, classes, students, courses, people] = await Promise.all([
+  const [me, settings, classes, students, courses, breaks, people] = await Promise.all([
     getUserId(),
     supabase
       .from('school_settings')
@@ -25,6 +25,7 @@ export async function getEveryone(): Promise<Everyone> {
     supabase.from('classes').select('id, name'),
     supabase.from('students').select('id, full_name, class_id, left_on'),
     supabase.from('courses').select('id, name, course_students(student_id)'),
+    supabase.from('school_breaks').select('id, name, starts_on, ends_on').order('starts_on').order('ends_on'),
     supabase
       .from('profiles')
       .select('id, full_name, email, phone, staff(display_name, is_admin, is_active, class_teachers(class_id)), guardians(student_id), push_tokens(profile_id)'),
@@ -38,6 +39,7 @@ export async function getEveryone(): Promise<Everyone> {
     courses: rows(courses)
       .map(({ course_students, ...course }) => ({ ...course, student_ids: course_students.map(({ student_id }) => student_id) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
+    breaks: rows(breaks),
     people: rows(people)
       .map(({ staff, guardians, push_tokens, ...person }) => ({
         ...person,
@@ -78,6 +80,7 @@ function check({ error }: Pick<Answer, 'error'>): void {
   if (!error) return;
   if (error.code === LAST_ADMIN) throw new Refused('last_admin');
   if (error.code === '23505') throw new Refused('name_taken'); // only the names of classes and of school classes have to differ
+  if (error.code === '23514') throw new Refused('invalid'); // what someone else saved meanwhile does not go with it
   if (error.code === '23503') throw new Refused('not_found'); // it names something that was deleted meanwhile
   throw error;
 }
@@ -107,6 +110,24 @@ export async function saveCourse(id: string, name: string | null, students: Link
     check(await supabase.from('course_students').upsert(students.add.map((student_id) => ({ course_id: id, student_id })), { ignoreDuplicates: true }));
   }
   if (students.remove.length > 0) check(await supabase.from('course_students').delete().eq('course_id', id).in('student_id', students.remove));
+}
+
+/**
+ * Sent again after an answer got lost, it is not added twice. Then only what was corrected since the earlier try
+ * is changed, so that it does not undo what someone else changed.
+ */
+export async function addBreak(id: string, schoolBreak: BreakRow, corrected: Partial<BreakRow> = {}): Promise<void> {
+  const added = await supabase.from('school_breaks').upsert({ id, ...schoolBreak }, { ignoreDuplicates: true }).select('id');
+  check(added);
+  if (added.data?.length === 0) await changeBreak(id, corrected);
+}
+
+export async function changeBreak(id: string, changes: Partial<BreakRow>): Promise<void> {
+  if (hasSome(changes)) checkChanged(await supabase.from('school_breaks').update(changes).eq('id', id).select('id'));
+}
+
+export async function deleteBreak(id: string): Promise<void> {
+  checkChanged(await supabase.from('school_breaks').delete().eq('id', id).select('id'));
 }
 
 /**

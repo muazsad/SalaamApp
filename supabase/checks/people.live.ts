@@ -27,6 +27,7 @@ const CLASS_2 = '00000000-0000-4000-8000-000000000202';
 const YUSUF = student(1);
 const MATH = '00000000-0000-4000-8000-000000000402';
 const NEW_COURSE = newId();
+const NEW_BREAK = newId();
 const NEW_YORK = 'America/New_York';
 const today = schoolToday(NEW_YORK);
 
@@ -45,7 +46,7 @@ const personNow = async (id: string) => (await people.getEveryone()).people.find
 const detailsOf = ({ full_name, email, phone }: Person) => ({ full_name, email, phone });
 
 /** Every login, person and setting, to see that nothing changed. */
-const TABLES = ['profiles?order=id', 'staff?order=profile_id', 'class_teachers?order=class_id,teacher_id', 'guardians?order=profile_id,student_id', 'classes?order=id', 'students?order=id', 'courses?order=id', 'course_students?order=course_id,student_id', 'school_settings'];
+const TABLES = ['profiles?order=id', 'staff?order=profile_id', 'class_teachers?order=class_id,teacher_id', 'guardians?order=profile_id,student_id', 'classes?order=id', 'students?order=id', 'courses?order=id', 'course_students?order=course_id,student_id', 'school_breaks?order=id', 'school_settings'];
 type Login = { id: string; email: string; phone: string };
 const logins = async () =>
   (await asServer<{ users: Login[] }>('/auth/v1/admin/users?per_page=500')).users
@@ -69,6 +70,7 @@ afterEach(async () => {
   await asServer('/rest/v1/course_students?course_id=eq.' + NEW_COURSE, 'DELETE');
   await asServer('/rest/v1/courses?name=like.New*', 'DELETE');
   await asServer('/rest/v1/classes?name=like.New*', 'DELETE');
+  await asServer('/rest/v1/school_breaks?id=eq.' + NEW_BREAK, 'DELETE');
   expect(await everything()).toEqual(before);
 });
 afterAll(stopWatching);
@@ -132,6 +134,10 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await expect(people.saveClass(CLASS_1, 'New name', none)).rejects.toEqual(isRefused);
     await expect(people.saveCourse(newId(), 'New course', none)).rejects.toEqual(isRefused);
     await expect(people.saveCourse(MATH, 'New name', none)).rejects.toEqual(isRefused);
+    const [{ id: breakId }] = await asServer<{ id: string }[]>('/rest/v1/school_breaks');
+    await expect(people.addBreak(NEW_BREAK, { name: 'New break', starts_on: today, ends_on: today })).rejects.toEqual(isRefused);
+    await expect(people.changeBreak(breakId, { name: 'New name' })).rejects.toEqual(isRefused);
+    await expect(people.deleteBreak(breakId)).rejects.toEqual(isRefused);
     await expect(people.saveChildren(self, { add: [student(5)], remove: [] })).rejects.toEqual(isRefused);
     await people.saveChildren(HANA, { add: [], remove: [student(2)] }).catch(() => {}); // either refused or without effect
     await expect(people.addStudent(newId(), { full_name: 'Someone New', class_id: CLASS_1 })).rejects.toEqual(isRefused);
@@ -520,4 +526,24 @@ test('phones that get messages are counted without sending their addresses', asy
   } finally {
     await asServer('/rest/v1/push_tokens?token=eq.new-secret-token', 'DELETE');
   }
+});
+
+test('an admin adds a break once, changes only what was changed on the page, and deletes it', async () => {
+  await signIn('admin@example.com');
+  const now = async () => (await people.getEveryone()).breaks.find(({ id }) => id === NEW_BREAK);
+  const row = { name: 'New break', starts_on: '2027-03-01', ends_on: '2027-03-05' };
+  await people.addBreak(NEW_BREAK, row, {});
+  await people.changeBreak(NEW_BREAK, { ends_on: '2027-03-06' }); // someone else, before Retry
+  await people.addBreak(NEW_BREAK, row, {}); // Retry, after an answer got lost
+  expect(await now()).toEqual({ id: NEW_BREAK, ...row, ends_on: '2027-03-06' });
+  await people.addBreak(NEW_BREAK, { ...row, name: 'Corrected' }, { name: 'Corrected' }); // and with a correction
+  expect(await now()).toEqual({ id: NEW_BREAK, name: 'Corrected', starts_on: '2027-03-01', ends_on: '2027-03-06' });
+  await people.changeBreak(NEW_BREAK, { name: 'New name' }); // from a page that is older than the new last day
+  expect(await now()).toEqual({ id: NEW_BREAK, name: 'New name', starts_on: '2027-03-01', ends_on: '2027-03-06' });
+  await people.changeBreak(NEW_BREAK, {});
+  await expect(people.changeBreak(NEW_BREAK, { starts_on: '2027-03-07' })).rejects.toMatchObject({ problem: 'invalid' });
+  await expect(people.addBreak(newId(), { ...row, ends_on: '2029-03-05' }, {})).rejects.toMatchObject({ problem: 'invalid' });
+  await people.deleteBreak(NEW_BREAK);
+  expect(await now()).toBeUndefined();
+  await expect(people.changeBreak(NEW_BREAK, { name: 'New name' })).rejects.toMatchObject({ problem: 'not_found' });
 });

@@ -30,6 +30,7 @@ const EMPTY: Everyone = {
   classes: [],
   students: [],
   courses: [],
+  breaks: [],
   people: [ME],
 };
 let school: Everyone;
@@ -651,4 +652,119 @@ test('says so when a page that is already open could not load again', async () =
   void queryClient.refetchQueries({ queryKey: ['everyone'] });
   expect(await screen.findByText(/^Could not load the school\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
   await sees('Amina Example');
+});
+
+test('an admin adds a break, moves its last day and deletes it', async () => {
+  server.addBreak.mockImplementation(async (id, one) => {
+    school = { ...school, breaks: [...school.breaks, { id, ...one }] };
+  });
+  server.changeBreak.mockImplementation(async (id, changes) => {
+    school = { ...school, breaks: school.breaks.map((one) => (one.id === id ? { ...one, ...changes } : one)) };
+  });
+  server.deleteBreak.mockImplementation(async () => {
+    school = { ...school, breaks: [] };
+  });
+  await open('/staff/manage');
+  await tap('School breaks, Holidays, such as spring break');
+  await sees('There are no breaks yet.');
+  await tap('Add a break');
+  expect(await find('Enter the name of the break')).toBeDisabled();
+  await type('Name of the break', ' Spring  break ');
+  expect(await find('Choose the first day')).toBeDisabled(); // the button at the end
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Choose the first day' })[0]);
+  await sees('December 2026');
+  await tap('The month after');
+  await tap('Monday 4 January 2027');
+  await waitFor(() => expect(screen.getAllByRole('button', { name: 'Monday 4 January 2027' })).toHaveLength(2)); // one day, until another last day is chosen
+  await tap('Monday 4 January 2027');
+  expect(await find('Sunday 3 January 2027')).toBeDisabled();
+  expect(await find('The month before')).toBeDisabled();
+  await tap('Friday 8 January 2027');
+  server.addBreak.mockRejectedValueOnce(NO_CONNECTION);
+  await tap('Save the break');
+  await sees(NOT_SAVED);
+  await tap('Save the break');
+  await find('Spring break, Monday 4 January 2027 to Friday 8 January 2027');
+  const [[first, row], [second]] = server.addBreak.mock.calls;
+  expect(row).toEqual({ name: 'Spring break', starts_on: '2027-01-04', ends_on: '2027-01-08' });
+  expect(second).toBe(first); // so that a save that did arrive is not added twice
+  expect(server.addBreak).toHaveBeenLastCalledWith(first, row, {});
+
+  await tap(/^Spring break/);
+  school = { ...school, breaks: [{ ...school.breaks[0], name: 'Winter break' }] }; // on another phone
+  await tap('Friday 8 January 2027');
+  await tap('Wednesday 6 January 2027');
+  await tap('Save the break');
+  await find('Winter break, Monday 4 January 2027 to Wednesday 6 January 2027');
+  expect(server.changeBreak).toHaveBeenLastCalledWith(first, { ends_on: '2027-01-06' });
+
+  await tap(/^Winter break/);
+  await tap('Delete the break');
+  await tap('Keep the break');
+  expect(server.deleteBreak).not.toHaveBeenCalled();
+  await tap('Delete the break');
+  await tap('Delete');
+  await sees('There are no breaks yet.');
+  expect(server.deleteBreak).toHaveBeenCalledWith(first);
+});
+
+test('a correction counts after a save whose answer got lost', async () => {
+  // What the database does: the first save adds the break, and a later one of the same break only corrects it.
+  server.addBreak.mockImplementation(async (id, one, corrected) => {
+    const there = school.breaks.find((other) => other.id === id);
+    school = { ...school, breaks: [there ? { ...there, ...corrected } : { id, ...one }] };
+  });
+  const lost = async (...sent: Parameters<typeof server.addBreak>) => {
+    await server.addBreak.getMockImplementation()!(...sent);
+    throw NO_CONNECTION;
+  };
+  await open('/staff/manage/breaks/new');
+  await type('Name of the break', 'Sprong break');
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Choose the first day' })[0]);
+  await tap('Thursday 31 December 2026');
+  server.addBreak.mockImplementationOnce(lost);
+  await tap('Save the break');
+  await sees(NOT_SAVED);
+  school = { ...school, breaks: [{ ...school.breaks[0], ends_on: '2027-01-04' }] }; // on another phone
+  await type('Name of the break', 'Spring break');
+  await tap('Save the break');
+  await find('Spring break, Thursday 31 December to Monday 4 January 2027');
+});
+
+test('a last day that is chosen again after a save whose answer got lost is sent', async () => {
+  school = { ...SMALL, breaks: [{ id: 'eid', name: 'Eid', starts_on: '2027-01-05', ends_on: '2027-01-07' }] };
+  server.changeBreak.mockImplementation(async (_id, changes) => void (school = { ...school, breaks: [{ ...school.breaks[0], ...changes }] }));
+  server.changeBreak.mockImplementationOnce(async (_id, changes) => {
+    school = { ...school, breaks: [{ ...school.breaks[0], ...changes, name: 'Eid al-Fitr' }] }; // the name on another phone
+    throw NO_CONNECTION;
+  });
+  await open('/staff/manage/breaks/eid');
+  await tap('Thursday 7 January 2027');
+  await tap('Saturday 9 January 2027');
+  await tap('Save the break');
+  await sees(NOT_SAVED);
+  await tap('Saturday 9 January 2027');
+  await tap('Thursday 7 January 2027');
+  expect(await find('Save the break')).toBeEnabled();
+  await tap('Save the break');
+  await waitFor(() => expect(server.changeBreak).toHaveBeenLastCalledWith('eid', { ends_on: '2027-01-07' }));
+  expect(school.breaks[0]).toEqual({ id: 'eid', name: 'Eid al-Fitr', starts_on: '2027-01-05', ends_on: '2027-01-07' });
+});
+
+test('a first day after the last one moves it along, and leaving asks first', async () => {
+  school = { ...SMALL, breaks: [{ id: 'old', name: 'Autumn break', starts_on: '2026-10-05', ends_on: '2026-10-09' }, { id: 'now', name: 'Winter break', starts_on: '2026-12-24', ends_on: '2026-12-30' }] };
+  await open('/staff/manage');
+  await tap('School breaks, Winter break, Thursday 24 December to Wednesday 30 December');
+  expect((await screen.findAllByRole('button', { name: /break, / })).map(({ props }) => props.accessibilityLabel)).toEqual([
+    'Winter break, Thursday 24 December to Wednesday 30 December',
+    'Autumn break, Monday 5 October to Friday 9 October',
+  ]);
+  await tap(/^Winter break/);
+  await tap('Thursday 24 December');
+  await tap('Thursday 31 December 2026');
+  await waitFor(() => expect(screen.getAllByRole('button', { name: 'Thursday 31 December' })).toHaveLength(2));
+  await tap('Back');
+  await tap('Leave');
+  await find('School breaks', 'header');
+  expect(server.changeBreak).not.toHaveBeenCalled();
 });
