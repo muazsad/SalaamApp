@@ -2,7 +2,7 @@
 -- on purpose. Section 10: "Someone signed out can read nothing."
 begin;
 \ir helpers.psql
-select plan(35);
+select plan(36);
 
 select is_empty($$
   select c.relname from pg_class c
@@ -38,13 +38,14 @@ $$, $$ values
   ('my_announcements()'),
   ('read_announcement(uuid)'),
   ('register_push_token(text)'),
+  ('remove_push_token(text)'),
   ('report_absence(uuid,uuid,date,date,text)'),
   ('save_grade(uuid,uuid,jsonb,uuid)'),
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
   ('server_time()'),
   ('take_back_absence(uuid)'),
   ('who_comes(uuid,date)')
-$$, 'signed in: only these sixteen functions can be called from the app');
+$$, 'signed in: only these seventeen functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -53,9 +54,9 @@ select results_eq($$
   order by 1
 $$, $$ values
   ('announcements' collate "C"), ('attendance'), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
-  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('schedules'), ('school_breaks'),
+  ('next_portions'), ('recitation_mistakes'), ('recitations'), ('schedules'), ('school_breaks'),
   ('school_settings'), ('staff'), ('student_setup'), ('students')
-$$, 'signed in: profiles, messages, push_tickets, grades and absence_reports can never be written from the app');
+$$, 'signed in: profiles, messages, push_tokens, push_tickets, grades and absence_reports can never be written from the app');
 
 select ok(not has_table_privilege('authenticated', 'public.push_tickets', 'select'),
   'signed in: push_tickets cannot even be read');
@@ -78,6 +79,8 @@ select throws_ok($$ select * from public.juz_heard(pg_temp.id('class_a'), curren
   'signed out: cannot ask when a juz was heard');
 select throws_ok($$ select public.register_push_token('token') $$, '42501', null,
   'signed out: cannot register a phone');
+select throws_ok($$ select public.remove_push_token('token') $$, '42501', null,
+  'signed out: cannot take a phone off the list');
 select throws_ok($$ select public.claim_due_messages() $$, '42501', null,
   'signed out: cannot take messages from the queue');
 

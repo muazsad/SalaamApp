@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { useMe, useUserId } from '@/features/auth/hooks';
 
 import * as api from './api';
 import { getsMessages } from './rules';
-import { asked, clearThisPhone, type MessagesState, syncThisPhone } from './thisPhone';
+import { asked, clearThisPhone, forgetThisPhone, type MessagesState, syncThisPhone } from './thisPhone';
 
 const MESSAGES = ['messages'] as const;
 
@@ -18,6 +19,15 @@ export function useMessages() {
     queryFn: gets ? syncThisPhone : clearThisPhone,
     enabled: Boolean(userId && me),
   });
+}
+
+/** An admin may have deleted someone's account, or the answer to their own request got lost. Then the login is still on the phone. */
+export function useForgetWhoIsGone(): void {
+  const userId = useUserId().data ?? null;
+  const isGone = useMe().data === null;
+  useEffect(() => {
+    if (userId !== null && isGone) forgetThisPhone(userId);
+  }, [userId, isGone]);
 }
 
 /** Shows the phone's own question, then tells the server. */

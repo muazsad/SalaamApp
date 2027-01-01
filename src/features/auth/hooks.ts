@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 
-import { removeThisPhone } from '@/features/messages/thisPhone';
+import { forgetThisPhone, removeThisPhone } from '@/features/messages/thisPhone';
 
 import * as api from './api';
 import { lastView } from './lastView';
@@ -95,5 +95,15 @@ export const useSignOut = () =>
     },
   });
 
-/** Deletes the account, then signs out. */
-export const useDeleteMyAccount = () => useMutation({ mutationFn: api.deleteMyAccount, onSuccess: api.signOut });
+/** Deletes the account, then signs out. Nothing about messages to this person stays on the phone. */
+export function useDeleteMyAccount() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.deleteMyAccount,
+    onSuccess: () => {
+      const userId = client.getQueryData<string | null>(USER);
+      if (userId) forgetThisPhone(userId);
+      return api.signOut();
+    },
+  });
+}

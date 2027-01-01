@@ -136,7 +136,7 @@ Messages need three things more. Until all are there, nothing is sent:
   ```
 
 - Turn on enhanced push security in the Expo account. Make an access token there, and save it as the secret `EXPO_ACCESS_TOKEN` in the Supabase dashboard, under Edge Functions.
-- Make a secret key named `cron` in the dashboard, under API Keys. Then save the project's address (`https://….supabase.co`) and that key in Vault, under the names `project_url` and `cron_key`. The schedule in the database starts by itself once both are there.
+- Make a secret key named `cron` in the dashboard, under API Keys. Then save the project's address (`https://….supabase.co`) and that key in Vault, under the names `project_url` and `cron_key`. The schedule in the database starts by itself once both are there. If `send-messages: clean_up: late` shows up in the function's log later on, old messages are not being deleted any more: look at the job `forget-old-messages` under Integrations, Cron.
 
 The app on a phone also needs a development or store build with the school's own Expo project (`eas init` writes its id into `app.json`), and the push keys of Apple and Google, which `eas credentials` sets up.
 

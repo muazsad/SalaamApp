@@ -13,6 +13,7 @@ import * as lessons from '@/features/recitations/api';
 import * as students from '@/features/students/api';
 import * as summary from '@/features/summary/api';
 import { queryClient } from '@/lib/query';
+import { Refused } from '@/lib/supabase';
 
 import * as api from './api';
 import type { Permission, Phone } from './phone';
@@ -45,6 +46,8 @@ const phone: Phone = {
   permission: jest.fn(async () => permission),
   ask: jest.fn(async () => (permission = afterAsking)),
   address: jest.fn(async () => ADDRESS),
+  clearShown: jest.fn(async () => {}),
+  forget: jest.fn(async () => {}),
   follow: jest.fn((on) => {
     tap = on.tapped;
     addressChanged = on.addressChanged;
@@ -236,11 +239,104 @@ describe('a phone that the last person signed out on without a connection', () =
   });
 });
 
-test('a new address from the phone goes to the server', async () => {
+describe('nothing stays on the phone', () => {
+  const left = () => ['phone-saved', 'asked-about-messages-user-1'].map((key) => localStorage.getItem(key));
+  const sure = async () => {
+    await press('Delete my account');
+    await press('Delete my account'); // and once more in the question
+  };
+  beforeEach(async () => {
+    await open(PARENT, '/account');
+    await press('Turn on messages');
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    expect(left()).toEqual([ADDRESS, 'yes']);
+    jest.mocked(api.deletePhone).mockClear();
+  });
+
+  test('of someone who deletes their account', async () => {
+    await sure();
+    await lands('/sign-in');
+    expect(left()).toEqual([null, null]);
+    expect(phone.forget).toHaveBeenCalledTimes(1);
+    expect(api.deletePhone).not.toHaveBeenCalled(); // the server did that, and there is no account left to ask with
+  });
+
+  test('also when the phone itself cannot do its part', async () => {
+    jest.mocked(phone.forget).mockRejectedValueOnce(new Error('no connection'));
+    await sure();
+    await lands('/sign-in');
+    expect(left()).toEqual([null, null]);
+  });
+
+  test('but all of it while the account is still there', async () => {
+    jest.mocked(auth.deleteMyAccount).mockRejectedValueOnce(new Refused('last_admin'));
+    await sure();
+    await sees(/You are the only admin/);
+    expect(left()).toEqual([ADDRESS, 'yes']);
+    expect(phone.forget).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['whose answer got lost when they deleted their account', async () => {
+      jest.mocked(auth.deleteMyAccount).mockRejectedValueOnce(new Error('no connection'));
+      await sure();
+      await waitFor(() => expect(auth.deleteMyAccount).toHaveBeenCalled());
+    }],
+    ['whom an admin removed', async () => {}],
+  ])('of someone %s, once the app finds out', async (_, goes) => {
+    await goes();
+    jest.mocked(auth.getMe).mockResolvedValue(null);
+    await act(() => queryClient.refetchQueries({ queryKey: ['me'] }));
+    await sees('There is nothing here for you yet');
+    expect(left()).toEqual([null, null]);
+    expect(phone.forget).toHaveBeenCalledTimes(1);
+  });
+
+  test('not even when the app was just looking at the phone', async () => {
+    let answer: (address: string) => void = () => {};
+    jest.mocked(phone.address).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    jest.mocked(api.savePhone).mockClear();
+    await act(async () => addressChanged());
+    await sure();
+    await lands('/sign-in');
+    await act(async () => answer(ADDRESS));
+    expect(left()).toEqual([null, null]);
+    expect(api.savePhone).not.toHaveBeenCalled();
+  });
+});
+
+test('signing out takes the messages that were shown off the phone, also without a connection', async () => {
+  permission = 'on';
+  await open(PARENT, '/account');
+  await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+  jest.mocked(api.deletePhone).mockRejectedValueOnce(new Error('no connection'));
+  await press('Sign out');
+  await lands('/sign-in');
+  expect(phone.clearShown).toHaveBeenCalledTimes(1);
+  expect(phone.forget).not.toHaveBeenCalled(); // the next person on this phone needs it
+});
+
+test('a phone is taken off the list when signing out, also when the answer to putting it there got lost', async () => {
+  permission = 'on';
+  jest.mocked(api.savePhone).mockImplementation(async (address) => {
+    onServer = [address];
+    throw new Error('no connection');
+  });
+  await open(PARENT, '/account');
+  await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+  await press('Sign out');
+  await lands('/sign-in');
+  expect(onServer).toEqual([]);
+});
+
+test('a new address from the phone goes to the server, and the old one leaves it', async () => {
   permission = 'on';
   await open(PARENT);
   await waitFor(() => expect(onServer).toEqual([ADDRESS]));
   jest.mocked(phone.address).mockResolvedValue('ExponentPushToken[new]');
+  // As on the real server, which can have more than one phone of a person.
+  jest.mocked(api.savePhone).mockImplementation(async (address) => void (onServer = [...onServer.filter((one) => one !== address), address]));
+  jest.mocked(api.deletePhone).mockImplementation(async (address) => void (onServer = onServer.filter((one) => one !== address)));
   await act(async () => addressChanged());
   await waitFor(() => expect(onServer).toEqual(['ExponentPushToken[new]']));
   jest.mocked(phone.address).mockResolvedValue(ADDRESS);

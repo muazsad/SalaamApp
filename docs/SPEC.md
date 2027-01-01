@@ -67,6 +67,7 @@ Build with these. The last column shows what changes if one is wrong.
 | A8 | The school is in Massachusetts, so the Supabase region is US East and the time zone is `America/New_York`. The school still has to check which student privacy rules apply to it. | Moving region later means moving the whole database. |
 | A9 | The app is called "ControlPad", because it will grow beyond Hifdh. | The name and icon can change at any time. **Choose the bundle ID in Phase 0** (for example `org.yourschool.controlpad`), because it is permanent once the app is in a store. |
 | A10 | Sabaq lines marked Fail do not count toward the student's total or pace. | One rule in `features/recitations`. |
+| A11 | Messages are kept for 30 days and then deleted (section 5). The records in the app stay. | One number in the school settings, `keep_messages_days`. No code. |
 
 ---
 
@@ -444,9 +445,49 @@ The database rules in Appendix A already queue absence alerts and stop duplicate
 
 1. **Queue the daily record.** On a school day, once the school's local time has reached the message time, write one message per child and parent. Skip students with nothing recorded, and wait until a student's records have not changed for 15 minutes, so a teacher who is still typing at 5:00 pm does not send half a day. The unique rule on `messages` makes this safe to repeat.
 2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification, and their `absence_report` messages into another, because they open different screens. Combine a parent's `announcement` messages into one as well. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
-3. **Clean up.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone. If none of a parent's phones got the message, set `last_error` to `not_delivered`, so that staff see "Not reached, please call".
+3. **Settle.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone. If none of a parent's phones got the message, set `last_error` to `not_delivered`, so that staff see "Not reached, please call".
+
+Right before each request to Expo, look at the list of phones once more. Someone may have signed out or deleted their account since the run began, or someone else may have signed in on the phone.
 
 Ask for notification permission after the first sign-in, with one sentence on why. If the answer is no, the app still works and the account screen says that messages are off.
+
+### What is kept, and for how long
+
+A message repeats what the app shows anyway, with a child's name and a teacher's notes in it. So it is deleted when nobody needs the copy any more.
+
+| What | Deleted | Why then |
+|---|---|---|
+| A message that was sent, that was given up after five tries, or that was put aside | 30 days after the last thing that happened to it | A parent or an admin can ask "was I told?" for about a month, also after a school break. The absence, the lesson and the announcement themselves are in the app and stay. |
+| A message that can still be sent or tried again | Never | It still has to arrive. |
+| A push ticket | As soon as Expo says what became of it, and after a day at the latest. When the sender does not run, after two days. | Expo forgets its answer after 24 hours, so an older ticket is good for nothing. |
+| A phone's address (its push token) | When its owner signs out, turns messages off or deletes their account, when an admin removes them, and when Expo says that the app is gone | It is of no use after that. |
+
+- **The 30 days are a suggestion,** and not Muaz's decision yet (A11). The one place to change it is `keep_messages_days` in the school settings, from 7 to 365 days. It is not on a screen: `update public.school_settings set keep_messages_days = 60;`
+- **Nothing that still matters goes, however short the time is set.** The queue also keeps people from being told twice. So a message about today stays, and so does one about an announcement that is still new in the app (two weeks). Whether an alert arrived shows on the day itself only, so nothing on a screen changes.
+- Who has read an announcement, lessons, grades, attendance and reports are not touched.
+- **The database does it by itself,** every hour and at most 1,000 messages and 1,000 tickets at a time. A night that was missed is made up for in the hours after. It skips whatever someone else is working on, so it never holds up the sender, and two at once do no harm.
+- **When it stops, somebody notices.** If it has not finished for a day, each run of the sender answers with an error that names `clean_up`, and writes it in its log.
+
+**A phone's address is in one place in the database,** the list of phones (`push_tokens`). A ticket names the phone by a number that means nothing by itself. No message holds an address, and nobody can read one in the app, not even an admin. When the account goes, its phones, messages and tickets go in the same step. On the phone itself the app then forgets the address, takes the messages that were already shown off the lock screen, and asks the phone to make the address useless. Signing out clears the lock screen too. When an admin has removed someone, the app does this the next time it is open. If their login has run out by then, which takes about an hour, the address stays in the app on that one phone until the next person signs in there. It is on no list any more.
+
+All the places where an address or the text of a message can be:
+
+| Place | What is there |
+|---|---|
+| `push_tokens` | The address |
+| `messages` | The text |
+| `push_tickets`, and the log of the schedule in the database | Neither |
+| The sender's log and its answers | Neither: numbers and error codes only |
+| Supabase's log of requests | Neither. It holds the address (URL) of each request, so the app and the sender never put a phone's address in one. |
+| The phone | Both: the app keeps the address, and the phone shows the messages |
+
+**What we cannot reach:**
+
+- **A message that is already on its way.** The sender looks at the list of phones right before each request. What it hands over in that same moment can still arrive.
+- **Expo.** It says that it keeps the content of a message only until it has handed it over, and its answer for 24 hours. It does not say how long it keeps an address.
+- **Apple and Google.** For a phone that is off they hold a message for up to four weeks.
+- **Supabase.** It keeps its logs for a day on the free plan and 7 days on Pro, and daily backups for 7 days on Pro. The free plan has no backups.
+- **The phone's own system,** and what someone has copied or photographed.
 
 ### Texting (Phase 8)
 
@@ -555,7 +596,7 @@ Appendix A is the first migration. In short:
 | `announcements`, `announcement_reads` | What the school told parents, and who has read it (section 19) |
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
 | `courses`, `course_students`, `grades` | School classes, who takes them, and every grade (section 14) |
-| `messages`, `push_tokens`, `push_tickets` | The message queue, and the phones of parents and admins |
+| `messages`, `push_tokens`, `push_tickets` | The message queue, and the phones of parents and admins. Old messages go by themselves (section 5). |
 | `school_settings` | One row: name, time zone, school days, message time |
 
 Three points that are easy to undo by accident:
@@ -728,6 +769,8 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - Saving without a mistake count stores no count, and removes an earlier one.
 - Two senders running at once never pick up the same message.
 - A phone moves to whoever signed in on it last.
+- Old messages and tickets go after their time, and none a minute earlier. What can still be sent, what is about today and what is about a new announcement stays. Two runs at once, or one beside a sender, wait for nobody.
+- Once someone's account is gone, their phone's address is nowhere in the database and in no log, also when two people used the phone, and when it happens while a message is being sent.
 - Deleting a teacher's or parent's login keeps the students' records.
 - School grades: everything under "Who may do what" in section 14, also for someone who asks the database without the app.
 - Early warnings: each warning on the day before it is due and on the day itself, with a break, a day off and a booked test in between. Nobody but an active admin gets an answer.
@@ -1688,6 +1731,14 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0017_report_notices.sql` is for the messages about reported absences in section 5. A trigger on `absence_reports` queues them in `messages`, under two new kinds: `absence_report` for the admins, and `absence_decision` for the parent. They belong to a report and not to a day, so they have a `report_id` and no `day`, and go when the report goes. There is one of each kind for each person and report. A new decision is written over the old one and is sent again. It also replaces `report_absence` and `decide_absence`, which now refuse a broken report in their own words: the database's own error repeated the reason, and wrote it to its log.
 
 `0018_announcement_notices.sql` is for the messages about announcements in section 5. A trigger on `announcements` queues them in `messages`, under the new kind `announcement`. They belong to an announcement, and not to a student or a day, so they have an `announcement_id` and neither a `student_id` nor a `day`, and go when the announcement goes. There is one for each person and announcement. `announcements_to_send` tells the sender which of the messages it has picked up should still go out. Nobody can read these messages in the app, also not an admin, because they would show who has read what.
+
+`0020_old_messages.sql` is for "What is kept, and for how long" in section 5.
+
+- `forget_old_messages` deletes old messages and tickets, and pg_cron runs it every hour. `messages.changed_at` is the time of the last change, which a trigger writes. `school_settings.keep_messages_days` says how long they stay.
+- `clean_up_is_late` tells the sender whether that has stopped. `private.clean_up` has one row, with the last time it finished.
+- `push_tickets` loses the phone's address and gets `phone_id`, the new number of a phone in `push_tokens`.
+- `remove_push_token` takes a phone off the list, if it is the caller's own. Deleting it directly put the address in Supabase's log. In the app nobody can read an address any more.
+- The sender of this version needs the migration, and the one before it does not work with it. Deploy it right after.
 
 ---
 

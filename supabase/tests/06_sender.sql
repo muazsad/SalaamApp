@@ -1,7 +1,7 @@
 -- Section 10: the message queue as the sender uses it, and phones.
 begin;
 \ir helpers.psql
-select plan(18);
+select plan(20);
 
 create function pg_temp.add_message(who text, which public.message_kind, due timestamptz) returns void
 language sql as $$
@@ -41,24 +41,28 @@ select is((select count(*) from public.push_tokens), 2::bigint, 'one person can 
 select lives_ok($$ select public.register_push_token('test-phone') $$, 'registering the same phone again is fine');
 select is((select count(*) from public.push_tokens), 2::bigint, 'registering the same phone again adds nothing');
 
+-- The addresses on one person's list. Nobody can read them in the app, so the owner of the database does.
+select pg_temp.be_owner();
+create function pg_temp.phones_of(who text) returns text[] language sql security definer as $$
+  select coalesce(array_agg(token order by token), '{}') from public.push_tokens where profile_id = pg_temp.id(who);
+$$;
+
 select pg_temp.sign_in('father');
 select is((select count(*) from public.push_tokens), 0::bigint, 'nobody sees another person''s phones');
-select is(pg_temp.rows_changed($$ delete from public.push_tokens $$), 0, 'nobody can remove another person''s phone');
+select lives_ok($$ select public.remove_push_token('test-phone') $$, 'taking another person''s phone off the list gives no error');
+select is(pg_temp.phones_of('mother'), array['test-phone', 'test-tablet'], 'and does nothing');
 select throws_ok($$ insert into public.push_tokens values ('test-other', pg_temp.id('mother')) $$, '42501', null,
   'nobody can register a phone for another person');
 select public.register_push_token('test-phone');
-select is((select array_agg(token) from public.push_tokens), array['test-phone'],
-  'the phone now belongs to whoever signed in last');
+select is(pg_temp.phones_of('father'), array['test-phone'], 'the phone now belongs to whoever signed in last');
 select pg_temp.sign_in('mother');
-select is((select array_agg(token) from public.push_tokens), array['test-tablet'],
-  'the phone no longer belongs to the person before');
-select is(pg_temp.rows_changed($$ delete from public.push_tokens where token = 'test-tablet' $$), 1,
-  'a person can remove their own phone when they sign out');
-select pg_temp.be_owner();
-select is((select profile_id from public.push_tokens where token = 'test-phone'), pg_temp.id('father'),
-  'a phone has one owner');
-select is((select count(*) from public.push_tokens where token = 'test-tablet'), 0::bigint,
-  'the removed phone is gone');
+select is(pg_temp.phones_of('mother'), array['test-tablet'], 'the phone no longer belongs to the person before');
+select public.remove_push_token('test-phone');
+select is(pg_temp.phones_of('father'), array['test-phone'], 'who can no longer take it off the list, for example with a request that comes late');
+select public.remove_push_token('test-tablet');
+select is(pg_temp.phones_of('mother'), '{}'::text[], 'a person can remove their own phone when they sign out');
+select lives_ok($$ select public.remove_push_token('test-tablet'), public.remove_push_token(null) $$, 'a second time, or without a phone, it does nothing');
+select is(pg_temp.phones_of('father'), array['test-phone'], 'and the other phone is still there');
 
 select * from finish();
 rollback;
