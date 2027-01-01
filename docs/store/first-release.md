@@ -47,7 +47,7 @@ Each in a pull request of its own, when its decision is made. Muaz says when.
 | 2 | The app ID in `app.json` ([app-id.md](app-id.md)) | Step B |
 | 3 | The review school, and the password sign-in gone for everyone else (section 25 of the spec) | Muaz's yes |
 | 4 | What the day's message says on a locked phone | Muaz's yes |
-| 5 | The school's Expo project in `app.json`, and `EXPO_PUBLIC_APP_LINK` for the invitations | Steps D and I of Muaz |
+| 5 | The school's Expo project in `app.json`, the file `eas.json` that says how to build, and `EXPO_PUBLIC_APP_LINK` for the invitations | Steps D and I of Muaz |
 | 6 | The answer about encryption in `app.json` (`ios.config.usesNonExemptEncryption`), so that Apple does not ask with each version | The school's answer in step H |
 | 7 | Two things that Expo's template adds to the Android app and that it does not need: permissions to draw over other apps and to read old storage (`android.blockedPermissions`), and the copy of the app's data in the phone owner's Google backup (`android.allowBackup`). That copy can hold the sign-in and the address for notifications. | Nothing. Suggested before the first store build. |
 
