@@ -7,7 +7,7 @@ import { Question } from '@/components/Question';
 import { ResultPicker } from '@/components/ResultPicker';
 import { SheetWatcher } from '@/components/Sheet';
 import { TextLink } from '@/components/TextLink';
-import { useOneScroll } from '@/components/useStacked';
+import { useHeadingScrolls, useOneScroll } from '@/components/useStacked';
 import { dayText } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
 
@@ -73,6 +73,7 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
   const press = useRef<Press | null>(null); // the save that did not get through, for Retry
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const oneScroll = useOneScroll();
+  const headingScrolls = useHeadingScrolls();
 
   const record = recordOf(student, part);
   // Someone else may delete this record and save another one meanwhile. Only the one that was opened
@@ -202,14 +203,14 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
   return (
     <SheetWatcher value={watchSheets}>
       <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
-        {!oneScroll && <View style={styles.fixed}>{heading}</View>}
+        {!headingScrolls && <View style={styles.fixed}>{heading}</View>}
         <ScrollView
           ref={scroller}
           style={styles.scroll}
           contentContainerStyle={styles.content}
           // Opening the details brings them into view, just above their row.
           onContentSizeChange={() => details && !oneScroll && scroller.current?.scrollToEnd({ animated: true })}>
-          {oneScroll && heading}
+          {headingScrolls && heading}
           {upper}
           {oneScroll && lower}
         </ScrollView>

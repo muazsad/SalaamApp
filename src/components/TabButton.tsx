@@ -11,13 +11,19 @@ type Props = Omit<TabTriggerSlotProps, 'ref'> & {
   beside?: boolean;
   /** As wide as its word, instead of the same as the others. */
   wide?: boolean;
+  /** How many times its normal size the word may be. */
+  most?: number;
 };
+
+export const BEAD = 14;
+/** What a tab takes beside its bead and its word. */
+export const ROUND_TAB = spacing.s * 3;
 
 /**
  * One of the screens of a view, in the bar at the bottom. It goes inside `<TabTrigger asChild>`,
  * which fills in everything but the label.
  */
-export function TabButton({ label, beside = false, wide = false, isFocused = false, href: _href, style: _style, children: _children, ...trigger }: Props) {
+export function TabButton({ label, beside = false, wide = false, most, isFocused = false, href: _href, style: _style, children: _children, ...trigger }: Props) {
   return (
     <Pressable
       {...trigger}
@@ -25,8 +31,8 @@ export function TabButton({ label, beside = false, wide = false, isFocused = fal
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
       style={({ pressed }) => [styles.tab, beside && styles.beside, wide ? styles.wide : styles.equal, pressed && styles.pressed]}>
-      <Bead size={14} fill={isFocused ? colors.thread : undefined} />
-      <AppText variant="label" weight={isFocused ? 'semibold' : 'regular'} color={isFocused ? colors.thread : colors.ink} style={styles.label}>
+      <Bead size={BEAD} fill={isFocused ? colors.thread : undefined} />
+      <AppText variant="label" maxFontSizeMultiplier={most} weight={isFocused ? 'semibold' : 'regular'} color={isFocused ? colors.thread : colors.ink} style={styles.label}>
         {label}
       </AppText>
     </Pressable>

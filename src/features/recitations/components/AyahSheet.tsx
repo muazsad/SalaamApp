@@ -5,6 +5,7 @@ import { Beads } from '@/components/Beads';
 import { Opener } from '@/components/Opener';
 import { Sheet } from '@/components/Sheet';
 import { TextField } from '@/components/TextField';
+import { useStacked } from '@/components/useStacked';
 import type { Ayah } from '@/features/quran/lines';
 import surahs from '@/features/quran/surahs.json';
 
@@ -16,6 +17,7 @@ type Props = { title: string; value: Ayah | null; onChoose: (ayah: Ayah) => void
 export function AyahSheet({ title, value, onChoose, onClose }: Props) {
   const [surah, setSurah] = useState(value?.surah ?? null);
   const [search, setSearch] = useState('');
+  const stacked = useStacked(); // then the longer hint would be cut off
 
   if (surah === null) {
     const wanted = search.trim().toLowerCase();
@@ -24,7 +26,7 @@ export function AyahSheet({ title, value, onChoose, onClose }: Props) {
       .filter(({ name, number }) => String(number) === wanted || name.toLowerCase().includes(wanted));
     return (
       <Sheet title={title} onClose={onClose}>
-        <TextField accessibilityLabel="Search for a surah" placeholder="Surah name or number" value={search} onChangeText={setSearch} autoCorrect={false} />
+        <TextField accessibilityLabel="Search for a surah" placeholder={stacked ? 'Search' : 'Surah name or number'} value={search} onChangeText={setSearch} autoCorrect={false} />
         <BeadList choices={found.map(({ name, number }) => ({ key: number, label: `${number}. ${name}`, selected: false, onPress: () => setSurah(number) }))} />
       </Sheet>
     );

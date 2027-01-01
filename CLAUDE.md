@@ -102,4 +102,5 @@ Copied from section 8 of the spec. Change them there first, then here.
 - The flows in `.maestro` find things by the words on the screen (`text`) and by what a screen reader says (`id`, which in a browser is the `accessibilityLabel`). So changing either can break a flow. Change the flow with it, and never make a check looser to get it through.
 - All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
 - When things sit side by side, use `useStacked()` to put them under each other at large text sizes.
+- Android draws the keyboard over the app. A screen or sheet with a field needs `Screen` or `Sheet`, which keep the field above it through `AboveKeyboard`. A scrolling part of your own needs the same.
 - `com.example.controlpad` in `app.json` is a placeholder. The school chooses the real bundle ID before the first store build (A9 in the spec), because it is permanent after that.

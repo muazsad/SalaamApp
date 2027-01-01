@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
 import { Bead, Strand, useShapeSize } from '@/components/Thread';
 import { useStacked } from '@/components/useStacked';
-import { colors, spacing, touch } from '@/theme';
+import { mayBreak } from '@/components/wordFit';
+import { colors, spacing, textSizes, touch } from '@/theme';
 
 type Tab = { key: string; name: string; done: boolean; selected: boolean; onPress: () => void };
 
@@ -12,7 +13,10 @@ const SIZE = { open: 16, large: 26 };
 
 /** The parts of a form that are filled in one after the other, as beads on a thread. A done one has a tick. */
 export function TickTabs({ tabs }: { tabs: readonly Tab[] }) {
-  const stacked = useStacked();
+  const each = (useWindowDimensions().width - 2 * spacing.l) / tabs.length;
+  // A long name, such as that of a school class, needs a line of its own sooner than large text does.
+  const tooLong = tabs.some(({ name }) => mayBreak(name, textSizes.small, each));
+  const stacked = useStacked() || tooLong;
   const room = useShapeSize(SIZE.large);
   return (
     <View accessibilityRole="tablist" style={!stacked && styles.row}>
