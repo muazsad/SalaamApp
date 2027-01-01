@@ -70,7 +70,7 @@ export function AppStack() {
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
       </Stack>
-      {signedIn && <Messages />}
+      {signedIn && access.me && <Messages />}
     </>
   );
 }

@@ -1,12 +1,14 @@
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { useForgetWhoIsGone } from '@/features/messages/hooks';
 
 import { useSignOut } from '../hooks';
 import { DeleteAccount } from './DeleteAccount';
 
-/** For a login with no view: a teacher who is no longer active, or a parent with no child here. */
+/** For a login with no view: a teacher who is no longer active, a parent with no child here, or someone who was removed. */
 export function NoView() {
   const signOut = useSignOut();
+  useForgetWhoIsGone();
   return (
     <>
       <EmptyState

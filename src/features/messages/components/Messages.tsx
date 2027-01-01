@@ -5,7 +5,7 @@ import { Question } from '@/components/Question';
 import { useMe, useUserId } from '@/features/auth/hooks';
 
 import { getPhone } from '../api';
-import { useAddressChanged, useForgetWhoIsGone, useMessages, useTurnOnMessages } from '../hooks';
+import { useAddressChanged, useMessages, useTurnOnMessages } from '../hooks';
 import { placeFor, whyMessages } from '../rules';
 import { asked } from '../thisPhone';
 
@@ -15,7 +15,6 @@ import { asked } from '../thisPhone';
  */
 export function Messages() {
   useOpenTapped();
-  useForgetWhoIsGone();
   const userId = useUserId().data ?? null;
   const me = useMe().data;
   const messages = useMessages();
