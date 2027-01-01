@@ -85,32 +85,36 @@ test('closing the app stops everyone at once, the records can still be read, and
   assert.deepEqual(sorted(psql("select nspacl from pg_namespace where nspname = 'public'")), sorted(before));
 });
 
-test('the phone of someone who was removed and added again stays out, and the new phone is in', async () => {
-  const admin = (await signIn('admin@example.com')).answer.body.access_token;
-  const lost = (await signIn('maryam@example.com')).answer.body;
-  const students = (token) => ask('/rest/v1/students?select=id&order=id', undefined, token);
-  const before = (await students(lost.access_token)).body;
-  assert.ok(before.length > 0);
-  const lessons = psql('select count(*) from public.recitations');
-  const people = (body) => ask('/functions/v1/manage-people', body, admin);
+// As in "Shut out one person, or a lost phone". The app sends these same requests.
+for (const [who, email, table, off, on] of [
+  ['a teacher', 'maryam@example.com', 'staff', () => ['PATCH', { is_active: false }], () => ['PATCH', { is_active: true }]],
+  ['a parent', 'parent11@example.com', 'guardians', () => ['DELETE'], (links) => ['POST', links]],
+]) {
+  test(`the lost phone of ${who} who is shut out and let in again stays out, and the new phone is in`, async () => {
+    const admin = (await signIn('admin@example.com')).answer.body.access_token;
+    const lost = (await signIn(email)).answer.body;
+    const students = (token) => ask('/rest/v1/students?select=id&order=id', undefined, token);
+    const before = (await students(lost.access_token)).body;
+    assert.ok(before.length > 0);
+    const records = () => psql('select md5(string_agg(r::text, $$ $$ order by id)) from public.recitations r') + psql('select * from public.staff order by profile_id') + psql('select * from public.guardians order by profile_id, student_id');
+    const saved = records();
 
-  const maryam = psql("select id from public.profiles where email = 'maryam@example.com'").trim();
-  const class_ids = psql(`select class_id from public.class_teachers where teacher_id = '${maryam}'`).trim().split('\n');
-  assert.equal((await people({ action: 'remove', person_id: maryam })).status, 200);
-  const isOut = async () => {
-    assert.deepEqual((await students(lost.access_token)).body, []);
-    assert.equal((await ask('/auth/v1/token?grant_type=refresh_token', { refresh_token: lost.refresh_token })).status, 400);
-  };
-  await isOut();
-
-  const details = { full_name: 'Maryam Example', email: 'maryam@example.com', phone: null };
-  assert.equal((await people({ action: 'add', details, staff: { display_name: 'Ustadha Maryam', is_admin: false, class_ids }, child_ids: [] })).status, 200);
-  await isOut();
-  const { answer } = await signIn('maryam@example.com');
-  assert.deepEqual((await students(answer.body.access_token)).body, before);
-  await isOut();
-  assert.equal(psql('select count(*) from public.recitations'), lessons);
-});
+    const rows = `/rest/v1/${table}?profile_id=eq.${lost.user.id}`;
+    const { body: links } = await ask(rows, undefined, admin);
+    const isOut = async () => {
+      assert.equal((await students(lost.access_token)).status, 401);
+      assert.equal((await ask('/auth/v1/token?grant_type=refresh_token', { refresh_token: lost.refresh_token })).status, 400);
+    };
+    for (const [method, body] of [off(links), on(links)]) {
+      assert.ok((await ask(method === 'POST' ? `/rest/v1/${table}` : rows, body, admin, method)).status < 300);
+      await isOut();
+    }
+    const { answer } = await signIn(email);
+    assert.deepEqual((await students(answer.body.access_token)).body, before);
+    await isOut();
+    assert.equal(records(), saved);
+  });
+}
 
 test('a backup that is put back has everything, and people can sign in', async () => {
   const before = everything();

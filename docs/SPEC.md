@@ -1237,7 +1237,7 @@ The pass that a phone shows with each request stays good for an hour, also when 
 
 A phone that shows nothing is not signed out. It can wait, renew its session for months, and see everything again once its owner is switched on again. For a lost phone that is a way back in. So whoever is switched off is signed out as well:
 
-- **"Works at the school now" is switched off:** every session of that person ends, and their phones go off the list for messages. Whoever is switched on again signs in with a new code. It counts for a teacher who is a parent here too: they sign in again and see their own children.
+- **"Works at the school now" is switched, off or on:** every session of that person ends, and their phones go off the list for messages. Whoever is switched on again signs in with a new code. That ends the sessions once more, because whoever has a lost phone may have signed in with it meanwhile. It counts for a teacher who is a parent here too: they sign in again and see their own children.
 - **Someone is taken off the staff,** or **a parent loses their last child here:** the same. With another child here, or while they work here, they stay signed in, because nothing was closed to them.
 - It does not matter how it is done: the database does it (migration 0023), so it also holds for a change in the dashboard.
 
@@ -1502,7 +1502,7 @@ Nothing on a screen, and nothing in the database. Five things are run on Muaz's 
 - **Never how many mistakes were counted,** because parents see the book, and **never why a student was away.** School grades are not in it either: the online school has them.
 - It only reads. It needs the secret key, as making the first admin does, and the key goes the same way: in a file that git ignores, deleted afterwards. So does the page, because every student's name is in it.
 
-**A lost phone.** An admin removes the login and adds the person again with the same email. Switching off "Works at the school now" is not enough: the phone stays signed in, and is back when the teacher is switched on again. The price is the teacher's name on the lessons recorded until then.
+**A lost phone.** For a teacher, an admin switches "Works at the school now" off and, once the email is safe, on again. For a parent, the admin unlinks the children and links them again. Every phone of that person is then signed out for good (section 21, "Switching someone off"), and nothing that they recorded changes.
 
 **Closing the app at once.** When somebody can see what they should not, one command takes the right to use the database away from everyone who comes through the API. Nobody gets or changes anything from that moment, also on a phone that is signed in. The records stay, and can still be printed. A second command gives it back. Both are in `docs/pilot/setup.md`.
 

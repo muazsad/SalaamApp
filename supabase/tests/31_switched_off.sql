@@ -41,7 +41,8 @@ select is(pg_temp.is_in(name), '0 signed in, 0 on the list', what) from (values
 ) as goes (name, what);
 select is(pg_temp.is_in('admin'), '1 signed in, 1 on the list', 'nobody else is');
 
--- Switched on again, they come in with a new code only.
+-- Switched on again, they come in with a new code only. Also when a phone signed in while they were switched off.
+insert into auth.sessions (id, user_id) values (gen_random_uuid(), pg_temp.id('teacher_b'));
 update public.staff set is_active = true where profile_id = pg_temp.id('teacher_b');
 select is(pg_temp.is_in('teacher_b'), '0 signed in, 0 on the list', 'switching someone on brings no phone back');
 insert into auth.sessions (id, user_id) values (gen_random_uuid(), pg_temp.id('teacher_b'));

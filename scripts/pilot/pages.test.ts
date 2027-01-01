@@ -34,7 +34,7 @@ test('the set-up guide names only what is in the app, where it is about the app'
   const guide = plain(readFileSync('docs/pilot/setup.md', 'utf8'));
   const parts = ['## 8. ', '## 10. ', '## Shut out one person'].map((title) => guide.slice(guide.indexOf(title)).split(/ ## | --- /)[0]);
   const words = parts.flatMap((part) => [...part.matchAll(/\*\*(.+?)\*\*/g)].flatMap(([, text]) => text.split(', ')));
-  const notInApp = ['2', 'Undo:', 'Check:', 'If no code comes:', 'Texting numbers:', 'Tried.', 'What it costs:', 'Not for a lost phone: "Works at the school now".'];
+  const notInApp = ['2', 'Undo:', 'Check:', 'If no code comes:', 'Texting numbers:', 'Tried.', 'Shut them out.', 'Do not go on before that.'];
   expect(words.length).toBeGreaterThan(20);
   expect(words.filter((one) => !notInApp.includes(one) && !isInApp(one))).toEqual([]);
 });

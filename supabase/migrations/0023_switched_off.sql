@@ -1,5 +1,6 @@
 -- Whoever is switched off is signed out on every phone ("Switching someone off" in section 21 of docs/SPEC.md).
 -- A phone that only sees nothing can wait, and is back when its owner is switched on again. Also when it was lost.
+-- Whoever is switched on again is signed out once more, because a lost phone may have signed in meanwhile.
 
 create function private.sign_out(p_profile uuid) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -11,7 +12,7 @@ begin
 end;
 $$;
 
-create function private.sign_out_former_staff() returns trigger
+create function private.sign_out_switched() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.sign_out(old.profile_id);
@@ -19,10 +20,10 @@ begin
 end;
 $$;
 
-create trigger sign_out_switched_off after update of is_active on public.staff
-for each row when (old.is_active and not new.is_active) execute function private.sign_out_former_staff();
+create trigger sign_out_switched after update of is_active on public.staff
+for each row when (old.is_active is distinct from new.is_active) execute function private.sign_out_switched();
 create trigger sign_out_taken_off after delete on public.staff
-for each row when (old.is_active) execute function private.sign_out_former_staff();
+for each row when (old.is_active) execute function private.sign_out_switched();
 
 -- A parent who has another child here, or who works here, goes on using the app.
 create function private.sign_out_former_parent() returns trigger
@@ -40,7 +41,7 @@ $$;
 create trigger sign_out_unlinked after delete or update of profile_id on public.guardians
 for each row execute function private.sign_out_former_parent();
 
-revoke execute on function private.sign_out(uuid), private.sign_out_former_staff(), private.sign_out_former_parent() from public;
+revoke execute on function private.sign_out(uuid), private.sign_out_switched(), private.sign_out_former_parent() from public;
 
 -- Those who were switched off before today.
 select private.sign_out(profile_id) from public.staff where not is_active;

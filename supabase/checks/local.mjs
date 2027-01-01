@@ -9,9 +9,9 @@ export const secretKey = status.SECRET_KEY;
 await reloadEmailTemplate(url);
 
 /** Calls the server the way a stranger can: with nothing but the app's public key. */
-export async function ask(path, body, token) {
+export async function ask(path, body, token, method = body ? 'POST' : 'GET') {
   const response = await fetch(`${url}${path}`, {
-    method: body ? 'POST' : 'GET',
+    method,
     headers: {
       apikey: status.PUBLISHABLE_KEY,
       'content-type': 'application/json',
@@ -19,7 +19,8 @@ export async function ask(path, body, token) {
     },
     body: body && JSON.stringify(body),
   });
-  return { status: response.status, body: await response.json() };
+  const text = await response.text();
+  return { status: response.status, body: text === '' ? null : JSON.parse(text) };
 }
 
 const inbox = async (path) => (await fetch(`${status.MAILPIT_URL}/api/v1/${path}`)).json();
@@ -37,8 +38,14 @@ export async function emailTo(address, after) {
 
 /** Signs in with an emailed code, as the app does. */
 export async function signIn(email) {
-  const asked = new Date(Date.now() - 1000);
-  const sent = await ask('/auth/v1/otp', { email, create_user: false });
+  const send = () => ask('/auth/v1/otp', { email, create_user: false });
+  let asked = new Date();
+  let sent = await send();
+  if (sent.status === 429) { // one address gets one email a second
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    asked = new Date();
+    sent = await send();
+  }
   if (sent.status !== 200) throw new Error(`No code was sent: ${JSON.stringify(sent.body)}`);
   const message = await emailTo(email, asked);
   const code = /\b\d{6}\b/.exec(message.Text)?.[0];

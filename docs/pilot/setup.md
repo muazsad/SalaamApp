@@ -383,13 +383,11 @@ npx supabase db query --remote=$REF "grant usage on schema public to public, ano
 
 An admin does this in the app, without you. For the phone of an admin, the other admin does it. **Tried.**
 
-1. **Manage**, **People**, the person, **Remove this login**, and **Remove the login**. From that moment the phone gets nothing any more, and it stays that way.
-2. The person changes the password of their email, or signs the lost phone out of it. The codes go there, so whoever has the phone could ask for a new one.
-3. For someone who should come back: **Add a teacher** or **Add a parent**, with the same email, and choose the classes or children again. On the new phone they type the email, tap **Send me a code**, and are in.
+1. **Shut them out.** **Manage**, **People**, the person. For a teacher: **Change the teaching**, **Works at the school now**, **No**, **Save the teaching**. For a parent who does not teach: **Change the children**, take every child off, **Save the children**. From that moment every phone of theirs is signed out, and gets nothing any more.
+2. The person changes the password of their email, or signs the lost phone out of it. The codes go there, so whoever has the phone could ask for a new one. **Do not go on before that.**
+3. For someone who should come back, undo step 1: **Yes** in place of **No**, or **Link children**. The lost phone stays out. On the new phone they type the email, tap **Send me a code**, and are in.
 
-**What it costs:** the lessons stay, but the teacher's name goes from the ones that they recorded until then. The app says so before it removes the login.
-
-**Not for a lost phone: "Works at the school now".** That is for a teacher who leaves, and it keeps the name. The phone sees nothing while it is off, but it stays signed in: when you switch it on again, the lost phone is back as well.
+Lessons, notes and names stay as they are. For someone who does not come back, step 1 is enough. **Remove this login** is for when the name, email and phone number should go as well.
 
 ---
 

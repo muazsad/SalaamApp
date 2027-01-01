@@ -505,7 +505,7 @@ const WAYS: [string, Way, Way][] = [
     (id) => sql(`insert into public.staff (profile_id, display_name) values ('${id}', 'Again'); insert into public.class_teachers (class_id, teacher_id) values ('${CLASS_2}', '${id}')`),
   ],
 ];
-test.each(WAYS)('a phone that was signed in stays out after its teacher was switched off and on again by %s', async (_by, off, on) => {
+test.each(WAYS)('a phone that was signed in stays out after its teacher was switched off and on again by %s', async (by, off, on) => {
   const id = people['the lost phone of a teacher of this class who was made inactive, and works here again'].id;
   const phones = await twoPhones('back');
   expect(await Promise.all(phones.map(seesChild))).toEqual([true, true]);
@@ -517,9 +517,10 @@ test.each(WAYS)('a phone that was signed in stays out after its teacher was swit
   expect(await Promise.all(phones.map(isIn))).toEqual([false, false]);
   expect(await canRenew(phones[0])).toBe(false);
 
+  // Whoever has the phone may also get the email with the code.
+  if (by !== 'taking them off the staff') phones.push(await signIn('wrong-back@example.com'));
   await on(id);
-  expect(await Promise.all(phones.map(isIn))).toEqual([false, false]);
-  expect(await Promise.all(phones.map(canRenew))).toEqual([false, false]);
+  for (const phone of phones) expect([await isIn(phone), await canRenew(phone)]).toEqual([false, false]);
   expect(await seesChild(await signIn('wrong-back@example.com'))).toBe(true); // with a new code
 });
 

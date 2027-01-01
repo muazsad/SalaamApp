@@ -184,7 +184,7 @@ $$, $$ values
   ('private.sign_lesson()', '', 'caller'),
   ('private.sign_out(uuid)', '', 'owner'),
   ('private.sign_out_former_parent()', '', 'owner'),
-  ('private.sign_out_former_staff()', '', 'owner'),
+  ('private.sign_out_switched()', '', 'owner'),
   ('private.stop_texts(text)', '', 'owner'),
   ('private.take_back_absence(uuid)', 'authenticated', 'owner'),
   ('private.text_is_true(texts,timestamp with time zone)', '', 'owner'),
