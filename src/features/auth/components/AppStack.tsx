@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -6,11 +6,15 @@ import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { TextLink } from '@/components/TextLink';
 import { Messages } from '@/features/messages/components/Messages';
+import { colors } from '@/theme';
 
 import { HOME_ROUTES } from '../homes';
 import { useAccess, useFollowUser, useSignOut } from '../hooks';
 import { lastView } from '../lastView';
 import { homeView, viewsFor } from '../rules';
+
+/** What shows for a moment while a screen opens. The router's own color is gray. */
+const ROUTER_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.paper } };
 
 /**
  * Every screen of the app, and who may open it. Opening any other screen leads to the sign-in or to
@@ -50,7 +54,7 @@ export function AppStack() {
   const home = homeView(views, lastView.read());
   const homeRoute = home === null ? 'index' : HOME_ROUTES[home];
   return (
-    <>
+    <ThemeProvider value={ROUTER_THEME}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={signedIn} redirectTo="sign-in">
           <Stack.Protected guard={home === null} redirectTo={homeRoute}>
@@ -71,6 +75,6 @@ export function AppStack() {
         </Stack.Protected>
       </Stack>
       {signedIn && access.me && <Messages />}
-    </>
+    </ThemeProvider>
   );
 }
