@@ -1,0 +1,212 @@
+[
+ {
+  "name": "privacy-policy",
+  "width": 390,
+  "size": 100,
+  "wide": 390,
+  "view": 390,
+  "high": 9389,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "privacy-policy",
+  "width": 320,
+  "size": 100,
+  "wide": 320,
+  "view": 320,
+  "high": 11286,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "privacy-policy",
+  "width": 320,
+  "size": 200,
+  "wide": 320,
+  "view": 320,
+  "high": 52293,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   96,
+   102.375
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "privacy-policy",
+  "width": 1000,
+  "size": 100,
+  "wide": 1000,
+  "view": 1000,
+  "high": 6676,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "texting-terms",
+  "width": 390,
+  "size": 100,
+  "wide": 390,
+  "view": 390,
+  "high": 3526,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "texting-terms",
+  "width": 320,
+  "size": 100,
+  "wide": 320,
+  "view": 320,
+  "high": 4035,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "texting-terms",
+  "width": 320,
+  "size": 200,
+  "wide": 320,
+  "view": 320,
+  "high": 16095,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   96,
+   102.375
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "texting-terms",
+  "width": 1000,
+  "size": 100,
+  "wide": 1000,
+  "view": 1000,
+  "high": 2610,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "delete-account",
+  "width": 390,
+  "size": 100,
+  "wide": 390,
+  "view": 390,
+  "high": 2982,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "delete-account",
+  "width": 320,
+  "size": 100,
+  "wide": 320,
+  "view": 320,
+  "high": 3489,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "delete-account",
+  "width": 320,
+  "size": 200,
+  "wide": 320,
+  "view": 320,
+  "high": 16357,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   96,
+   96
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "name": "delete-account",
+  "width": 1000,
+  "size": 100,
+  "wide": 1000,
+  "view": 1000,
+  "high": 2124,
+  "fonts": "Markazi Text700loaded Readex Pro400loaded Readex Pro600loaded",
+  "small": [
+   48,
+   48
+  ],
+  "cut": [],
+  "outside": []
+ },
+ {
+  "at": "privacy-policy",
+  "title": "ControlPad",
+  "text": "Test site: made-up data, do not enter real names\nTry ControlPad\nLook around and change anything you like. Everyone shares this made-up school, and it starts again every night.\nTry as teacher\nTry as parent\nTry as admin",
+  "outside": []
+ },
+ {
+  "at": "privacy-policy.html",
+  "title": "ControlPad",
+  "text": "Test site: made-up data, do not enter real names\nTry ControlPad\nLook around and change anything you like. Everyone shares this made-up school, and it starts again every night.\nTry as teacher\nTry as parent\nTry as admin",
+  "outside": []
+ },
+ {
+  "at": "delete-account",
+  "title": "ControlPad",
+  "text": "Test site: made-up data, do not enter real names\nTry ControlPad\nLook around and change anything you like. Everyone shares this made-up school, and it starts again every night.\nTry as teacher\nTry as parent\nTry as admin",
+  "outside": []
+ },
+ {
+  "at": "controlpad/texting-terms",
+  "title": "ControlPad",
+  "text": "Test site: made-up data, do not enter real names\nTry ControlPad\nLook around and change anything you like. Everyone shares this made-up school, and it starts again every night.\nTry as teacher\nTry as parent\nTry as admin",
+  "outside": []
+ },
+ {
+  "at": "docs/paperwork/pages/privacy-policy.html",
+  "title": "ControlPad",
+  "text": "Test site: made-up data, do not enter real names\nTry ControlPad\nLook around and change anything you like. Everyone shares this made-up school, and it starts again every night.\nTry as teacher\nTry as parent\nTry as admin",
+  "outside": []
+ }
+]
