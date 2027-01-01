@@ -435,9 +435,11 @@ Green, yellow and red are only ever used for results.
 - **Icons** are our own, drawn with the same round line as the thread. The account is a word, not an icon.
 - **The app icon** is a string of three beads in white on `thread`, two filled and the next one hollow, like a lesson that goes on tomorrow. The opening screen shows the same string in `thread` on white. `assets/images/icon.svg` is the drawing.
 - No gradients, glows, emoji or decorative Arabic text.
-- Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening.
+- Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening. In the calendar, where seven days share a line, a day on a phone of 320 points is 45 wide.
 - A word always goes with a colour, so nothing depends on seeing colour.
-- Text follows the phone's text size setting. Titles and names grow by as many points as the body text does, not by as many times. Screens scroll rather than cut text off. With large text, what stood side by side goes under each other, and beads on a thread take fewer to a line.
+- Text follows the phone's text size setting. Titles and names grow by as many points as the body text does, not by as many times. Screens scroll rather than cut text off. With large text, what stood side by side goes under each other, and beads on a thread take fewer to a line. What stays in view around a list, such as the title and the button of a sheet, then scrolls along with it.
+- A word is never broken in the middle. A text with a word that is too long for its line gets smaller until the word fits. Only an email address may go on to the next line.
+- The words in the bar at the bottom stop growing where two of them no longer fit beside each other, at about one and a half times their size on the smallest phone. So the bar takes two lines at most, and never half of the screen.
 - Every icon and mark has a screen reader label, such as "Yusuf, sabaq, not recorded".
 - Use the student's name or "the student", never "he" or "she".
 - Light theme only.
@@ -484,6 +486,7 @@ supabase/
     _shared/              describe.ts (wording), surah-names.ts, dates.ts, messages.ts and people.ts, used by the app as well
     send-messages/  manage-people/  delete-my-account/
 scripts/                  build-quran-index.mjs, create-first-admin.mjs
+.maestro/                 the whole-app flows (section 10)
 docs/                     SPEC.md, screens/
 CLAUDE.md
 ```
@@ -694,6 +697,12 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 1. A teacher signs in, records a sabaq, and sees that part marked as done and the next part open.
 2. A parent signs in, sees that record without a mistake count, and opens the day before.
 3. A teacher marks a student absent, then corrects it.
+
+The flows are in `.maestro/`, and `npm run app:test` runs all three. They press through the web version of the app in Chrome, as a teacher and a parent would, with real codes from the local test inbox and the local database behind it. GitHub runs them on every pull request.
+
+- **The same every time.** Each run starts again from the made-up school, with one difference: every day is a school day that began at midnight, for every student. So the flows find the same on a Friday and at night.
+- **Words first.** A flow finds things by the words on the screen, or by what a screen reader says. It gets a label of its own only where neither will do, and so far none has been needed.
+- **Not covered:** the iPhone and Android apps themselves. That means their keyboards, scrolling and back button, real push messages, and a session kept on the phone. The window is wider and much taller than a phone, because Maestro cannot scroll the app's lists in a browser. Sizes are tested apart from this. Before a release, go through the same three flows by hand on one iPhone and one Android phone.
 
 ---
 

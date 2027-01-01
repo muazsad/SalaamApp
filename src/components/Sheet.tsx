@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
-import { useStacked } from '@/components/useStacked';
+import { useOneScroll } from '@/components/useStacked';
 import { testSite } from '@/features/test-site';
 import { colors, spacing, touch } from '@/theme';
 
@@ -12,7 +12,7 @@ type Props = PropsWithChildren<{
   title: string;
   onClose: () => void;
   onShow?: () => void;
-  /** Stays in view under the scrolling part, such as a Done button. */
+  /** Stays in view under the scrolling part, such as a Done button. With large text it comes after it. */
   footer?: ReactNode;
 }>;
 
@@ -24,22 +24,25 @@ export const SheetWatcher = createContext<(isOpen: boolean) => void>(() => {});
 
 /** A page that slides over the screen for one question, and gives the screen back unchanged. */
 export function Sheet({ title, onClose, onShow, footer, children }: Props) {
-  const stacked = useStacked();
+  const oneScroll = useOneScroll(); // then only the way out stays at the top
   const tell = use(SheetWatcher);
   useLayoutEffect(() => {
     tell(true);
     return () => tell(false);
   }, [tell]);
+  const heading = (
+    <AppText variant="name" accessibilityRole="header" style={!oneScroll && styles.middle}>
+      {title}
+    </AppText>
+  );
   return (
     <Modal animationType="slide" onRequestClose={onClose} onShow={onShow}>
       {testSite && <testSite.Banner />}
       <SafeAreaProvider>
         <SafeAreaView style={styles.screen}>
           <View style={styles.header}>
-            {!stacked && <View style={styles.side} />}
-            <AppText variant="name" accessibilityRole="header" style={[styles.title, stacked ? styles.start : styles.middle]}>
-              {title}
-            </AppText>
+            <View style={styles.side} />
+            {oneScroll ? <View style={styles.middle} /> : heading}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close"
@@ -48,10 +51,16 @@ export function Sheet({ title, onClose, onShow, footer, children }: Props) {
               <Icon name="close" color={colors.thread} />
             </Pressable>
           </View>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[styles.content, oneScroll && styles.underClose]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag">
+            {oneScroll && heading}
             {children}
+            {oneScroll && footer}
           </ScrollView>
-          {footer !== undefined && <View style={styles.footer}>{footer}</View>}
+          {footer !== undefined && !oneScroll && <View style={styles.footer}>{footer}</View>}
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
@@ -61,13 +70,12 @@ export function Sheet({ title, onClose, onShow, footer, children }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   header: { flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1 },
-  start: { paddingLeft: spacing.l },
-  middle: { textAlign: 'center' },
+  middle: { flex: 1, textAlign: 'center' },
   side: { minWidth: touch.target + spacing.m },
   close: { minHeight: touch.target + spacing.s, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
   content: { padding: spacing.l, gap: spacing.l },
+  underClose: { paddingTop: 0 },
   footer: { padding: spacing.l, borderTopWidth: 1, borderColor: colors.wash },
   pressed: { opacity: 0.7 },
 });

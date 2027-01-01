@@ -1,0 +1,38 @@
+# A teacher marks a student absent, then corrects it.
+url: http://localhost:8090
+name: 3-teacher-corrects-an-absence
+---
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      EMAIL: maryam@example.com
+- assertVisible: Today's class
+- tapOn: Take attendance
+
+# Everyone starts as present. One tap is late, and two are absent.
+- tapOn:
+    id: Asma Example, Present
+- tapOn:
+    id: Asma Example, Late
+- assertVisible:
+    id: Asma Example, Absent
+- tapOn: Save attendance
+- assertVisible: Not here \(1\)
+- assertVisible:
+    id: Asma Example, Absent\. Parents will be told at .*
+
+# The student is here after all. The line with the count opens the attendance again.
+- tapOn: "Class 2: 9 of 10 here"
+- tapOn:
+    id: Asma Example, Absent
+- tapOn:
+    id: Asma Example, Excused
+- assertVisible:
+    id: Asma Example, Present
+- tapOn: Save attendance
+- assertVisible: "Class 2: 10 of 10 here"
+- assertVisible:
+    id: Asma Example, sabaq, not recorded, .*
+- assertNotVisible: Not here.*
+- assertNotVisible:
+    id: Asma Example, Absent.*
