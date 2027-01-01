@@ -113,7 +113,11 @@ const tidy = () =>
        delete from public.times_away where left_on = '2026-01-05';
        delete from public.earlier_days where until = '2026-01-05';`);
 
+/** The hourly clean-up waits. At 37 minutes past the hour it would empty the list of sign-ins that a test below looks at. */
+const cleanUp = (active: boolean) => sql(`select cron.alter_job(jobid, active := ${active}) from cron.job where jobname = 'forget-old-sign-ins'`);
+
 beforeAll(async () => {
+  cleanUp(false);
   tidy();
   // Rows about the child in the tables that the made-up school leaves empty.
   sql(`insert into public.absence_reports (id, student_id, first_day, last_day, reason, reported_by)
@@ -184,7 +188,10 @@ beforeAll(async () => {
   }
 }, 60_000);
 
-afterAll(() => void tidy());
+afterAll(() => {
+  cleanUp(true);
+  tidy();
+});
 
 // Tables --------------------------------------------------------------------------------------------
 

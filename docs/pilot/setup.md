@@ -1,0 +1,431 @@
+# Set up the school's own database
+
+**For Muaz.** From nothing to the first admin signing in, and then the school's people. Each step says what to paste, what you should see, and how to undo it.
+
+Every command marked **Tried** ran on January 1, 2027, on an empty database on a computer, as it is written here. **Not tried** means that it needs the real, hosted project, which does not exist yet.
+
+## Before you start
+
+- **It costs $25 a month,** charged when you switch the organization to Pro (step 1). Nothing else here costs money for a trial of one class.
+- **It is long:** eleven steps. Steps 1 to 6 go together. After that you can stop after any step.
+- **Hard to undo:** the region in step 1, because moving it means moving everything. And step 10, because from then on real names are in it.
+- **Decide first who will see real records.** Whoever has the Supabase login can read all of them. See [what is missing](what-is-missing.md).
+- **Keep it apart from the test site.** Never use `controlpad-test`, `salaamapp-test` or anything of the old website for this.
+
+You need a Mac with [Node](https://nodejs.org) 22.13 or later, a password manager, and for step 9 Docker Desktop.
+
+### Three rules for secrets
+
+1. A secret never goes in a chat, an email, a command or a file that git knows.
+2. Each goes only where this table says.
+3. If one has been seen, make a new one and delete the old one. That takes a minute in the same place.
+
+| Secret | Where it goes | Where it never goes |
+|---|---|---|
+| Database password (step 1) | Your password manager. The commands here use your Supabase login instead. If one asks for it all the same, paste it there. | After `--password`, because the Terminal remembers what you type |
+| Supabase login of the terminal (step 2) | `npx supabase login` keeps it in your Mac's keychain | |
+| App password of the email account (step 4) | The Supabase dashboard, in the SMTP form | The code |
+| Secret key (step 6) | The file `.env.admin.local`, which git ignores. Delete the file afterwards. | The website, the app, a phone |
+| Keys for messages to phones (later) | The dashboard, under Edge Functions and Vault | |
+
+The project's address and its **publishable** key are public. They are in the website that everyone loads.
+
+---
+
+## 1. Make the project
+
+**Not tried: dashboard.**
+
+1. Open <https://supabase.com/dashboard> and choose **New organization**. Name it after the school, and choose the **Pro** plan. *This is where the $25 a month starts.*
+2. In it, make a new project: name `controlpad-school`, region **East US (us-east-1)**. Let it make the database password, and save that in your password manager.
+3. Leave "Automatically expose new tables" off if it asks. The app's own files open what has to be open.
+
+**Why a new organization:** a plan counts for all projects in an organization. The free test project stays free in the one it is in.
+
+**Why Pro:** a free project stops after a week without use, such as a school holiday, and has no backups.
+
+**You should see** the project's page, with its status healthy. The 20 letters in the address bar after `/project/` are its **reference**.
+
+**Undo:** Project Settings, General, Delete project. Then set the organization back to Free, or the $25 goes on.
+
+## 2. Get the code, and say which project you mean
+
+Use a folder of its own, so that nothing of the local or test version gets mixed in. **Tried.**
+
+```sh
+git clone https://github.com/muazsad/SalaamApp.git ~/controlpad-school && cd ~/controlpad-school && npm ci
+```
+
+**Not tried:** this opens your browser to sign in.
+
+```sh
+npx supabase login
+```
+
+Put the project's reference in place of the letters. **Do this again in every new Terminal window.**
+
+```sh
+cd ~/controlpad-school && export REF=abcdefghijklmnopqrst
+```
+
+**Check:** this has to show `controlpad-school` next to those letters, and not `controlpad-test`.
+
+```sh
+npx supabase projects list
+```
+
+Every command below names the project with `--remote=$REF`. If you forget the line above, they stop and change nothing. Never run `npx supabase link`, and never `db reset` with `--remote`: that one **empties the school's database**.
+
+## 3. Make the tables
+
+Look first. It lists the files and changes nothing. **Tried** on an empty database.
+
+```sh
+npx supabase db push --remote=$REF --dry-run
+```
+
+Then do it, and answer `y`:
+
+```sh
+npx supabase db push --remote=$REF
+```
+
+**You should see** `Applying migration 0001_initial.sql...`, one line for each file, and then `Finished supabase db push.` Never add `--include-seed`: that loads the made-up school.
+
+**Check:** both columns have the same numbers, down to the last one.
+
+```sh
+npx supabase migration list --remote=$REF
+```
+
+**If it stops halfway:** read the last lines, and run the same command again. It goes on where it stopped.
+
+**Undo:** the database is still empty, so delete the project and start again at step 1.
+
+## 4. Sign-in and its emails
+
+People sign in with a 6-digit code by email. Supabase's own email service is only for trying things out: it sends **2 emails an hour, and only to members of your Supabase team**, on every plan. So the school needs a service of its own.
+
+**Simplest for a trial: a new Gmail account, used for nothing else.** It needs no website address of the school. It can send 500 emails a day. Use a new one, because whoever has its app password can read its mail.
+
+1. The school makes the account, such as `schoolname.app@gmail.com`, and turns on **2-Step Verification**.
+2. Make an app password for it at <https://myaccount.google.com/apppasswords>. It is 16 letters, and is shown once.
+3. In the Supabase dashboard, open **Authentication**, then the email settings, and turn on **custom SMTP**:
+
+| Field | Value |
+|---|---|
+| Sender email | the new Gmail address |
+| Sender name | the school's name |
+| Host | `smtp.gmail.com` |
+| Port | `465` |
+| Username | the new Gmail address |
+| Password | the app password, without spaces |
+
+**When the school has its own web address,** use a service such as Resend instead, before the app goes to everyone. Its free plan sends 100 emails a day. The service you use has to be named in the privacy policy.
+
+**Then send the sign-in settings,** with one command. It shows each change and asks before it writes. **Tried** against a stand-in, to see exactly what it sends: new accounts off, and the email with the code.
+
+```sh
+npx supabase config push --workdir supabase/real --remote=$REF
+```
+
+**You should see** a list that has `auth.enable_signup` with `local: false` in it, and both email templates. Answer `y`. Never leave out `--workdir supabase/real`: without it, you send the settings of your own computer.
+
+**Check:** run it again. It should find nothing to change.
+
+**How many codes can go out:**
+
+- **30 an hour** for the whole school, from the moment you save the SMTP form. That is enough for one class. Before an evening where more people sign in, raise it in the dashboard under Authentication, Rate Limits.
+- **30 requests in 5 minutes from one Wi-Fi.** In a room full of parents, let them sign in a few at a time, or over their own mobile data.
+- **One a minute** for each person.
+
+**Undo:** turn custom SMTP off again, and delete the app password in the Google account.
+
+## 5. The two server functions
+
+They let an admin add and remove people, and let people delete their own account.
+
+```sh
+npx supabase functions deploy manage-people delete-my-account --use-api --remote=$REF
+```
+
+**Tried** against a stand-in: it sends the right files and needs no Docker. **Not tried:** that they start there. They do on the test project.
+
+**Check:** both are listed as active.
+
+```sh
+npx supabase functions list --remote=$REF
+```
+
+**Leave out `send-messages`.** Messages need the phone app ([later](#later-messages-to-phones)). Without it nothing can be sent by mistake.
+
+**Undo:** `npx supabase functions delete manage-people --remote=$REF`
+
+## 6. The first admin
+
+Who should it be? Someone from the school who will really do it. Muaz can be added as a second admin, or not at all.
+
+**Make a file for the secret key.** This opens it in TextEdit:
+
+```sh
+printf "SUPABASE_URL=https://$REF.supabase.co\nSUPABASE_SECRET_KEY=\n" > .env.admin.local && chmod 600 .env.admin.local && open -e .env.admin.local
+```
+
+In the dashboard, open **Settings, API Keys**, and copy the **secret** key, which starts with `sb_secret_`. Paste it right after `SUPABASE_SECRET_KEY=`, save, and close.
+
+**Make the admin.** Change the four values, and read the email twice. **Tried.**
+
+```sh
+node --env-file=.env.admin.local scripts/create-first-admin.mjs --email "name@example.com" --name "Full Name" --display-name "Ustadha Salma" --school "Salaam Institute"
+```
+
+**You should see** `Done. name@example.com can now sign in to the app with a code sent to that address.`
+
+**Check the whole set-up so far.** It only reads. **Tried.**
+
+```sh
+npx supabase db query --remote=$REF --read-only -f supabase/real/check.sql
+```
+
+**You should see** `yes` in front of every line, and "Messages to phones: off". A `NO` says what is not right yet.
+
+**Then delete the key from your computer:**
+
+```sh
+rm .env.admin.local
+```
+
+**Undo, such as after a wrong email:** this takes the admin and the school's name away again, so that you can run the script once more. It refuses as soon as there is a second person, or anything else in the school, such as a class or a break. **Tried.**
+
+```sh
+npx supabase db query --remote=$REF -f supabase/real/remove-first-admin.sql
+```
+
+## 7. The website
+
+The app in a browser, for this database. It is not the test site: there is no banner, and nobody can sign in without a code.
+
+**Where:** your Vercel account, as a project of its own. Vercel's free plan is for "personal or non-commercial use". If anyone is paid for this app, or if you are not sure that a school counts, use Vercel Pro ($20 a month) or ask them first.
+
+Copy the **publishable** key from the same page as before. Choose a name for the address. All of these are public.
+
+```sh
+export KEY=sb_publishable_xxx NAME=controlpad-school
+```
+
+**Make it. Tried** with the local database. It first looks whether the key belongs to the project and whether strangers are kept out, and stops if not.
+
+```sh
+npm run real-site:build -- --url https://$REF.supabase.co --key $KEY --site https://$NAME.vercel.app
+```
+
+**You should see** `Done. The website for https://….supabase.co is in dist-real/. It is not published yet.`
+
+**Publish it. Not tried.**
+
+```sh
+npx vercel login
+```
+```sh
+npx vercel deploy dist-real --prod --project $NAME
+```
+
+**Check:** open the address on your phone. There is the sign-in, without "Test site" and without "Try as teacher". If Vercel gave you another address because the name was taken, set `NAME` to it and do both commands again: the address is also in the invitations.
+
+**After every change to the app** that you have merged into `main`:
+
+```sh
+git pull && npm ci && npx supabase db push --remote=$REF && npx supabase functions deploy manage-people delete-my-account --use-api --remote=$REF
+```
+
+Then make and publish the website as above.
+
+**Undo. Not tried:** in the Vercel dashboard, open the project and choose **Instant Rollback** on the production tile. On the free plan that goes one version back. From then on a new version does not go live by itself: after you publish it, choose **Manage** on the same tile, pick the new one, and **Confirm**. To take the site away, delete the project in the Vercel dashboard. The records are not in it.
+
+## 8. The admin signs in, and sets the school
+
+1. Open the site on a phone. Type the email, and tap **Send me a code**.
+2. The code comes from the new email account. Look in the spam folder the first time.
+3. Open **Manage**, then **School**. Set the name, the **School days**, and **The school starts at**.
+4. Set **Minutes before parents are told of an absence** to **2**. *Only while there are no messages to phones:* the class list then soon says "Not reached, please call" next to an absent student, which is true. Before any parents are added it says "No parent to alert", and the school calls all the same. With 60 it would promise for an hour that parents will be told.
+5. Tap **Save the settings**.
+
+**Undo:** change it there again.
+
+**If no code comes:** look at Authentication, Logs in the dashboard. "Email address not authorized" means that custom SMTP is not on. Something about the username or password means a wrong app password.
+
+## 9. Practice a backup, while nobody is in it yet
+
+Supabase Pro makes a backup every day and keeps 7 days. A backup that nobody has ever put back is only a hope, so do it twice now.
+
+**First, on your own computer. Tried** with the made-up school: every table came back the same, and people could sign in. Open Docker Desktop, then:
+
+```sh
+npx supabase db dump --remote=$REF --data-only --schema public,auth -f backup.sql
+```
+```sh
+npx supabase start
+```
+
+*This empties the database on your computer, not the school's:*
+
+```sh
+npx supabase db reset --no-seed
+```
+```sh
+docker exec -i supabase_db_controlpad psql -U postgres -q -1 -v ON_ERROR_STOP=1 < backup.sql
+```
+
+**Check:** this shows the school's name and one admin.
+
+```sh
+npx supabase db query "select school_name, (select count(*) from public.staff) as staff from public.school_settings"
+```
+
+Then delete the copy, and stop the local database:
+
+```sh
+rm backup.sql && npx supabase stop --no-backup
+```
+
+**Once there are real students, never do this on your own computer.** Their records would be on it.
+
+**Second, in the dashboard, on the day after step 3. Not tried.** Open **Database, Backups**, and restore the newest one. The site does not work while it runs. Afterwards sign in, and run the check of step 6. Do this before step 10, because a restore **throws away everything that came after the backup**.
+
+**For more safety later:** Supabase sells backups to the minute (Point-in-Time Recovery). For one class next to a paper book you do not need it.
+
+## 10. The school's people
+
+*From here on, real names are in it.* Do it on a computer or a phone, as the admin, in this order. Each part needs the one before it.
+
+| | In the app | Good to know | Undo |
+|---|---|---|---|
+| 1 | **Manage, Classes, Add a class** | Start with the one class of the trial. | A class can be renamed, not deleted. An empty one does no harm. |
+| 2 | **Manage, People, Add a teacher** | Email, and the **Name that parents see**. Choose the class. "Admin too" makes a second admin: have two, so that nobody is locked out. | Open the person, **Remove this login** |
+| 3 | **Manage, Students, Add a student** | Name and class. No birth date, photo or address: the app has no place for them. | **Delete for good**, which asks twice and removes every record |
+| 4 | **Manage, Schedules** | Only if some students come on fewer days, or later. | **Delete the schedule** |
+| 5 | **Manage, School breaks, Add a break** | Holidays, so that early warnings do not count them. | **Delete the break** |
+| 6 | **Students**, a name, **Set up** | The teacher does this with the book open: **Lines on a page of the student's mushaf**, **Current juz**, **Finished juz**. | **Change the set-up** |
+| 7 | **Manage, People, Add a parent** | Email, and their children. Wait with this until the school has approved the privacy policy. | **Remove this login** |
+| 8 | On that person, **Share invitation** | It has the address and the email to sign in with. | |
+
+**Texting numbers:** leave the phone number and the agreement to texts empty for now.
+
+**Check:** sign in as the teacher on their own phone. They see one class. Sign in as one parent. They see only their own children.
+
+## 11. The last look
+
+```sh
+npx supabase db query --remote=$REF --read-only -f supabase/real/check.sql
+```
+
+Every line says `yes`. Then print the [four pages](README.md), fill in the gaps, and begin.
+
+---
+
+# While it runs
+
+## What the database does by itself
+
+These are planned by step 3, and need nothing from you. The check above says whether they are there.
+
+| When | What |
+|---|---|
+| Every hour | Deletes old messages and old sign-ins, and everything about logins that are gone |
+| Every night | Clears its own log |
+| Every minute | Would start the sender of messages. Until the last part of this page is done, it does nothing. |
+
+There is **no nightly reset**. That is only on the test site.
+
+## Print the records
+
+For the days when the school needs its records on paper. It makes a page with every lesson and where each student goes on. **Tried** with the made-up school.
+
+Make `.env.admin.local` again as in step 6. Then, for the last seven days:
+
+```sh
+npm run records
+```
+
+Or for days that you choose:
+
+```sh
+npm run records -- --from 2027-01-04 --to 2027-01-08
+```
+
+**You should see** how many lessons it found, and the name of the file. Open it in a browser and print it. Then delete both, because one has every student's name in it and the other opens everything:
+
+```sh
+rm -r records .env.admin.local
+```
+
+This works as long as Supabase does, also when the website or the sign-in does not.
+
+## Close the app for everyone, at once
+
+If someone can see what they should not. From that moment nobody gets or changes anything, also not on a phone that is signed in. The records stay as they are, and can still be printed. **Tried.**
+
+```sh
+npx supabase db query --remote=$REF "revoke usage on schema public from public, anon, authenticated"
+```
+
+**Check:** the look of step 11 says "The app is open to the school: closed for everyone". In the app, nothing loads any more.
+
+**Open it again:**
+
+```sh
+npx supabase db query --remote=$REF "grant usage on schema public to public, anon, authenticated"
+```
+
+**Only you can do this,** because it takes the Supabase login. If you cannot be reached, the school has the next part, and the book. If that is not enough, invite a second person to the Supabase organization. That person can then read every record too, so the school should agree to it.
+
+## Shut out one person, or a lost phone
+
+An admin does this in the app, without you. For the phone of an admin, the other admin does it. **Tried.**
+
+1. **Manage**, **People**, the person, **Remove this login**, and **Remove the login**. From that moment the phone gets nothing any more, and it stays that way.
+2. The person changes the password of their email, or signs the lost phone out of it. The codes go there, so whoever has the phone could ask for a new one.
+3. For someone who should come back: **Add a teacher** or **Add a parent**, with the same email, and choose the classes or children again. On the new phone they type the email, tap **Send me a code**, and are in.
+
+**What it costs:** the lessons stay, but the teacher's name goes from the ones that they recorded until then. The app says so before it removes the login.
+
+**Not for a lost phone: "Works at the school now".** That is for a teacher who leaves, and it keeps the name. The phone sees nothing while it is off, but it stays signed in: when you switch it on again, the lost phone is back as well.
+
+---
+
+# Later: messages to phones
+
+Not for a trial in the browser. A browser cannot get them. They need the phone app, with an Expo project and both stores' accounts: see [what is missing](what-is-missing.md). In this order:
+
+1. **Empty the queue first.** Messages have been waiting there since the trial began, and parents would get old ones.
+
+   ```sh
+   npx supabase db query --remote=$REF "delete from public.messages where sent_at is null"
+   ```
+2. Do the three things in [README.md](../../README.md), under "Messages need three things more": where the messages go, the key `EXPO_ACCESS_TOKEN`, and the key named `cron` in Vault.
+3. Send the function: `npx supabase functions deploy send-messages --use-api --remote=$REF`
+4. In the app, set **Minutes before parents are told of an absence** back to **60**.
+5. Try it with one student whose parents know about it.
+
+# Later: texts
+
+`[TEXTING: this part is written when texting is built. It stays switched off until the school's number is approved.]`
+
+---
+
+# Where the numbers come from
+
+Official pages, read on January 1, 2027. Some were copies saved in the days before, and say so here. Look again before you rely on one.
+
+| What | Page |
+|---|---|
+| 2 emails an hour, team members only, 30 an hour after your own SMTP | [Supabase, SMTP](https://supabase.com/docs/guides/auth/auth-smtp) (copy of December 31) |
+| One code a minute, 30 requests in 5 minutes | [Supabase, rate limits](https://supabase.com/docs/guides/auth/rate-limits) |
+| $25 a month, and what Free leaves out | [Supabase, pricing](https://supabase.com/pricing) |
+| Free projects stay free in an organization of their own | [Supabase, free projects after an upgrade](https://supabase.com/docs/guides/troubleshooting/keeping-free-projects-after-pro-upgrade-Kf9Xm2) (copy of December 31) |
+| Backups: every day, kept 7 days, the project is away during a restore | [Supabase, backups](https://supabase.com/docs/guides/platform/backups) (copy of December 31) |
+| Gmail: 500 emails a day | [Google, sending limits](https://support.google.com/mail/answer/22839) (copy of December 19) |
+| App passwords need 2-Step Verification, and end when the password changes | [Google, app passwords](https://support.google.com/accounts/answer/185833) (copy of December 23). Google calls them "not recommended" for most uses, which is one more reason for an account of its own. |
+| Resend: 100 emails a day for free | [Resend, limits](https://www.resend.com/docs/knowledge-base/account-quotas-and-limits) (copy of October 28) |
+| Going back to an earlier version of the website | [Vercel, Instant Rollback](https://vercel.com/docs/instant-rollback) |
+| Free plan only for "personal or non-commercial use" | [Vercel, terms](https://vercel.com/terms), section 4 (copy of December 31) |
