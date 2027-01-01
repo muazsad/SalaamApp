@@ -92,7 +92,7 @@ Paste these in, with the blanks filled. Keep the square brackets around student 
 
 **Description**
 
-> Messages are sent by [SCHOOL TO FILL IN: full legal name] (Salaam Institute), a school in Springfield, Massachusetts, to parents and guardians who signed the texting section of the school's enrollment form. Messages give the day's record of their child's Quran lessons and tell them when their child is marked absent.
+> Messages are sent by [SCHOOL TO FILL IN: full legal name] (Salaam Institute), a school in Springfield, Massachusetts, to parents and guardians who signed the texting section of the school's enrollment form. Messages tell them when their child is marked absent, and give the day's record of their child's Quran lessons. [SCHOOL TO CONFIRM: the day's record]
 
 **How people sign up**
 
@@ -100,15 +100,15 @@ Paste these in, with the blanks filled. Keep the square brackets around student 
 
 **Sample messages** (tick "includes phone numbers", not "includes links")
 
-> Salaam Institute: [Student name], Wednesday, January 6. Sabaq: [passage]. Good. Sabaq para: [pages]. Passed with mistakes. Dhor 1: [portion]. To repeat. [Teacher name]: [note]. Reply STOP to opt out.
+> Salaam Institute: [Student name], Wednesday 6 January. Sabaq: [passage]. Good. Sabaq para: [pages]. Passed with mistakes. Dhor 1: [portion]. To repeat. [Teacher name]: [note]. Reply STOP to opt out.
 
-> Salaam Institute: [Student name] is absent today. If you think this is a mistake, please contact the school at [SCHOOL TO FILL IN: phone number]. Reply STOP to opt out.
+> Salaam Institute: [Student name] is absent today. If you think this is a mistake, please contact the school. Reply STOP to opt out.
 
 > Salaam Institute: [Student name] is at school. Arrived late today.
 
 **Confirmation text**
 
-> Salaam Institute: You're signed up for texts about your child's lessons and absences. Message frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to cancel.
+> Salaam Institute: You're signed up for texts about your child's school day, such as absences. Message frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to cancel.
 
 **Reply to HELP**
 

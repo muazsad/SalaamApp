@@ -38,11 +38,12 @@ Both ways delete the same things:
 - The link between you and your children, or between you and your classes
 - Your phone from the list of phones that get messages
 - The messages we sent you, and which announcements you have read
-- The date you agreed to texts. We do not text you any more. [NOT BUILT YET: texting]
+- The record that you agreed to texts. We do not text you any more. [NOT SWITCHED ON YET: texting]
 - The list of when you signed in, within about an hour
 
 ## What the school keeps
 
+- **Your phone number, if you replied STOP to a text:** only the number and the day, without your name, so that we never text it again. Text **START** from that phone to take it off. [NOT SWITCHED ON YET: texting]
 - **Your children's records:** attendance, lessons, grades and reported absences stay with the school, and the other parent can still see them. We keep them for as long as our [privacy policy](privacy-policy.md) says. To ask about deleting a child's record, contact the school in the same way.
 - **What you wrote about an absence:** the days and the reason stay with the child's record, without your name.
 - **If you are a teacher or an admin:** the lessons, notes, attendance and grades that you entered, the absences you decided about, and the announcements you wrote stay, without your name. Messages that parents already got can still name you, until they are deleted after 30 days. [SCHOOL TO CONFIRM: 30 days]
@@ -52,4 +53,4 @@ Copies of what was deleted stay in backups, and in the technical records of the 
 
 ## If you only want less
 
-You do not have to delete your account to stop messages. Turn off notifications in your phone's settings, or reply **STOP** to a text. [NOT BUILT YET: texting] To correct your name, email address or phone number, ask the school.
+You do not have to delete your account to stop messages. Turn off notifications in your phone's settings, or reply **STOP** to a text. [NOT SWITCHED ON YET: texting] To correct your name, email address or phone number, ask the school.

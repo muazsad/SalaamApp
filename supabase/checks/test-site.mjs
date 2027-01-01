@@ -57,12 +57,12 @@ after(() => {
 
 describe('on a database that is not the test site', () => {
   test('the setup refuses, and changes nothing', () => {
-    // The sender's schedule, which the setup would take out, and all rules and tables of its own.
+    // The senders' schedules, which the setup would take out, and all rules and tables of its own.
     const state = () =>
       sql(`select (select string_agg(jobname || schedule || command, ',' order by jobname) from cron.job),
         (select count(*) from pg_trigger), (select count(*) from pg_proc), (select count(*) from pg_class), to_regnamespace('test_site')`);
     const was = [everything(), state()];
-    assert.match(was[1], /send-messages/);
+    assert.match(was[1], /send-messages[\s\S]*send-texts/);
     refuses(() => sql(setupSql()), /not the database of the test site/);
     // Also with a program that goes on after a mistake.
     sql(`\\set ON_ERROR_STOP 0\n${setupSql()}`);
@@ -124,8 +124,8 @@ describe('on the test site', () => {
   test('it happens every night, and nothing is ever sent', () => {
     const jobs = () => sql(`select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job`);
     assert.equal(jobs(), 'forget-old-messages 23 * * * *, forget-old-runs 0 8 * * *, forget-old-sign-ins 37 * * * *, reset-test-site 0 8 * * *');
-    // A later migration could bring the sender's schedule back. The next reset takes it out.
-    sql(`select cron.schedule('send-messages', '* * * * *', 'select 1')`);
+    // A later migration could bring a sender's schedule back. The next reset takes it out.
+    for (const name of ['send-messages', 'send-texts']) sql(`select cron.schedule('${name}', '* * * * *', 'select 1')`);
     reset();
     assert.equal(jobs(), 'forget-old-messages 23 * * * *, forget-old-runs 0 8 * * *, forget-old-sign-ins 37 * * * *, reset-test-site 0 8 * * *');
   });

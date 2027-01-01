@@ -1,9 +1,9 @@
 // Checks the commands that docs/pilot gives for the school's own database, on the local one: the look at the set-up, the
-// records for the book, closing the app, a lost phone, and a backup that is put back. Run it with `npm run pilot:test` after
+// records for the book, closing the app, a lost phone, switching texting on and off, and a backup that is put back. Run it with `npm run pilot:test` after
 // `npx supabase db reset`. It starts the local database again, and puts back what was there.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -17,7 +17,7 @@ after(() => rmSync(folder, { recursive: true, force: true }));
 /** Runs a command as the guide has it, but on the local database. Fails when the guide does not have it any more. */
 function supabase(...args) {
   const written = `npx supabase ${args.map((arg) => (arg.includes(' ') ? `"${arg}"` : arg)).join(' ')}`;
-  assert.ok(guide.includes(written.replace(folder, '').replace('/backup', 'backup')), `The guide does not have: ${written}`);
+  assert.ok(guide.includes(written.replace(`${folder}/`, '')), `The guide does not have: ${written}`);
   const here = args.filter((arg) => arg !== '--remote=$REF');
   const { status, stdout, stderr } = spawnSync('npx', ['supabase', ...here, '--agent', 'no'], { encoding: 'utf8' });
   assert.equal(status, 0, stderr);
@@ -40,6 +40,7 @@ test('the look at the set-up finds made-up data, and nothing else, in the made-u
   assert.equal(answer.match(/│ NO /g).length, 1, answer);
   assert.equal(answer.match(/│ yes /g).length, 5, answer);
   assert.match(answer, /Messages to phones +│ off/);
+  assert.match(answer, /Texts to parents +│ off/);
 });
 
 test('the records for the book hold every lesson, and neither a mistake count nor a reason', () => {
@@ -110,6 +111,28 @@ test('the phone of someone who was removed and added again stays out, and the ne
   assert.deepEqual((await students(answer.body.access_token)).body, before);
   await isOut();
   assert.equal(psql('select count(*) from public.recitations'), lessons);
+});
+
+test('the words that parents sign go in as they are on the paper, and texting goes on and off', () => {
+  // The line that makes the file, as the guide has it, up to where it opens TextEdit.
+  const [, make] = /^(printf "insert into public\.text_wordings.+) && open -e wording\.sql$/m.exec(guide);
+  execFileSync('bash', ['-c', make], { cwd: folder });
+  const file = join(folder, 'wording.sql');
+  const words = `☐ Yes, text me. I agree to texts about my child's day, for $0 from "the school".\n\nReply STOP; 100% optional.`;
+  writeFileSync(file, readFileSync(file, 'utf8').replace('PASTE THE WORDS HERE', () => words));
+  const kept = () => psql("select words from public.text_wordings where version = 'January 2027'").trimEnd();
+  supabase('db', 'query', '--remote=$REF', '-f', file);
+  try {
+    assert.equal(kept(), words);
+    assert.match(supabase('db', 'query', '--remote=$REF', '--read-only', 'select version, words from public.text_wordings'), /January 2027/);
+    supabase('db', 'query', '--remote=$REF', "update private.texting set is_on = true, contact = 'office@school.example'");
+    assert.match(look(), /Texts to parents +│ on/);
+  } finally {
+    supabase('db', 'query', '--remote=$REF', 'update private.texting set is_on = false');
+    supabase('db', 'query', '--remote=$REF', "delete from public.text_wordings where version = 'January 2027'");
+  }
+  assert.match(look(), /Texts to parents +│ off/);
+  assert.equal(kept(), '');
 });
 
 test('a backup that is put back has everything, and people can sign in', async () => {

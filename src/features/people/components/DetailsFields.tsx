@@ -24,7 +24,7 @@ export function DetailsFields({ draft, onChange, problems, withPhone }: Props) {
         <>
           <Field label="Phone number, for texts" value={draft.phone} onChangeText={(phone) => onChange({ phone })} problem={problems.phone} inputMode="tel" autoComplete="off" />
           <AppText variant="label" color={colors.quiet}>
-            They sign in with the email. With only a phone number they cannot sign in, and get texts once the school starts texting.
+            They sign in with the email. With only a phone number they cannot sign in. Texts need an agreement too, which is recorded on their page.
           </AppText>
         </>
       )}

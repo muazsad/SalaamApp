@@ -44,7 +44,7 @@
 | 6 | The privacy policy, the texting terms and the deletion page on the school's website | Drafts |
 | 7 | Expo Go on iPhone is about to move to the next version. It does not matter for a build of your own, only for trying the app without one. | Watched |
 
-Texts to parents without the app come after that. They need the school's own number.
+Texts to parents without the app are built, and switched off. They need the school's own number and its registration, about three weeks, and neither the stores nor the phone app: [the steps](setup.md#later-texts).
 
 ## What was missing and is there now
 

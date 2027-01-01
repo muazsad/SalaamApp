@@ -17,7 +17,7 @@ Effective date: [SCHOOL TO FILL IN: date]
 
 ControlPad is the app that Salaam Institute ("the school", "we") uses to record Quran lessons, attendance and school grades, and to share them with parents. This page says what the app keeps, who can see it, and what you can ask us to do.
 
-It covers the ControlPad app and the texts we send from it. [NOT BUILT YET: texting] It does not cover the school's other records, or the older ControlPad website.
+It covers the ControlPad app and the texts we send from it. [NOT SWITCHED ON YET: texting] It does not cover the school's other records, or the older ControlPad website.
 
 ## In short
 
@@ -47,7 +47,8 @@ These are Quran lessons at an Islamic school, so the records can show a family's
 
 - Name, and an email address, a phone number, or both
 - Which students you are linked to
-- The date you agreed to receive texts, if you did [NOT BUILT YET: texting]
+- If you agreed to receive texts: the mobile number, the day, the form and the words you signed, and who entered it and when. Also whether and how you stopped. [NOT SWITCHED ON YET: texting]
+- The texts we sent you: which child and day each was about, when it was sent, and whether it arrived [NOT SWITCHED ON YET: texting]
 - Which announcements from the school you have marked as read, and when
 - The date your account was added
 
@@ -103,7 +104,7 @@ These companies handle information for us so that the app can work:
 - **Supabase** runs the database and the sign-in, in the eastern United States. Everything listed above is kept there.
 - **Expo, Apple and Google** deliver notifications to phones. They handle the push token and the words of the notification.
 - **[SCHOOL TO FILL IN: email service]** sends sign-in codes. It handles your email address and the code.
-- **Twilio and the phone companies** deliver texts. They handle your phone number and the words of the text. [NOT BUILT YET: we do not send texts yet]
+- **Twilio and the phone companies** deliver texts. They handle your phone number and the words of the text. Twilio keeps the words for [SCHOOL TO FILL IN: how long, as it is set at Twilio]. [NOT SWITCHED ON YET: we do not send texts yet]
 
 We only use companies that agree to protect this information at least as well as this policy says, and to use it only to provide their service to us. [SCHOOL TO CONFIRM: that the agreements with these companies say so]
 
@@ -111,7 +112,7 @@ Nobody else gets information from the app, not even the online school. We may ha
 
 ## Texts
 
-We text you only if you agreed to it. Our [texting terms](texting-terms.md) say what we send and how to stop. [NOT BUILT YET: texting]
+We text you only if you agreed to it. We text only when the app's message cannot reach you. Our [texting terms](texting-terms.md) say what we send and how to stop. [NOT SWITCHED ON YET: texting]
 
 **We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.** That includes your mobile number and the fact that you agreed to texts. We do not share them with affiliates for marketing either.
 
@@ -122,7 +123,9 @@ We text you only if you agreed to it. Our [texting terms](texting-terms.md) say 
 - **Messages we sent you:** 30 days, and then they are deleted. [SCHOOL TO CONFIRM: 30 days]
 - **The list of who signed in and when:** 30 days. [SCHOOL TO CONFIRM: 30 days] Your latest sign-in stays with your account, and the details of a phone that is signed in stay until it signs out.
 - **Push tokens:** until you sign out, delete your account or remove the app. We find removed apps the next time we try to send to them. If you turn notifications off in your phone's settings, we keep the token until you next open the app. If you sign out without a working internet connection, or on a very slow one, your phone stays on the list, and can still get messages, until someone next signs in to the app on it.
-- **Your agreement to texts:** the date in the app goes when you stop texts, when your number changes, and with your account. We keep the form you signed for as long as we text you, and [SCHOOL TO FILL IN: how long after you stop], so that we can show that you agreed. [NOT BUILT YET: texting]
+- **Texts we sent you:** the same 30 days. [NOT SWITCHED ON YET: texting]
+- **Your agreement to texts:** it ends when you stop texts or when your number changes. The record of it stays until your account goes, to show that you had agreed. We keep the form you signed for as long as we text you, and [SCHOOL TO FILL IN: how long after you stop], so that we can show that you agreed. [NOT SWITCHED ON YET: texting]
+- **A phone number that replied STOP:** the number and the day stay, also after the account is gone, so that we never text it again. Text **START** from that phone to take it off. [NOT SWITCHED ON YET: texting]
 - **Announcements:** until the school deletes them.
 
 Deleted information stays in backups for up to 7 days, and the database company keeps its technical records for up to 7 days. [SCHOOL TO CONFIRM: 7 days, once the school's database is set up] If a phone is switched off, Apple and Google can hold a notification for it for up to four weeks.
@@ -133,7 +136,7 @@ Deleted information stays in backups for up to 7 days, and the database company 
 - **Delete your account:** in the app, open Account and choose Delete my account. You can also [ask without the app](delete-account.md). That page says what is deleted and what the school keeps: your children's records stay with the school.
 - **Delete a child's record:** ask the school. We may need to keep some records. If we can't delete something, we will tell you why.
 - **Stop notifications:** turn them off in your phone's settings.
-- **Stop texts:** reply **STOP** to any text, or tell the school. [NOT BUILT YET: texting]
+- **Stop texts:** reply **STOP** to any text, or tell the school. [NOT SWITCHED ON YET: texting]
 
 If parents are separated, or a court has decided who may see a child's records, please tell the school office, so that the right people are linked to the child.
 

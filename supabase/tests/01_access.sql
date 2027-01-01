@@ -30,14 +30,17 @@ select results_eq($$
 $$, $$ values
   ('check_session()' collate "C"),
   ('class_progress()'),
+  ('confirm_again(uuid)'),
   ('decide_absence(uuid,report_status,report_status)'),
   ('delete_grade(uuid,uuid)'),
   ('delete_recitation(uuid,uuid,jsonb)'),
   ('early_warnings()'),
+  ('end_text_agreement(uuid)'),
   ('juz_heard(uuid,date,uuid)'),
   ('low_grades()'),
   ('my_announcements()'),
   ('read_announcement(uuid)'),
+  ('record_text_agreement(uuid,uuid,text,date,text,text)'),
   ('register_push_token(text)'),
   ('remove_push_token(text)'),
   ('report_absence(uuid,uuid,date,date,text)'),
@@ -45,6 +48,7 @@ $$, $$ values
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
   ('server_time()'),
   ('take_back_absence(uuid)'),
+  ('text_status(uuid)'),
   ('who_comes(uuid,date)')
 $$, 'signed in: only these functions can be called from the app');
 

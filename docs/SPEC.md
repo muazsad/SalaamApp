@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · 22 The web pages · 24 The pilot kit · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · 22 The web pages · 23 Texting · 24 The pilot kit · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -40,7 +40,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | School | Salaam Institute only. The app will not serve other schools. |
 | Database | A new, empty one. Nothing is copied from the website. |
 | Absences | Admins are told first. Parents are told an hour later, unless it has been corrected. |
-| Texting | Version 1 starts with app notifications. SMS follows as soon as the school's number is approved (Phase 8). |
+| Texting | Version 1 starts with app notifications. Texting is built and switched off, until the school's number is approved and Muaz says so. Section 23. |
 | Lessons and attendance | Muaz tried both on his phone and approved them on 31 December 2026. The lesson screens are connected to the database now. A teacher tries the app on the test site (section 7). |
 | Before the pilot | School grades first, then early warnings with school breaks, the admin's daily summary, fuller attendance, parents reporting an absence, and announcements. |
 | When a juz was last heard | The app works it out from what was recorded. It never asks. Until something is recorded, it shows "Not heard". |
@@ -57,7 +57,7 @@ Build with these. The last column shows what changes if one is wrong.
 
 | # | Assumption | If it is wrong |
 |---|---|---|
-| A1 | Once SMS works, parents with the app get notifications and parents without it get texts. Absence alerts go out both ways. | The sender in Phase 8. |
+| A1 | Once texting is on, a parent gets a text only where the app's message cannot arrive, and never both. By default only absences are texted (section 23). | One setting for the day's record. Both ways at once would be a change in `hand_over_to_texts`. |
 | A2 | Attendance is taken once a day: present, late, absent or excused. Excused means the school already knows, so no alert goes out. | `attendance` table and its screen. |
 | A3 | The class teacher or an admin hears juz tests. They are recorded like dhor. | The juz test form. |
 | A4 | School runs Monday to Thursday and Saturday, as on the website. The daily message goes out at 5:00 pm. | School settings. No code. |
@@ -329,7 +329,7 @@ Today's problems on one screen. Section 16.
 ### Manage (admins)
 
 - **Students:** add, move class, mark as left, delete for good. Deleting asks twice, because it removes every record.
-- **People:** add a parent or teacher, link parents to children, remove a login. Each person shows "Messages on" or "No messages yet", so the school can see who still needs help with the app. "Share invitation" opens the phone's share sheet with a ready-written message: the app link and the email to sign in with.
+- **People:** add a parent or teacher, link parents to children, remove a login. Each person shows "Messages on" or "No messages yet", so the school can see who still needs help with the app. "Share invitation" opens the phone's share sheet with a ready-written message: the app link and the email to sign in with. A parent's page also says whether they agreed to texts, and an admin records that there. Section 23.
 - **Classes:** add, rename, choose teachers. Adding a second teacher covers an absent one.
 - **School classes:** math, English and so on, and who takes them. Section 14.
 - **School breaks:** the holidays, which early warnings leave out. Section 15.
@@ -491,12 +491,11 @@ All the places where an address or the text of a message can be:
 
 ### Texting (Phase 8)
 
-The school wants this as soon as possible, so **register the number now, not when the code is ready.** Twilio currently gives about 72 hours or more for the business profile and up to 5 business days for the campaign, and a rejection starts the wait again. It needs the school's legal name and EIN, a public website with a privacy policy and texting terms, and proof of how parents agree to be texted. Add that agreement to the enrolment form now.
+Section 23 says who is texted, about what, and how it is switched on. It uses the same messages: what cannot reach a parent in the app is handed over to a second sender, for parents who agreed to it.
 
-- Keep the same queue and add a second sender, using Twilio, on the server only.
-- Text only parents who have a phone number and a date in `sms_agreed_at`. If a parent replies STOP, clear that date.
-- Until the number is approved, test with staff phones only.
-- An admin can add a parent with only a phone number. That parent gets texts and never signs in. The message above, with its title, is 264 characters, which is billed as two texts. For 40 families that is about 16,000 texts a year: roughly $200 in the US plus carrier registration fees, or $640 in the UK, at Twilio's late 2026 prices. App notifications are free.
+The school wants this as soon as possible, so **register the number now, not when everything else is ready.** Twilio currently gives about 72 hours or more for the business profile and up to 5 business days for the campaign, and a rejection starts the wait again. It needs the school's legal name and EIN, a public website with a privacy policy and texting terms, and proof of how parents agree to be texted. Add that agreement to the enrolment form now.
+
+An admin can add a parent with only a phone number. That parent never signs in, and gets texts once the agreement is recorded.
 
 ---
 
@@ -565,7 +564,7 @@ src/
     staff/                record, students, manage
     parent/               daily record, progress
   features/
-    auth/  attendance/  recitations/  students/  people/  messages/  quran/  grades/
+    auth/  attendance/  recitations/  students/  people/  messages/  quran/  grades/  texting/
                           each has api.ts (the only place that calls Supabase),
                           hooks.ts (TanStack Query), rules and their tests, components/
   components/             Button, Beads, Stepper, ResultPicker, Tile, Section, EmptyState, ErrorState
@@ -575,8 +574,8 @@ src/
 supabase/
   migrations/  tests/  seed.sql
   functions/
-    _shared/              describe.ts (wording), surah-names.ts, dates.ts, messages.ts and people.ts, used by the app as well
-    send-messages/  manage-people/  delete-my-account/
+    _shared/              describe.ts (wording), surah-names.ts, dates.ts, messages.ts and people.ts, used by the app as well. texting.ts and text-settings.ts
+    send-messages/  send-texts/  text-replies/  manage-people/  delete-my-account/
   real/                   the school's own project: sign-in settings, and a look at whether it is set up right
 scripts/                  build-quran-index.mjs, create-first-admin.mjs, paperwork-pages.mjs, build-real-site.mjs, records.mjs
 .maestro/                 the whole-app flows (section 10)
@@ -607,6 +606,7 @@ Appendix A is the first migration. In short:
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
 | `courses`, `course_students`, `grades` | School classes, who takes them, and every grade (section 14) |
 | `messages`, `push_tokens`, `push_tickets` | The message queue, and the phones of parents and admins. Old messages go by themselves (section 5). |
+| `text_agreements`, `text_wordings`, `text_stops`, `texts` | Who agreed to texts and to which words, the numbers that replied STOP, and the queue of texts (section 23) |
 | `school_settings` | One row: name, time zone, school days, message time |
 
 Three points that are easy to undo by accident:
@@ -622,6 +622,8 @@ Supabase's performance advisor will mention overlapping select rules. That is ex
 | Function | Called by | Does |
 |---|---|---|
 | `send-messages` | Cron, every minute | Section 5 |
+| `send-texts` | Cron, every minute, once texting is on | Section 23 |
+| `text-replies` | Twilio | STOP, START and HELP, and what became of a text. Answers only to a request that Twilio signed. |
 | `manage-people` | Admins, from the app | Creates, changes and removes logins. Checks that the caller is an admin. Creates the login already confirmed, then its rows, and removes the login again if a row fails. |
 | `delete-my-account` | Any signed-in person | Deletes their login and personal details. Students' records stay with the school. |
 
@@ -641,7 +643,7 @@ $$);
 
 The sender gets the address of the push service from the secret `PUSH_SERVICE_URL`, and has no default. A local database may only send to the stand-in in `scripts/fake-push.mjs`, and a hosted project only to Expo.
 
-Set `verify_jwt = false` for `send-messages` only, and accept only that key, using `withSupabase({ auth: 'secret:cron' }, …)` from `@supabase/server`.
+Set `verify_jwt = false` for `send-messages` and `send-texts`, and accept only that key, using `withSupabase({ auth: 'secret:cron' }, …)` from `@supabase/server`. It is false for `text-replies` as well, which looks at Twilio's signature instead.
 
 ### Environments and keys
 
@@ -753,9 +755,9 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 
 ### Phase 8: Texting
 
-- The texting part of section 5. Start it any time after Phase 5, as soon as the number is approved. It does not have to wait for the release.
+- Section 23. It is built and switched off. What is left is the school's: its registration, its words, and the steps under "Switching it on".
 
-**Done when:** a parent without the app gets the daily record and an absence alert by text, a parent with the app does not get the daily record twice, STOP is respected, and nobody without a recorded agreement is texted.
+**Done when:** a parent without the app gets an absence alert by text, a parent with the app does not get one as well, STOP is respected, and nobody without a recorded agreement is texted.
 
 ---
 
@@ -789,6 +791,8 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - Early warnings: each warning on the day before it is due and on the day itself, with a break, a day off and a booked test in between. Nobody but an active admin gets an answer.
 - Reported absences: a notice for every active admin but the one who reported it, and one for the reporting parent about the decision that stands. None holds the reason. Sending a report or a decision twice adds none.
 - Announcements: one message for every parent who can read it in the app, and for nobody else, however many children they have. None holds the text. Posting it twice, correcting it or a lost answer adds none. A parent who is unlinked, or whose child changes class or leaves, gets none that has not gone out yet.
+
+- Texting: each thing that stops a text, one at a time: no agreement, one that ended, another number, a STOP before or after the agreement or while the text waits, no child any more, the hour, a correction, a wrong switch, and the test site. STOP, START and HELP with a right, a wrong and no signature. Two senders, a lost answer and a sender that was cut off text nobody twice. Nothing leaves while either switch is off, and a local copy never reaches Twilio.
 
 **Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The right day on a phone whose own date is wrong. The daily message on the day the clocks change.
 
@@ -846,7 +850,7 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 | 2 | Early warnings | Section 15. |
 | 3 | Admin's daily summary | Section 16. |
 | 4 | Fuller attendance | Section 17. |
-| 5 | Parents reporting an absence | Section 18. By text once SMS works. |
+| 5 | Parents reporting an absence | Section 18. In the app only. |
 | 6 | Announcements | Section 19. |
 
 **Later.** Do not build these early, and do not design the app in a way that blocks them.
@@ -1190,7 +1194,9 @@ The repository is public and so is the app's key, so anyone can talk to the serv
 | `school_settings` | Everyone who belongs to the school | Admins change it. Nobody adds or deletes it. |
 | `announcements` | Admins | Admins |
 | `announcement_reads`, `push_tickets`, `times_away`, `earlier_days` | Nobody | Nobody |
-| `private.saves`, `private.clean_up` | Nobody | Nobody, also not the server's key |
+| `text_wordings` | Admins | Nobody |
+| `text_agreements`, `text_stops`, `texts` | Nobody. Admins see how it stands with one parent through `text_status`. | Nobody |
+| `private.saves`, `private.clean_up`, `private.texting` | Nobody | Nobody, also not the server's key |
 
 "Belongs to the school" means active staff, or a parent with a child here. There are no views and no storage buckets, and nothing is published live (Supabase Realtime).
 
@@ -1203,11 +1209,11 @@ Each one asks who is calling before it does anything. What is not listed cannot 
 | `save_recitation`, `delete_recitation`, `save_grade`, `delete_grade` | Teachers for their own classes, and admins |
 | `juz_heard`, `who_comes` | Everyone who is signed in. They answer about the students whom the caller can read anyway. |
 | `report_absence`, `take_back_absence` | A parent of the child |
-| `decide_absence`, `low_grades`, `early_warnings`, `class_progress` | Admins |
+| `decide_absence`, `low_grades`, `early_warnings`, `class_progress`, `text_status`, `record_text_agreement`, `end_text_agreement`, `confirm_again` | Admins |
 | `my_announcements`, `read_announcement` | Everyone who is signed in, as a parent |
 | `register_push_token`, `remove_push_token` | Everyone who is signed in, for their own phone |
 | `server_time` | Everyone who is signed in |
-| `claim_due_messages`, `announcements_to_send`, `clean_up_is_late` | The server's own key |
+| `claim_due_messages`, `announcements_to_send`, `clean_up_is_late`, `hand_over_to_texts`, `claim_due_texts`, `text_accepted`, `text_refused`, `text_outcome`, `text_reply` | The server's own key |
 | `check_session` | The server calls it before each request. It gives no answer. |
 
 ### Edge Functions and scheduled jobs
@@ -1216,8 +1222,9 @@ Each one asks who is calling before it does anything. What is not listed cannot 
 |---|---|
 | `manage-people` | Active admins, with a session that has not ended |
 | `delete-my-account` | Everyone who is signed in, with a session that has not ended, for their own account only |
-| `send-messages` | Only the secret key named `cron` |
-| The jobs `send-messages`, `forget-old-messages`, `forget-old-sign-ins` and `forget-old-runs` | The database itself |
+| `send-messages`, `send-texts` | Only the secret key named `cron` |
+| `text-replies` | Everyone may call it. It does something only for a request with Twilio's signature. |
+| The jobs `send-messages`, `send-texts`, `forget-old-messages`, `forget-old-sign-ins` and `forget-old-runs` | The database itself |
 
 ### Sessions
 
@@ -1291,7 +1298,7 @@ Google's rule is for apps in which people can make an account. Here an admin mak
 - **Short, in plain words, and first for a phone.** The pages look like the app (section 6): white, a thread with beads, Markazi Text and Readex Pro. Their letters grow with the browser's text size.
 - **A page loads nothing from anywhere else.** No scripts, no cookies, no fonts from Google. Reading the privacy policy should not tell anyone about it.
 - **Every page says "Draft, not published"** at the top, and asks search engines to leave it alone. The script cannot make a page without that.
-- **A gap is never filled with a guess.** `[SCHOOL TO FILL IN: …]` is a detail that only the school has, `[SCHOOL TO CONFIRM: …]` a promise or a number that it has to agree to, and `[NOT BUILT YET: …]` something that is true only once the texting of section 5 is there. They stand out on the page, and `npm run pages` lists them all.
+- **A gap is never filled with a guess.** `[SCHOOL TO FILL IN: …]` is a detail that only the school has, `[SCHOOL TO CONFIRM: …]` a promise or a number that it has to agree to, and `[NOT SWITCHED ON YET: …]` something that is true only once the texting of section 5 is there. They stand out on the page, and `npm run pages` lists them all.
 - **The policy follows the code.** `docs/paperwork/what-is-stored.md` names every column in the database and the sentence of the policy about it. A test fails when a column is missing there. So whoever adds one looks at the policy in the same pull request.
 
 ### Where they are not
@@ -1313,6 +1320,146 @@ In this order, and only when Muaz and the school say so:
 - How long students' records, accounts and texting agreements are kept. The app deletes none of these by itself, so whatever the school promises, an admin has to do. Suggestions are in `docs/paperwork/README.md`.
 - A request to delete an account goes to the school by email or phone. There is no form, because a form would need a place to keep what strangers write, and a way to keep out spam.
 - The pages are in English only, like the app.
+
+---
+
+## 23. Texting
+
+Asked for by Muaz on 31 December 2026: built, but switched off. Nobody has been texted, there is no Twilio account, and no number has been bought.
+
+**Who gets a text:** a parent whose signed agreement is recorded in the app, and whom the app's own message cannot reach. Nobody else, and never both for the same news.
+
+### What is texted
+
+| Text | When | Its words |
+|---|---|---|
+| To confirm | Two minutes after an admin records an agreement, and once for each agreement. Nothing else is texted before it has gone out. | `Salaam Institute: You're signed up for texts about your child's school day, such as absences. Message frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to cancel.` |
+| Absence | When parents are told of an absence (section 5) | `Salaam Institute: Yusuf is absent today. If you think this is a mistake, please contact the school. Reply STOP to opt out.` |
+| Absence corrected | When that changes, and only if this parent was told of the absence | `Salaam Institute: Yusuf is at school. Arrived late today.` |
+| The day's record | **Off unless the school chooses it** | `Salaam Institute: Yusuf, Wednesday 6 January`, and then the lines of the app's message. Reply STOP to opt out. |
+
+- **Every text begins with the school's name,** as it is in the school settings. The words after it are those of the app's message, so there is one place to change them.
+- **A text says nothing private.** It never holds the reason of an absence, a school grade or a count of mistakes. A lesson's result and a teacher's note are only in the day's record, which is why that has a switch of its own.
+- **Nothing else is texted:** no announcements, no answers to a reported absence, nothing to admins or teachers. Before anything is added, the terms, the words on the form and the registration change first, and parents agree again.
+- **A text is kept short.** Typographic quotes and dashes are written as plain ones, because one of them would more than double the price. The day's record stops after four billed parts, and then says to ask the school for the rest.
+
+### A text or a message in the app
+
+The app's message is free, arrives with a tap that opens the day, and is not read by a phone company. So it goes first, and a text goes only where it cannot arrive:
+
+- The parent has no phone with the app, or has turned its messages off there. The text follows within about a minute.
+- Expo says later that none of the parent's phones got the message. This takes about 15 minutes.
+- Expo could not be reached in five tries.
+
+From then on the news is the text's alone. If the parent installs the app meanwhile, they do not get it a second time. Two parents are looked at one by one: one may get a text and the other a message.
+
+Until a text has gone out, staff see "Not reached, please call" about that parent's alert. Once Twilio has taken it they see that the parent was told, and if the phone company then reports that it did not arrive, "Not reached" again.
+
+Assumption A1 was that absence alerts go out both ways. They do not any more.
+
+### The agreement
+
+**No record, no text.** An admin records an agreement on the parent's page under Manage, from the signed form:
+
+- **who** agreed, and the **mobile number** it is for. It has to be a number in the United States or Canada.
+- **when**: the day on the form, which cannot be in the future
+- **how**: on the enrollment form, or on a form that was signed later
+- **to which words**: the wording that was on the form. Each wording the school uses is kept in full in `text_wordings`, under a name such as "January 2027" that is also printed on the form. Until the school has adopted one, no agreement can be recorded.
+- and who recorded it, and when
+
+**On the screen,** under "Texts" on the page of everyone who is a parent: what was agreed, whether the text to confirm went out, or why there are no texts, and what would change that. Until texting is switched on it also says "The school does not send texts yet", because agreements can be recorded before that day. The form shows the words of the wording next to the questions, so that the admin can hold them against the paper. A day in the future cannot be chosen. "Stop the texts" asks once.
+
+A save whose answer got lost can be sent again, also with a correction. That counts until the parent has got the text to confirm. After that a record is never rewritten: the admin stops the texts and records a new one.
+
+It ends at once, and every text that is still waiting goes with it, when
+
+- the parent replies STOP,
+- an admin takes it back, because the parent asked in another way,
+- the parent's number changes, whoever changes it, or
+- the login is removed. Then the record is deleted as well.
+
+A parent who is no longer linked to a child gets no text about that child, and with no child left none at all. An agreement that ended is kept for as long as the account, because it shows that the texts of that time were agreed to. To start again there has to be a new one. One phone number belongs to one person, so a parent cannot agree for another.
+
+### STOP, START and HELP
+
+Twilio blocks a number that replied STOP, and answers by itself. The app does not rely on that: it keeps a list of its own.
+
+- **STOP** ends the agreement and puts the number on the list of numbers that are never texted. STOPALL, END, CANCEL, QUIT, UNSUBSCRIBE, REVOKE and OPTOUT do the same, in capitals or not, and so does a short sentence such as "please stop texting me". It counts also while texting is switched off.
+- **The list wins over everything:** over an agreement, over a new one, and over a text that is already waiting. It is asked right before each text goes out. It holds numbers and not people, so it also outlives the account. Otherwise a parent who is removed and added again would be texted once more.
+- **START** takes the number off the list. It brings back no agreement. So to start again **both are needed**, in any order: START from that phone, and a form that was signed on the day of the STOP or later.
+- **HELP** is answered with the school's own contact. Nothing else changes.
+- **Any other reply is not read, answered or kept.** The terms say so.
+- If Twilio refuses a text because the number has opted out there, the app counts that as a STOP too.
+
+**Nobody can fake a reply.** `text-replies` is open to the internet, so it looks at the signature that Twilio puts on each request, made with a key that only Twilio and the school have. Without a right one it answers 403, and neither reads nor changes anything.
+
+**Who answers:** Twilio answers STOP, START and HELP with the school's words (Advanced Opt-Out, a step of switching on), and says in the request that it did. Only when it did not, the app answers HELP, and a STOP that Twilio does not know, such as a sentence.
+
+What a STOP cannot take back is a text that is being handed to Twilio in that same moment.
+
+### When
+
+Texts go out from 8 in the morning to 8 in the evening by the school's clock. What is due at another time waits, if it is still true in the morning:
+
+- An absence and its correction are only news on the day itself. Later they are never sent.
+- The day's record may still go out the next day, because it names its day.
+- A text to confirm waits for as long as the agreement stands.
+
+The US rule is 8 to 9 in the evening, for selling by phone. It does not cover these texts. The hour less is ours. A text that the phone company cannot deliver within four hours is dropped.
+
+### How a text goes out
+
+`send-messages` sends the app's messages as before. What it could not deliver it hands over, in the same run, to a second queue, `texts`. `send-texts` runs every minute and empties it. The two are apart, so a fault in one does not hold up the other.
+
+- **Right before a text goes, the database is asked everything again:** both switches, the hour, the agreement, the number, the list of STOPs, whether the parent is still linked to the child, and whether it is still true. An absence is texted only while the student is marked absent, and a correction only while they are not.
+- **A child who leaves the school today** and is still marked absent today: their parent does get the text, as they get the app's message. It is meant that way. The child was absent, and nobody should have to wonder where they are. Whoever does not want it corrects the attendance. From the next day on there is no attendance for them, so there are no texts.
+- **Nobody is told twice.** There is one row for each message. Several senders at once never take the same one.
+- **An answer that got lost.** Twilio has no way of saying "this is the same text again". So a text that was tried before is first looked for in Twilio's own list, by its number and its words. Only if it is not there, it is sent. If the list cannot be read either, it waits. Twilio also reports what becomes of each text (`text-replies`), and that settles it as well.
+- After a fault it is tried again ten minutes later, five times in all. A number that cannot get texts is not tried again.
+- **A text to confirm has longer,** because nothing else goes to that parent before it, and it does not get old: its five tries are spread over about nine hours of a day, after 10 minutes, 30 minutes, 2 hours and 6 hours. Then it gives up, or at once for a number that cannot get texts. From then on the parent's page says that it could not be sent and that they get no other texts, and an admin can press "Send it again". The sender first looks in Twilio's list then too. It is not tried by itself for days, because a number that is wrong stays wrong, and somebody has to ask the parent.
+- The sender's log holds numbers and error codes, never a name, a phone number or a word of a text. A phone number is never in the address (URL) of a request to our own server, because Supabase logs those.
+
+### Off, in two places
+
+Both are off, and each is enough by itself.
+
+1. **In the database:** `private.texting` has one row, and its `is_on` is false. Nobody can change it in the app, not even an admin. It cannot be switched on without the school's contact for HELP.
+2. **On the server:** `send-texts` has no default for any of its settings, and refuses to start when one is missing. One of them, `TEXTING_FOR`, names the one database that may text. Settings that are copied to another project do nothing there.
+
+**A copy never reaches Twilio.** A local database may only send to the stand-in on the same computer (`scripts/fake-twilio.mjs`), and a hosted one only to Twilio. On the test site the database says no for good, also when somebody switches it on. Neither of the two functions is deployed there.
+
+### Switching it on
+
+The commands, with what to look at after each, are in `docs/pilot/setup.md` under "Later: texts". Somebody who may sign for the school does steps 1 to 4. Prices are from Twilio's pages, read on 1 January 2027.
+
+1. The school adopts the privacy policy, the texting terms and the words on the form, and publishes the first two (section 22).
+2. The school opens a Twilio account and registers: `docs/paperwork/checklist.md`, step 5. A 501(c)(3): $46 once, $15 for each review and $3 a month. Otherwise $4.50 once, $15 and $1.50 a month. About three weeks.
+3. It buys one number, $1.15 a month, and puts it in a Messaging Service. There: **Advanced Opt-Out** on, with the school's words for STOP, START and HELP from the checklist, and the address of `text-replies` for incoming messages, also as the one to fall back on. Only the United States and Canada are allowed under geographic permissions. A limit on spending is set, and the time for which Twilio keeps the words of texts is turned down.
+4. It makes an API key for `send-texts`. Nobody sends a key by mail or chat: whoever looks after the project puts it in as a secret.
+5. In the school's own project, never the test site: the migrations, then `manage-people`, `send-messages`, `send-texts` and `text-replies`, then these secrets: `TEXT_SERVICE_URL` (`https://api.twilio.com`), `TEXTING_FOR` (the address of the project), `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `TWILIO_MESSAGING_SERVICE_SID`, `TWILIO_AUTH_TOKEN` (for the signatures) and `TEXT_REPLIES_URL` (the address of `text-replies`).
+6. The words that parents sign: `insert into public.text_wordings (version, words) values ('January 2027', '…');`
+7. Only staff who signed the form have an agreement in the app. Then `update private.texting set is_on = true, contact = 'office@… or (413) …';`, and somebody tries a text, STOP, START and HELP on each of two phone companies.
+8. The other agreements are recorded. Each parent gets the text to confirm.
+
+To switch it off: `update private.texting set is_on = false;`. Nothing goes out from that moment on, and STOP still counts.
+
+**What it costs to run.** A text costs $0.0083 for each part of 160 letters, and the phone company takes $0.0035 to $0.005 more. An absence is one part, so about 1.3 cents. With 40 families of whom half have no app, and five absences a week over 40 weeks, that is under $3 a year, plus the number and the registration. With the day's record it is about $95 to $110 a year for 20 families, one child each, 200 days and two parts.
+
+### What is kept
+
+| What | Deleted |
+|---|---|
+| An agreement, with the number, the day, the way and the wording | With the account |
+| A text in the queue: for whom, about which message, when, Twilio's number for it and what became of it. Not its words, which are in `messages`. | Like messages, after 30 days (section 5). One that confirms and has not gone out stays as long as the agreement holds. |
+| A number that replied STOP, with the time | Not by itself. It is what keeps the promise never to text it. Whoever has the phone can take it off with START. |
+
+### Choices that are not Muaz's yet
+
+- **The day's record by text.** Off. With it, a parent without the app hears every day what was recited. But a text is not encrypted, anyone who picks up the phone can read it, and it makes up nearly all of the cost. **Suggested: start without it, and ask the parents who have no app after a month.** To switch it on: `update private.texting set day_record = true;`. The terms and the form have to say so first.
+- **An absence by text as well as in the app,** as A1 had it. **Suggested: no.** A parent who has the app would get everything twice.
+- **8 in the morning to 8 in the evening.**
+- **Only numbers in the United States and Canada.**
+- **Numbers that replied STOP are kept without an end.**
 
 ---
 
@@ -1348,7 +1495,7 @@ Nothing on a screen, and nothing in the database. Five things are run on Muaz's 
 
 **Closing the app at once.** When somebody can see what they should not, one command takes the right to use the database away from everyone who comes through the API. Nobody gets or changes anything from that moment, also on a phone that is signed in. The records stay, and can still be printed. A second command gives it back. Both are in `docs/pilot/setup.md`.
 
-`npm run pilot:test` tries all of this on the local database, and a backup that is put back. GitHub runs it on every pull request.
+`npm run pilot:test` tries all of this on the local database, the commands that switch texting on and off, and a backup that is put back. GitHub runs it on every pull request.
 
 ### The printed pages
 
@@ -2026,6 +2173,15 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - The database writes nothing in its log about requests of the API.
 - New tables and functions are closed until a migration opens them.
 
+`0022_texting.sql` is for section 23. It changes nothing for anyone until texting is switched on.
+
+- `text_wordings` holds the words that parents sign, `text_agreements` who agreed to them, `text_stops` the numbers that replied STOP, and `texts` the queue. `private.texting` is the switch. `profiles.sms_agreed_at` is gone: a date alone does not say how somebody agreed, or to what.
+- `record_text_agreement`, `end_text_agreement`, `confirm_again` and `text_status` are for an admin's screen.
+- `hand_over_to_texts` takes what `send-messages` could not deliver. `claim_due_texts` gives the texts that may go out at this moment, and `text_accepted`, `text_refused` and `text_outcome` note what became of them. `text_reply` is for STOP and START.
+- Triggers end an agreement when the number changes, and put aside every text that waits when an agreement ends.
+- `forget_old_messages` deletes old texts too.
+- Deploy `manage-people` of this version **before** the migration, and `send-messages` after it.
+
 ---
 
 ## Appendix B: Quran index script
@@ -2107,6 +2263,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Added section 20, speed, with targets. | Asked for by Muaz on 31 December 2026: 60 students in a class and a full year of lessons. The targets are not his yet. |
 | Added section 22, the web pages, as drafts. | Asked for by Muaz on 31 December 2026: a privacy policy, texting terms and a page to ask for account deletion, not to be published. |
+| Added section 23, texting, built and switched off. Absence alerts do not go out both ways any more (A1), and the day's record by text has a switch of its own. | Asked for by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added section 24, the pilot kit. | Asked for by Muaz on 31 December 2026. The choices at the end of that section are not his or the school's yet. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
@@ -2120,4 +2277,4 @@ Checked on 30 December 2026.
 - Expo: [SDK 58](https://expo.dev/changelog/sdk-58), [Using Supabase](https://docs.expo.dev/guides/using-supabase/), [Sending notifications](https://docs.expo.dev/push-notifications/sending-notifications/), [Skills](https://docs.expo.dev/skills/)
 - Supabase: [Row level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless), [Rate limits](https://supabase.com/docs/guides/auth/rate-limits), [Securing Edge Functions](https://supabase.com/docs/guides/functions/auth), [Scheduling functions](https://supabase.com/docs/guides/functions/schedule-functions), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Pricing](https://supabase.com/pricing), [Skills](https://supabase.com/blog/supabase-agent-skills)
 - Stores: [Apple unlisted apps](https://developer.apple.com/support/unlisted-app-distribution), [Apple enrolment](https://developer.apple.com/support/enrollment/), [Apple fee waiver](https://developer.apple.com/support/fee-waiver), [Apple account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app), [Google Play testing rule](https://support.google.com/googleplay/android-developer/answer/14151465)
-- SMS: [Twilio US prices](https://www.twilio.com/en-us/sms/pricing/us)
+- SMS, on 1 January 2027: [Twilio US prices](https://www.twilio.com/en-us/sms/pricing/us), [STOP, START and HELP](https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out), [sending and looking up a message](https://www.twilio.com/docs/messaging/api/message-resource), [what became of it](https://www.twilio.com/docs/messaging/guides/track-outbound-message-status), [signatures](https://www.twilio.com/docs/usage/webhooks/webhooks-security), [quiet hours](https://www.twilio.com/docs/messaging/features/compliance-toolkit), [the FCC's words for stopping](https://www.twilio.com/en-us/blog/insights/best-practices/update-to-fcc-s-sms-opt-out-keywords), [the carriers' principles](https://api.ctia.org/wp-content/uploads/2023/05/230523-CTIA-Messaging-Principles-and-Best-Practices-FINAL.pdf)
