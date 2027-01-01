@@ -24,8 +24,8 @@ export function AppText({ variant = 'body', weight = 'regular', color = colors.i
   const about = `${words} ${usual} ${width}`;
   const [fitted, setFitted] = useState({ about, fit: 1 }); // for other words it starts again
   const fit = fitted.about === about ? fitted.fit : 1;
-  // Never smaller than at the phone's normal setting.
-  const fontSize = Math.max(usual * fit, Math.min(usual, size / fontScale));
+  // Never smaller than the smallest text of the app at the phone's normal setting.
+  const fontSize = Math.max(usual * fit, Math.min(usual, textSizes.small / fontScale));
   const look = mayBreak(words, usual * fontScale, width * NARROW);
 
   return (

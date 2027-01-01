@@ -1,27 +1,35 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { DeviceEventEmitter, Platform, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from './AboveKeyboard';
 import { AppText } from './AppText';
 import { Beads } from './Beads';
 import { Button } from './Button';
 import { ErrorState } from './ErrorState';
 import { Grid } from './Grid';
+import { Question } from './Question';
 import { ResultPicker } from './ResultPicker';
 import { Stepper } from './Stepper';
 import { Sheet } from './Sheet';
 import { mostInBar } from './TabbedView';
 import { TextLink } from './TextLink';
+import { TickTabs } from './TickTabs';
 import { Tile } from './Tile';
+import { useHeadingScrolls } from './useStacked';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
 
-jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+jest.mock('react-native-safe-area-context', () => {
+  const { default: mock } = jest.requireActual('react-native-safe-area-context/jest/mock');
+  return { ...mock, useSafeAreaInsets: jest.fn(mock.useSafeAreaInsets) };
+});
 
-function setPhone(width: number, fontScale: number) {
-  jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 844, scale: 3, fontScale });
+function setPhone(width: number, fontScale: number, height = 844) {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width, height, scale: 3, fontScale });
 }
 
 beforeEach(() => setPhone(390, 1));
@@ -37,14 +45,14 @@ describe('a word that is too long for its line', () => {
   const size = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).fontSize;
   const broken = { nativeEvent: { lines: [{ text: 'Announcem', width: 270 }, { text: 'ents', width: 90 }] } };
 
-  test('makes the text smaller until it fits, and no smaller than at the normal setting', async () => {
+  test('makes the text smaller until it fits, and no smaller than our smallest text', async () => {
     setPhone(320, 3);
     await render(<AppText variant="control">Announcements</AppText>);
     const before = size('Announcements');
     await fireEvent(screen.getByText('Announcements'), 'textLayout', broken);
     expect(size('Announcements') / before).toBeCloseTo((270 / 360) * 0.98);
     for (let n = 0; n < 5; n += 1) await fireEvent(screen.getByText('Announcements'), 'textLayout', broken);
-    expect(size('Announcements') * 3).toBeCloseTo(17);
+    expect(size('Announcements') * 3).toBeCloseTo(13);
   });
 
   test('says nothing about the next words in the same place', async () => {
@@ -216,4 +224,59 @@ test('a title grows with the phone text size by as many points as the text does'
 test('a short word to tap is still wide enough for a finger', async () => {
   await render(<TextLink label="More" onPress={jest.fn()} />);
   expect(StyleSheet.flatten(screen.getByRole('button', { name: 'More' }).props.style).minWidth).toBeGreaterThanOrEqual(48);
+});
+
+describe('the keyboard', () => {
+  const { OS } = Platform;
+  afterEach(() => {
+    Platform.OS = OS;
+  });
+
+  /** A form that fills a phone 640 high, above the phone's own buttons, and a keyboard that starts at 380. */
+  async function type() {
+    const { toJSON } = await render(
+      <AboveKeyboard>
+        <Text>Name</Text>
+      </AboveKeyboard>,
+    );
+    const padding = () => StyleSheet.flatten((toJSON() as unknown as { props: { style: { paddingBottom: number } } }).props.style)?.paddingBottom;
+    await fireEvent(screen.getByText('Name').parent!, 'layout', { persist: () => {}, nativeEvent: { layout: { x: 0, y: 24, width: 360, height: 568 } } });
+    await act(async () => void DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: 380, width: 360, height: 212 } }));
+    return padding;
+  }
+
+  test('does not cover a form on Android, where it is drawn over the app', async () => {
+    Platform.OS = 'android';
+    const padding = await type();
+    expect(padding()).toBe(24 + 568 - 380);
+    await act(async () => void DeviceEventEmitter.emit('keyboardDidHide', {}));
+    expect(padding()).toBe(0);
+  });
+});
+
+test("a question stays clear of the clock and the phone's own buttons", async () => {
+  jest.mocked(useSafeAreaInsets).mockReturnValueOnce({ top: 24, bottom: 48, left: 0, right: 0 });
+  const { toJSON } = await render(<Question title="Delete this?" yes="Delete" no="Keep it" onYes={() => {}} onNo={() => {}} />);
+  expect(JSON.stringify(toJSON())).toContain('"paddingTop":56,"paddingBottom":80');
+});
+
+test.each([
+  ['English', true],
+  ['Geography', true], // a little smaller
+  ['Communication', false],
+])('school classes stand beside each other while their names fit: %s', async (name, beside) => {
+  setPhone(360, 1);
+  const { toJSON } = await render(<TickTabs tabs={['Math', 'Science', 'Art', name].map((one) => ({ key: one, name: one, done: false, selected: false, onPress: () => {} }))} />);
+  expect(toJSON()).toMatchObject({ props: { style: beside ? { flexDirection: 'row' } : false } });
+});
+
+test.each([
+  [844, false],
+  [667, false],
+  [640, true],
+])("the record form's heading scrolls along on a phone %i high: %s", async (height, scrolls) => {
+  setPhone(360, 1, height);
+  jest.mocked(useSafeAreaInsets).mockReturnValueOnce({ top: 24, bottom: height === 640 ? 48 : 0, left: 0, right: 0 });
+  const { result } = await renderHook(() => useHeadingScrolls());
+  expect(result.current).toBe(scrolls);
 });
