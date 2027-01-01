@@ -2,7 +2,7 @@
 -- changing it is signed like any other correction.
 begin;
 \ir helpers.psql
-select plan(13);
+select plan(18);
 
 create function pg_temp.save(how text, arrived text) returns void language plpgsql as $$
 begin
@@ -57,11 +57,32 @@ select is((select arrived_at from public.attendance where student_id = pg_temp.i
 
 -- A correction of the time alone tells nobody anything.
 select pg_temp.sign_in('teacher_a');
-insert into public.attendance (student_id, day, status, arrived_at) values (pg_temp.id('maryam'), private.school_today(), 'late', '08:25')
+insert into public.attendance (student_id, day, status, arrived_at) values (pg_temp.id('maryam'), private.school_today(), 'late', '00:00')
 on conflict (student_id, day) do update set status = excluded.status, arrived_at = excluded.arrived_at;
-update public.attendance set arrived_at = '08:30' where student_id = pg_temp.id('maryam') and day = private.school_today();
+update public.attendance set arrived_at = null where student_id = pg_temp.id('maryam') and day = private.school_today();
 select pg_temp.be_owner();
 select is((select count(*) from public.messages where student_id = pg_temp.id('maryam') and kind <> 'daily_record'), 0::bigint, 'no message goes out about a late student');
+
+-- A time that has not come yet. The zone is chosen so that it is between 6 in the morning and 6 in the evening
+-- there, whenever this runs.
+select pg_temp.be_owner();
+update public.school_settings set time_zone = case when extract(hour from now() at time zone 'UTC') between 6 and 17 then 'UTC' else 'Pacific/Auckland' end;
+delete from public.attendance where student_id = pg_temp.id('maryam');
+create function pg_temp.arrives(minutes integer, back integer default 0) returns text language plpgsql as $$
+begin
+  insert into public.attendance (student_id, day, status, arrived_at)
+  select pg_temp.id('maryam'), private.school_today() - back, 'late', (now() at time zone time_zone + make_interval(mins => minutes))::time from public.school_settings
+  on conflict (student_id, day) do update set status = excluded.status, arrived_at = excluded.arrived_at;
+  return 'fine';
+exception when others then
+  return sqlstate;
+end $$;
+select pg_temp.sign_in('teacher_a');
+select is(pg_temp.arrives(2), '22023', 'refused: a time that has not come yet');
+select is(pg_temp.arrives(0), 'fine', 'this minute');
+select is(pg_temp.arrives(1), 'fine', 'and the next one, for a phone that runs ahead');
+select is(pg_temp.arrives(30), '22023', 'refused: also as a correction');
+select is(pg_temp.arrives(30, 1), 'fine', 'on an earlier day every time has come');
 
 select * from finish();
 rollback;

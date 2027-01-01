@@ -914,7 +914,7 @@ Without schedules, both screens are as before.
 ### When a student arrived, and how often they were late
 
 - Marking a student as Late also notes the time: that of the tap, by the school's clock. So it takes no extra tap when the student walks in. Under the name it says "Arrived at 8:25 am", and a tap there corrects the time, or takes it out when nobody knows it.
-- On an earlier day there is no time until someone adds it.
+- On an earlier day there is no time until someone adds it. A time that has not come yet, by the school's clock, cannot be chosen, and the database refuses it.
 - Only Late has a time. Someone who is marked as something else loses it.
 - **The student page** says how often a student was on time, late, absent and excused in the last four weeks, and names the days on which they were late, with the time. It counts the days on which attendance was taken.
 - The history on that page, and the parents' daily record, say "Late, arrived at 8:25 am".

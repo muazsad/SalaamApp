@@ -162,6 +162,7 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
         <ArrivalSheet
           name={timing.full_name}
           time={shownMark(timing, marks)?.arrived_at ?? (timing.starts_at || '08:00:00')}
+          latest={clock()}
           onChoose={(arrived_at) => mark(timing, { status: 'late', arrived_at })}
           onClose={() => setTiming(null)}
         />
