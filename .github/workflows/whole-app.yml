@@ -1,9 +1,8 @@
 name: Whole app
 
 on:
-  pull_request:
   push:
-    branches: [main, next]
+    branches: [duet/whole-app-try]
 
 permissions:
   contents: read
