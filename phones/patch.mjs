@@ -9,8 +9,22 @@ const change = (file, ...pairs) => {
   writeFileSync(file, text);
 };
 change('package.json', ['"main": "expo-router/entry"', '"main": "phones/entry.js"']);
-change('src/components/AppText.tsx',
-  ['  return <Text {...rest} style', "  const [probe] = (require('react') as typeof import('react')).useState<{ lines?: unknown }>(() => ({}));\n  return <Text {...rest} {...({ probe } as object)} onTextLayout={(event) => { probe.lines = event.nativeEvent.lines.map(({ text, width, x, height }) => ({ text, width, x, height })); }} style"]);
+const appText = readFileSync('src/components/AppText.tsx', 'utf8');
+writeFileSync('src/components/AppText.tsx', `${appText.replace('<Text', '<ProbedText')}
+function ProbedText({ onTextLayout, ...rest }: TextProps) {
+  const [probe] = (require('react') as typeof import('react')).useState<{ lines?: unknown }>(() => ({}));
+  return (
+    <Text
+      {...rest}
+      {...({ probe } as object)}
+      onTextLayout={(event) => {
+        probe.lines = event.nativeEvent.lines.map(({ text, width, x, height }) => ({ text, width, x, height }));
+        onTextLayout?.(event);
+      }}
+    />
+  );
+}
+`);
 // A narrower phone than any simulator has: the app is drawn in a part of the screen, and told that this is all there is.
 const [width, height] = (process.env.EXPO_PUBLIC_FRAME ?? '').split('x').map(Number);
 if (height) {
@@ -21,5 +35,6 @@ require('./probe').start();`]);
   const frame = `{ flex: 0, width: ${width}, height: ${height} }`;
   change('src/app/_layout.tsx', ['<AppStack />', `<View style={${frame}}><AppStack /></View>`], ["import { useEffect } from 'react';", "import { useEffect } from 'react';\nimport { View } from 'react-native';"]);
   change('src/components/Sheet.tsx', ['<SafeAreaProvider>', `<SafeAreaProvider style={${frame}}>`]);
-  change('src/components/Question.tsx', ['<View style={styles.shade}>', `<View style={[styles.shade, ${frame}]}>`]);
+  const question = readFileSync('src/components/Question.tsx', 'utf8');
+  writeFileSync('src/components/Question.tsx', question.replace('<Modal transparent', '<Modal transparent').replace(/<View style=\{(\[?styles\.shade[^\n]*?)\}>/, (_all, style) => `<View style={[${style}, ${frame}]}>`));
 }
