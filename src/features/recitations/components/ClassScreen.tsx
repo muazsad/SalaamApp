@@ -74,6 +74,7 @@ function ClassList({ school, today, opensOn }: SchoolProps & { opensOn: string |
     { title: 'Not set up yet', students: list.notSetUp },
     { title: 'Finished', students: list.finished },
     { title: 'Not here', students: list.away },
+    ...list.others.map(({ title, rows }) => ({ title, students: rows })),
   ];
 
   return (

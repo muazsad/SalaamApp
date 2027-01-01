@@ -27,6 +27,7 @@ const TODAY = '2026-12-30';
 const student: Student = {
   id: 'yusuf',
   full_name: 'Yusuf Example',
+  comes: 'now', starts_at: '08:00:00',
   lines_per_page: 15,
   current_juz: 5,
   surah_order: 'forward',

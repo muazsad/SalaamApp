@@ -59,13 +59,13 @@ beforeEach(() => {
   );
   jest.mocked(lessons.getClassDay).mockImplementation(async ({ classId }) =>
     PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }): Student => ({
-      ...{ id, full_name, lines_per_page: null, surah_order: 'forward', finished_juz: [], recitations: [], next: [], heard: [], last_para: null, alert: null },
+      ...{ id, full_name, lines_per_page: null, surah_order: 'forward', finished_juz: [], recitations: [], next: [], heard: [], last_para: null, alert: null, comes: 'now', starts_at: '08:00:00' },
       current_juz: 5,
       attendance: status[id] ?? null,
     })),
   );
   jest.mocked(attendance.getRoll).mockImplementation(async (classId) =>
-    PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }) => ({ id, full_name, status: status[id] ?? null })),
+    PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }) => ({ id, full_name, comes: 'now', starts_at: '08:00:00', status: status[id] ?? null })),
   );
   jest.mocked(attendance.saveAttendance).mockImplementation(async (_day, { marked }) => {
     for (const one of marked) status[one.id] = one.status;

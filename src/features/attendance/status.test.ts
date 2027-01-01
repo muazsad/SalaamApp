@@ -1,11 +1,50 @@
-import { attendanceToSave, hereText, howToMark, isMarked, type RollRow, shownStatus, statusAfter } from './status';
+import { attendanceToSave, byComing, hereText, howToMark, isMarked, type Marks, type RollRow, shownStatus, statusAfter } from './status';
 
-const row = (id: string, status: RollRow['status'] = null): RollRow => ({ id, full_name: id, status });
+const row = (id: string, status: RollRow['status'] = null, comes: RollRow['comes'] = 'now', starts_at = '08:00:00'): RollRow => ({ id, full_name: id, status, comes, starts_at });
+
+/** What a student shows after each of so many taps. */
+function tapped(one: RollRow, taps: number) {
+  let marks: Marks = {};
+  return Array.from({ length: taps }, () => {
+    marks = { ...marks, [one.id]: statusAfter(one, marks) };
+    return shownStatus(one, marks);
+  });
+}
 
 test('a tap goes from present to late, absent, excused and back', () => {
-  const seen = [statusAfter('present')];
-  while (seen.length < 4) seen.push(statusAfter(seen.at(-1)!));
-  expect(seen).toEqual(['late', 'absent', 'excused', 'present']);
+  expect(tapped(row('a'), 4)).toEqual(['late', 'absent', 'excused', 'present']);
+  expect(tapped(row('a', 'absent', 'later'), 4)).toEqual(['excused', 'present', 'late', 'absent']); // came early, and was marked
+});
+
+describe('a student who is not expected yet, or not today', () => {
+  const roll = [row('a'), row('b', null, 'later', '11:00:00'), row('c', null, 'not_today')];
+
+  test('is not marked until someone taps, and can go back to that', () => {
+    expect(tapped(roll[1], 6)).toEqual(['present', 'late', 'absent', 'excused', null, 'present']);
+    expect(isMarked(roll, { b: 'present' })).toBe(true);
+    expect(isMarked(roll, { b: null })).toBe(false);
+  });
+
+  test('is not saved as present, unless a teacher says so', () => {
+    expect(attendanceToSave(roll, {})).toEqual({ assumedPresent: ['a'], marked: [] });
+    expect(attendanceToSave(roll, { b: 'present', c: null })).toEqual({ assumedPresent: ['a'], marked: [{ id: 'b', status: 'present' }] });
+  });
+
+  test('stands apart by the time they start, until they are marked', () => {
+    const more = [...roll, row('d', null, 'later', '09:30:00'), row('e', null, 'later', '11:00:00'), row('f', 'late', 'later'), row('g', 'absent', 'not_today')];
+    const { expected, others } = byComing(more, ({ status }) => status !== null);
+    expect(expected.map(({ id }) => id)).toEqual(['a', 'f', 'g']);
+    expect(others.map(({ title, rows }) => [title, rows.map(({ id }) => id)])).toEqual([
+      ['Coming at 9:30 am', ['d']],
+      ['Coming at 11:00 am', ['b', 'e']],
+      ['No class on this day', ['c']],
+    ]);
+  });
+
+  test('is left out of how many are here', () => {
+    expect(hereText(roll.map((one) => shownStatus(one, {})))).toBe('1 of 1 here');
+    expect(hereText(roll.map((one) => shownStatus(one, { b: 'late' })))).toBe('2 of 2 here');
+  });
 });
 
 test('everyone starts as present, and a saved status is shown as it is', () => {

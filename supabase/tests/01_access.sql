@@ -37,8 +37,9 @@ $$, $$ values
   ('register_push_token(text)'),
   ('save_grade(uuid,uuid,jsonb,uuid)'),
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
-  ('server_time()')
-$$, 'signed in: only these ten functions can be called from the app');
+  ('server_time()'),
+  ('who_comes(uuid,date)')
+$$, 'signed in: only these eleven functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -47,8 +48,8 @@ select results_eq($$
   order by 1
 $$, $$ values
   ('attendance' collate "C"), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
-  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('school_breaks'), ('school_settings'),
-  ('staff'), ('student_setup'), ('students')
+  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('schedules'), ('school_breaks'),
+  ('school_settings'), ('staff'), ('student_setup'), ('students')
 $$, 'signed in: profiles, messages, push_tickets and grades can never be written from the app');
 
 select ok(not has_table_privilege('authenticated', 'public.push_tickets', 'select'),

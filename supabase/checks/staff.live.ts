@@ -11,7 +11,7 @@ import type { SetupToSave } from '@/features/students/setup';
 import { getToday } from '@/features/summary/api';
 import { getWarnings } from '@/features/warnings/api';
 import { now } from '@/lib/clock';
-import { addDays, schoolToday } from '@/lib/dates';
+import { addDays, schoolToday, weekday } from '@/lib/dates';
 import { newId } from '@/lib/newId';
 
 import { asServer, COUNT, expectNoOtherStudent, inClass1, inClass2, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
@@ -233,7 +233,10 @@ test('only an admin is told who is falling behind, and the next lesson or a brea
 test('only an admin is told what is still to enter, and on a day off nobody has anything to', async () => {
   const [{ school_days }] = await asServer<{ school_days: number[] }[]>('/rest/v1/school_settings');
   const open = (days: number[]) => asServer('/rest/v1/school_settings?id=eq.true', 'PATCH', { school_days: days });
+  // Two students of Class 2 are on this schedule. Today they do not come, whatever day it is.
+  const quranOnly = (days: number[]) => asServer('/rest/v1/schedules?name=eq.Quran only', 'PATCH', { days });
   await open([1, 2, 3, 4, 5, 6, 7]);
+  await quranOnly([weekday(addDays(today, 1))]);
   try {
     await signIn('kareem@example.com');
     await expect(getToday(today)).rejects.toMatchObject({ code: '42501' });
@@ -241,9 +244,12 @@ test('only an admin is told what is still to enter, and on a day off nobody has 
     await signIn('admin@example.com');
     const { classes, school_break } = await getToday(today);
     expect(school_break).toBeNull();
-    expect(classes.map(({ class: name, teachers, no_attendance }) => [name, teachers, no_attendance])).toEqual([['Class 1', ['Ustadh Kareem'], 0], ['Class 2', ['Ustadha Maryam'], 10]]);
+    expect(classes.map(({ class: name, teachers, no_attendance }) => [name, teachers, no_attendance])).toEqual([['Class 1', ['Ustadh Kareem'], 0], ['Class 2', ['Ustadha Maryam'], 8]]);
     expect(classes[0].no_lesson).toHaveLength(13); // not Yusuf, who is absent, and not Aisha, who has no set-up
-    expect(classes[1].no_lesson).toHaveLength(9); // not Noor
+    expect(classes[1].no_lesson).toHaveLength(7); // not Noor, who has no set-up either
+    const roll = await attendance.getRoll(CLASS_2, today);
+    expect(roll.filter(({ comes }) => comes === 'not_today').map(({ id, starts_at }) => [id, starts_at])).toEqual([[student(18), '11:00:00'], [student(19), '11:00:00']]);
+    expect(roll.filter(({ comes }) => comes === 'now')).toHaveLength(8);
 
     await asServer('/rest/v1/school_breaks', 'POST', { name: 'Two days off', starts_on: addDays(today, -1), ends_on: today });
     expect(await getToday(today)).toEqual({ classes: [], school_break: 'Two days off' });
@@ -252,6 +258,7 @@ test('only an admin is told what is still to enter, and on a day off nobody has 
   } finally {
     await open(school_days);
     await asServer('/rest/v1/school_breaks?name=eq.Two days off', 'DELETE');
+    await quranOnly([1, 2, 3, 4]);
   }
 });
 

@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -47,6 +47,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | School grades | Entered like a lesson: one student, one school class after the other, never a table of all students. Old grades are kept. A grade under 70 is pointed out to admins only. Section 14. |
 | Early warnings | No new sabaq for 7 school days, a finished juz not heard for more than 21, and several Fails in a row. School breaks do not count. For admins only. Section 15. |
 | Daily summary | One screen for admins: today's problems, and which classes still have attendance or lessons to enter. Section 16. |
+| Fuller attendance | Schedules, such as Quran only, for students who come on fewer days or start later. The time a late student arrived, and how often someone was late. Section 17. |
 
 ### Assumed until someone confirms
 
@@ -329,7 +330,8 @@ Today's problems on one screen. Section 16.
 - **Classes:** add, rename, choose teachers. Adding a second teacher covers an absent one.
 - **School classes:** math, English and so on, and who takes them. Section 14.
 - **School breaks:** the holidays, which early warnings leave out. Section 15.
-- **School:** name, time zone, school days, message time, how long to wait before telling parents of an absence, study days per year.
+- **Schedules:** for students who come on fewer days, or start later. Section 17.
+- **School:** name, time zone, school days, when the school starts, message time, how long to wait before telling parents of an absence, study days per year.
 
 ### Daily record (parent home)
 
@@ -494,7 +496,7 @@ Appendix A is the first migration. In short:
 | Table | Holds |
 |---|---|
 | `profiles`, `staff`, `guardians` | Every login, who is staff, and which children a parent has |
-| `classes`, `class_teachers`, `students` | The school |
+| `classes`, `class_teachers`, `students`, `schedules` | The school |
 | `student_setup`, `finished_juz` | Each student's print, current juz and finished juz |
 | `attendance`, `recitations`, `next_portions` | The daily record and what comes next |
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
@@ -725,7 +727,7 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 | 1 | School grades | Section 14. |
 | 2 | Early warnings | Section 15. |
 | 3 | Admin's daily summary | Section 16. |
-| 4 | Fuller attendance | Arrival times, tardy counts, and separate schedules such as *Full time* and *Quran only*. Until then, make these two separate classes. |
+| 4 | Fuller attendance | Section 17. |
 | 5 | Parents reporting an absence | From the app, or by text once SMS works. An admin approves it. |
 | 6 | Announcements | To everyone or to chosen classes. |
 
@@ -874,7 +876,7 @@ A tab "Summary" for admins. It answers two questions: what is wrong today, and w
 4. **Grades under 70** (section 14).
 
 - A part with nothing in it does not show.
-- **Attendance is still to be taken** as long as one student of the class has none for today.
+- **Attendance is still to be taken** as long as one student of the class who is expected (section 17) has none for today.
 - **No lesson yet** means that nothing was recorded for the student today. One part is enough, because a teacher may hear only the sabaq on a day. Students who are absent or excused do not count, and neither do students without a set-up, because nothing can be recorded for them.
 - On a day without school it says "No school today", with the name of the break, and nobody has anything to enter. The other parts still show.
 - The early warnings and the grades under 70 are here, and not above the list of students, so that the list stays near.
@@ -885,6 +887,36 @@ A tab "Summary" for admins. It answers two questions: what is wrong today, and w
 - The summary is a screen in the app. The website sent it as a text at 3:00 pm.
 - It is about today only. An earlier day is under Record.
 - It does not say how late a teacher is, and keeps no list of it.
+
+---
+
+## 17. Fuller attendance
+
+### Schedules
+
+Most students come on every school day, when the school starts. Some come only for Quran, on fewer days or later in the day. They can be in the same class as the others.
+
+- Manage has a page "Schedules": add one, change one, delete one. A schedule has a name, such as Quran only, its days, the time it starts, and the students on it. The days are chosen from the school days.
+- A student is on one schedule or on none. Someone without one comes on every school day, when the school starts. That time is under Manage, School. It is 8:00 am until an admin changes it.
+- A student's schedule also shows on their page under Manage, and can be changed there. When a schedule is deleted, its students come on every school day again.
+
+**In the class list and on the attendance screen,** a student who is not expected yet stands apart from the others, under "Coming at 11:00 am". One who does not come that day stands under "No class on this day".
+
+- Attendance counts as taken without them, and "9 of 10 here" leaves them out. They are never assumed to be present.
+- From half an hour before they start, they stand with everyone else, and "Take attendance" shows again until they are marked.
+- Someone who comes all the same can be marked or recorded as always. From then on they count like everyone else that day.
+- The first students of a day are always expected, however early the attendance is taken. When nobody of a class comes on a day, everybody is: the class is meeting all the same.
+- The daily summary does not wait for a student who is not expected yet, or not that day.
+- Early warnings count only the days on which the student comes.
+
+Without schedules, both screens are as before.
+
+### Choices that are not Muaz's yet
+
+- A schedule starts at the same time on each of its days. The website had a time for every weekday.
+- The half hour is fixed.
+- Parents see no schedule. The days of the week in their daily record are the school's.
+- A change to a schedule also counts for earlier days, as with school breaks.
 
 ---
 
@@ -1504,6 +1536,12 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0011_daily_summary.sql` is for section 16. `class_progress` says for each class what is still to be entered today, and answers only an admin.
 
 `0012_claim_limit.sql` keeps one sender from taking more messages than it asks for.
+
+`0013_schedules.sql` is for the first part of section 17.
+
+- `schedules` holds the days and the start of each schedule, and `students.schedule_id` says who is on it. The school's own start is in `school_settings.starts_at`.
+- `who_comes` says for everyone in a class whether they come on a day, and whether they are expected yet. The class list, the attendance screen and the daily summary all go by it, so they never disagree.
+- `class_progress` and the early warnings leave out the days on which a student does not come.
 
 ---
 

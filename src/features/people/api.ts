@@ -10,21 +10,22 @@ import type { Day } from '@/lib/dates';
 import { callFunction, Refused, rows, supabase } from '@/lib/supabase';
 
 import { LAST_ADMIN } from '../../../supabase/functions/_shared/people';
-import type { BreakRow, Details, Everyone, NewPerson, Settings, StaffRow, StudentRow } from './types';
+import type { BreakRow, Details, Everyone, NewPerson, ScheduleRow, Settings, StaffRow, StudentRow } from './types';
 
 const byName = (a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name);
 
 export async function getEveryone(): Promise<Everyone> {
-  const [me, settings, classes, students, courses, breaks, people] = await Promise.all([
+  const [me, settings, classes, students, courses, breaks, schedules, people] = await Promise.all([
     getUserId(),
     supabase
       .from('school_settings')
-      .select('school_name, time_zone, school_days, daily_message_at, absence_alert_minutes, study_days_per_year')
+      .select('school_name, time_zone, school_days, starts_at, daily_message_at, absence_alert_minutes, study_days_per_year')
       .single(),
     supabase.from('classes').select('id, name'),
-    supabase.from('students').select('id, full_name, class_id, left_on'),
+    supabase.from('students').select('id, full_name, class_id, schedule_id, left_on'),
     supabase.from('courses').select('id, name, course_students(student_id)'),
     supabase.from('school_breaks').select('id, name, starts_on, ends_on').order('starts_on').order('ends_on'),
+    supabase.from('schedules').select('id, name, days, starts_at'),
     supabase
       .from('profiles')
       .select('id, full_name, email, phone, staff(display_name, is_admin, is_active, class_teachers(class_id)), guardians(student_id), push_tokens(profile_id)'),
@@ -39,6 +40,7 @@ export async function getEveryone(): Promise<Everyone> {
       .map(({ course_students, ...course }) => ({ ...course, student_ids: course_students.map(({ student_id }) => student_id) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     breaks: rows(breaks),
+    schedules: rows(schedules).sort((a, b) => a.name.localeCompare(b.name)),
     people: rows(people)
       .map(({ staff, guardians, push_tokens, ...person }) => ({
         ...person,
@@ -78,7 +80,7 @@ type Answer = { data: unknown[] | null; error: (Error & { code?: string }) | nul
 function check({ error }: Pick<Answer, 'error'>): void {
   if (!error) return;
   if (error.code === LAST_ADMIN) throw new Refused('last_admin');
-  if (error.code === '23505') throw new Refused('name_taken'); // only the names of classes and of school classes have to differ
+  if (error.code === '23505') throw new Refused('name_taken'); // only the names of classes, school classes and schedules have to differ
   if (error.code === '23514') throw new Refused('invalid'); // what someone else saved meanwhile does not go with it
   if (error.code === '23503') throw new Refused('not_found'); // it names something that was deleted meanwhile
   throw error;
@@ -133,6 +135,34 @@ export async function changeBreak(id: string, changes: Partial<BreakRow>): Promi
 
 export async function deleteBreak(id: string): Promise<void> {
   checkChanged(await supabase.from('school_breaks').delete().eq('id', id).select('id'));
+}
+
+/** Like addBreak. The students come after, with saveOnSchedule. */
+export async function addSchedule(id: string, schedule: ScheduleRow, corrected: Partial<ScheduleRow> = {}): Promise<void> {
+  const added = await supabase.from('schedules').upsert({ id, ...schedule }, { ignoreDuplicates: true }).select('id');
+  check(added);
+  if (added.data?.length === 0) await changeSchedule(id, corrected);
+}
+
+export async function changeSchedule(id: string, changes: Partial<ScheduleRow>): Promise<void> {
+  if (hasSome(changes)) checkChanged(await supabase.from('schedules').update(changes).eq('id', id).select('id'));
+}
+
+/** Its students come on every school day again. */
+export async function deleteSchedule(id: string): Promise<void> {
+  checkChanged(await supabase.from('schedules').delete().eq('id', id).select('id'));
+}
+
+const AT_ONCE = 100; // the ids go into the address of the request, which cannot be endless
+
+/** Puts students on a schedule, and takes others off. Whoever was moved to another one meanwhile stays there. */
+export async function saveOnSchedule(id: string, { add, remove }: Links): Promise<void> {
+  for (let n = 0; n < add.length; n += AT_ONCE) {
+    check(await supabase.from('students').update({ schedule_id: id }).in('id', add.slice(n, n + AT_ONCE)));
+  }
+  for (let n = 0; n < remove.length; n += AT_ONCE) {
+    check(await supabase.from('students').update({ schedule_id: null }).eq('schedule_id', id).in('id', remove.slice(n, n + AT_ONCE)));
+  }
 }
 
 /** For someone who was not a teacher yet. */

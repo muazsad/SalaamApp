@@ -11,6 +11,7 @@
 
 import { z } from 'zod';
 
+import { getComing } from '@/features/attendance/api';
 import { absenceAlert } from '@/features/messages/rules';
 import type { Day } from '@/lib/dates';
 import { rows, supabase } from '@/lib/supabase';
@@ -51,14 +52,16 @@ export async function getClassDay({ classId, day, today, timeZone }: ClassDay, s
     .lt('last_para.day', day)
     .order('day', { referencedTable: 'last_para', ascending: false })
     .limit(1, { referencedTable: 'last_para' });
-  const [found, heard] = await Promise.all([
+  const [found, heard, coming] = await Promise.all([
     studentId === undefined ? students : students.eq('id', studentId),
     supabase.rpc('juz_heard', { p_class_id: classId, p_day: day, p_student_id: studentId }),
+    getComing(classId, day),
   ]);
   const times = new Map<string, Heard[]>(rows(heard).map((one) => [one.student_id, Times.parse(one.heard)]));
   return rows(found)
     .map(({ student_setup: setup, attendance, messages, on_day, next_portions, last_para: [para], finished_juz, ...student }): Student => ({
       ...student,
+      ...coming(student.id),
       lines_per_page: setup?.lines_per_page ?? null,
       current_juz: setup?.current_juz ?? null,
       surah_order: setup?.surah_order === 'backward' ? 'backward' : 'forward',

@@ -49,17 +49,25 @@ export function ChildrenField({ everyone, today, chosen, onChange }: Props) {
   );
 }
 
-/** Who takes a school class: one by one, or a whole class at once. */
-export function TakersField({ everyone: { classes, students }, today, chosen, onChange }: Props) {
+type TakersProps = Props & {
+  title: string;
+  /** Above the list to choose from. */
+  question: string;
+  /** What to say under the name of a student. */
+  about?: (student: ManagedStudent) => string | undefined;
+};
+
+/** Who takes a school class, or is on a schedule: one by one, or a whole class at once. */
+export function TakersField({ title, question, about, everyone: { classes, students }, today, chosen, onChange }: TakersProps) {
   const [choosing, setChoosing] = useState(false);
   const here = students.filter((student) => chosen.includes(student.id) && !hasLeft(student, today));
   return (
-    <FormPart title="Students who take it">
+    <FormPart title={title}>
       {here.length > 0 ? <AppText color={colors.pen} weight="medium">{count(here.length, 'student')}</AppText> : <AppText color={colors.quiet}>None chosen yet.</AppText>}
       <Button kind="plain" label={here.length > 0 ? 'Change the students' : 'Choose the students'} onPress={() => setChoosing(true)} />
       {choosing && (
         <StudentsSheet
-          title="Who takes it?"
+          title={question}
           none="Add them under Students first."
           students={studentsToChoose(students, chosen, today)}
           onClose={() => setChoosing(false)}>
@@ -72,7 +80,7 @@ export function TakersField({ everyone: { classes, students }, today, chosen, on
                 <FormPart key={classId} title={name}>
                   {/* Not while searching, where "all" would mean only those who were found. */}
                   {all && <Button kind="plain" label={ids.every((id) => chosen.includes(id)) ? `Take out all of ${name}` : `Add all of ${name}`} onPress={() => onChange(withAll(chosen, ids))} />}
-                  <Choices choices={inClass.map(({ id, full_name }) => ({ id, label: full_name }))} chosen={chosen} onPress={(id) => onChange(toggled(chosen, id))} />
+                  <Choices choices={inClass.map((student) => ({ id: student.id, label: student.full_name, caption: about?.(student) }))} chosen={chosen} onPress={(id) => onChange(toggled(chosen, id))} />
                 </FormPart>
               );
             })

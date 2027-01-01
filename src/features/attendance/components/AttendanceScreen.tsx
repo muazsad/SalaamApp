@@ -20,7 +20,7 @@ import type { Day } from '@/lib/dates';
 import { colors, corners, spacing, touch } from '@/theme';
 
 import { useRoll, useSaveAttendance } from '../hooks';
-import { type AttendanceStatus, attendanceToSave, hereText, howToMark, isMarked, type Marks, shownStatus, STATUS_WORDS, statusAfter } from '../status';
+import { type AttendanceStatus, attendanceToSave, byComing, hereText, howToMark, isMarked, type Marks, type RollRow, shownStatus, STATUS_WORDS, statusAfter } from '../status';
 
 type Props = {
   classId: string;
@@ -78,6 +78,21 @@ function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
       },
     });
 
+  // A student who was tapped here keeps their place until it is saved.
+  const { expected, others } = byComing(students, ({ status }) => status !== null);
+  const row = (student: RollRow) => (
+    <StudentStatus
+      key={student.id}
+      name={student.full_name}
+      status={shownStatus(student, marks)}
+      next={statusAfter(student, marks)}
+      onPress={() => {
+        save.reset(); // "Not saved" was about what was there before
+        setMarked({ day, marks: { ...marks, [student.id]: statusAfter(student, marks) } });
+      }}
+    />
+  );
+
   return (
     <Screen
       onRefresh={refresh}
@@ -111,20 +126,15 @@ function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
       {roll.isPending && <Loading />}
       {roll.data?.length === 0 && <EmptyState title="There are no students in this class yet." />}
       <View style={styles.list} pointerEvents={save.isPending ? 'none' : 'auto'}>
-        {students.map((student) => {
-          const status = shownStatus(student, marks);
-          return (
-            <StudentStatus
-              key={student.id}
-              name={student.full_name}
-              status={status}
-              onPress={() => {
-                save.reset(); // "Not saved" was about what was there before
-                setMarked({ day, marks: { ...marks, [student.id]: statusAfter(status) } });
-              }}
-            />
-          );
-        })}
+        {expected.map(row)}
+        {others.map(({ title, rows }) => (
+          <View key={title} style={[styles.list, styles.others]}>
+            <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
+              {`${title} (${rows.length})`}
+            </AppText>
+            {rows.map(row)}
+          </View>
+        ))}
       </View>
       {choosingDay && (
         <DaySheet
@@ -146,21 +156,26 @@ function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
   );
 }
 
-function StudentStatus({ name, status, onPress }: { name: string; status: AttendanceStatus; onPress: () => void }) {
-  const isPresent = status === 'present';
+type StatusProps = { name: string; status: AttendanceStatus | null; next: AttendanceStatus | null; onPress: () => void };
+
+const NOT_MARKED = 'Not marked';
+
+function StudentStatus({ name, status, next, onPress }: StatusProps) {
+  const isQuiet = status === null || status === 'present';
+  const words = status === null ? NOT_MARKED : STATUS_WORDS[status];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${STATUS_WORDS[status]}`}
-      accessibilityHint={`Changes to ${STATUS_WORDS[statusAfter(status)]}`}
+      accessibilityLabel={`${name}, ${words}`}
+      accessibilityHint={`Changes to ${next === null ? NOT_MARKED : STATUS_WORDS[next]}`}
       accessibilityLiveRegion="polite"
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !isPresent && styles.changed, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, !isQuiet && styles.changed, pressed && styles.pressed]}>
       <AppText variant="heading" weight="medium" style={styles.name}>
         {name}
       </AppText>
-      <AppText weight={isPresent ? 'regular' : 'semibold'} color={isPresent ? colors.quiet : colors.pen}>
-        {STATUS_WORDS[status]}
+      <AppText weight={isQuiet ? 'regular' : 'semibold'} color={isQuiet ? colors.quiet : colors.pen}>
+        {words}
       </AppText>
     </Pressable>
   );
@@ -168,6 +183,7 @@ function StudentStatus({ name, status, onPress }: { name: string; status: Attend
 
 const styles = StyleSheet.create({
   list: { gap: spacing.s },
+  others: { marginTop: spacing.m },
   row: {
     minHeight: touch.target,
     flexDirection: 'row',

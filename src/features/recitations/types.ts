@@ -1,6 +1,6 @@
 // What the lesson screens are given. The names are the database's own column names.
 
-import type { AttendanceStatus } from '@/features/attendance/status';
+import type { AttendanceStatus, Coming } from '@/features/attendance/status';
 import type { Day } from '@/lib/dates';
 
 import type { SabaqPara, SurahOrder } from './next';
@@ -30,7 +30,7 @@ export type Heard = { recitation_id: string; juz: number; day: Day };
 export type ClassDay = { classId: string; day: Day; today: Day; timeZone: string };
 
 /** One student, as they are on one day. */
-export type Student = {
+export type Student = Coming & {
   id: string;
   full_name: string;
   /** Null for another print, whose lines cannot be estimated. */

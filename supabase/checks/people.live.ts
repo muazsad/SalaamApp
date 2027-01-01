@@ -25,6 +25,7 @@ const HANA = '00000000-0000-4000-8000-000000000118'; // only has a phone number
 const CLASS_1 = '00000000-0000-4000-8000-000000000201';
 const CLASS_2 = '00000000-0000-4000-8000-000000000202';
 const YUSUF = student(1);
+const AISHA = student(2);
 const MATH = '00000000-0000-4000-8000-000000000402';
 const NEW_COURSE = newId();
 const NEW_BREAK = newId();
@@ -81,9 +82,9 @@ test('an admin sets up a class, a teacher, two students and their parents, who t
   await people.saveClass(classId, 'New class', { add: [], remove: [] });
   const teacher = await people.addPerson(teacherOf('Bashir', [classId]));
   const [amir, sara] = [newId(), newId()];
-  await people.addStudent(amir, { full_name: 'Amir New', class_id: classId });
-  await people.addStudent(amir, { full_name: 'Amir New', class_id: classId }); // Retry, after an answer got lost
-  await people.addStudent(sara, { full_name: 'Sara New', class_id: classId });
+  await people.addStudent(amir, { full_name: 'Amir New', class_id: classId, schedule_id: null });
+  await people.addStudent(amir, { full_name: 'Amir New', class_id: classId, schedule_id: null }); // Retry, after an answer got lost
+  await people.addStudent(sara, { full_name: 'Sara New', class_id: classId, schedule_id: null });
   const mother = await people.addPerson(parentOf('Dina', [amir, sara], '+14135550901'));
   const father = await people.addPerson({ details: { full_name: 'Faris New', email: null, phone: '+14135550902' }, staff: null, child_ids: [amir] });
 
@@ -140,7 +141,7 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await expect(people.deleteBreak(breakId)).rejects.toEqual(isRefused);
     await expect(people.saveChildren(self, { add: [student(5)], remove: [] })).rejects.toEqual(isRefused);
     await people.saveChildren(HANA, { add: [], remove: [student(2)] }).catch(() => {}); // either refused or without effect
-    await expect(people.addStudent(newId(), { full_name: 'Someone New', class_id: CLASS_1 })).rejects.toEqual(isRefused);
+    await expect(people.addStudent(newId(), { full_name: 'Someone New', class_id: CLASS_1, schedule_id: null })).rejects.toEqual(isRefused);
     await expect(people.changeStudent(YUSUF, { full_name: 'Someone New', class_id: CLASS_2 })).rejects.toEqual(isRefused);
     await expect(people.setLeft(YUSUF, today)).rejects.toEqual(isRefused);
     await expect(people.deleteStudent(YUSUF)).rejects.toEqual(isRefused);
@@ -246,7 +247,7 @@ describe('adding someone', () => {
   });
 
   test('a student added to a class that is gone, or a class whose name is taken, is refused', async () => {
-    await expect(people.addStudent(newId(), { full_name: 'Lost New', class_id: newId() })).rejects.toMatchObject({ problem: 'not_found' });
+    await expect(people.addStudent(newId(), { full_name: 'Lost New', class_id: newId(), schedule_id: null })).rejects.toMatchObject({ problem: 'not_found' });
     await expect(people.saveClass(newId(), 'Class 1', { add: [], remove: [] })).rejects.toMatchObject({ problem: 'name_taken' });
   });
 });
@@ -411,7 +412,7 @@ describe('leaving', () => {
   test('a student moves, leaves, comes back, and is deleted with every record', async () => {
     await signIn('admin@example.com');
     const id = newId();
-    await people.addStudent(id, { full_name: 'Tariq New', class_id: CLASS_1 });
+    await people.addStudent(id, { full_name: 'Tariq New', class_id: CLASS_1, schedule_id: null });
     await people.changeStudent(id, { full_name: 'Tarik New', class_id: CLASS_2 });
     await students.saveSetup(id, today, { setup: { lines_per_page: 15, print_name: null, current_juz: 2, surah_order: 'forward' }, finished: [1], notFinished: [] });
     await asServer('/rest/v1/attendance', 'POST', { student_id: id, day: today, status: 'present' });
@@ -439,7 +440,7 @@ test('a change from an older page leaves what someone else changed meanwhile', a
   await signIn('admin@example.com');
   const none = { add: [], remove: [] };
   const id = newId();
-  await people.addStudent(id, { full_name: 'Tariq New', class_id: CLASS_1 });
+  await people.addStudent(id, { full_name: 'Tariq New', class_id: CLASS_1, schedule_id: null });
   await people.changeStudent(id, { class_id: CLASS_2 });
   await people.changeStudent(id, { full_name: 'Tarik New' });
   expect((await people.getEveryone()).students.find((one) => one.id === id)).toMatchObject({ full_name: 'Tarik New', class_id: CLASS_2 });
@@ -496,7 +497,7 @@ test('a school class is added, renamed, and given to other students', async () =
 test('an admin changes the school settings, and they come back as they were saved', async () => {
   await signIn('admin@example.com');
   const { settings } = await people.getEveryone();
-  const changed = { school_name: 'New school', time_zone: 'America/Chicago', school_days: [1, 7], daily_message_at: '16:45:00', absence_alert_minutes: 30, study_days_per_year: 180 };
+  const changed = { school_name: 'New school', time_zone: 'America/Chicago', school_days: [1, 7], starts_at: '09:15:00', daily_message_at: '16:45:00', absence_alert_minutes: 30, study_days_per_year: 180 };
   try {
     await people.saveSettings(changed);
     expect((await people.getEveryone()).settings).toEqual(changed);
@@ -519,6 +520,45 @@ test('phones that get messages are counted without sending their addresses', asy
   } finally {
     await asServer('/rest/v1/push_tokens?token=eq.new-secret-token', 'DELETE');
   }
+});
+
+test('an admin adds a schedule once, puts students on it, and deletes it', async () => {
+  await signIn('admin@example.com');
+  const id = newId();
+  const now = async () => {
+    const { schedules, students } = await people.getEveryone();
+    return [schedules.find((one) => one.id === id), students.filter(({ schedule_id }) => schedule_id === id).map((one) => one.id).sort()];
+  };
+  const row = { name: 'New schedule', days: [1, 2], starts_at: '10:15:00' };
+  await people.addSchedule(id, row);
+  await people.changeSchedule(id, { days: [1, 2, 3] }); // someone else, before Retry
+  await people.addSchedule(id, row); // Retry, after an answer got lost
+  await people.addSchedule(id, { ...row, name: 'Corrected' }, { name: 'Corrected' });
+  await people.saveOnSchedule(id, { add: [YUSUF, AISHA], remove: [] });
+  expect(await now()).toEqual([{ id, name: 'Corrected', days: [1, 2, 3], starts_at: '10:15:00' }, [YUSUF, AISHA]]);
+
+  // Someone else moves Yusuf to another schedule while this page still shows them together.
+  const { schedules } = await people.getEveryone();
+  const other = schedules.find(({ name }) => name === 'Quran only')!.id;
+  await people.changeStudent(YUSUF, { schedule_id: other });
+  await people.saveOnSchedule(id, { add: [], remove: [YUSUF, AISHA] });
+  const { students } = await people.getEveryone();
+  expect(students.filter((one) => [YUSUF, AISHA].includes(one.id)).map(({ schedule_id }) => schedule_id).sort()).toEqual([other, null]);
+  await people.changeStudent(YUSUF, { schedule_id: id });
+
+  await expect(people.changeSchedule(id, { name: ' QURAN only' })).rejects.toMatchObject({ problem: 'name_taken' });
+  await expect(people.changeSchedule(id, { days: [] })).rejects.toMatchObject({ problem: 'invalid' });
+  await expect(people.changeStudent(YUSUF, { schedule_id: newId() })).rejects.toMatchObject({ problem: 'not_found' });
+  await people.deleteSchedule(id);
+  expect(await now()).toEqual([undefined, []]);
+  expect((await people.getEveryone()).students.find((one) => one.id === YUSUF)).toMatchObject({ schedule_id: null, full_name: 'Yusuf Example' });
+  await expect(people.changeSchedule(id, { name: 'Gone' })).rejects.toMatchObject({ problem: 'not_found' });
+
+  await signIn('kareem@example.com');
+  await expect(people.addSchedule(newId(), row)).rejects.toMatchObject({ code: '42501' });
+  await expect(people.saveOnSchedule(other, { add: [YUSUF], remove: [] })).resolves.toBeUndefined(); // changes nothing
+  await signIn('admin@example.com');
+  expect((await people.getEveryone()).students.find((one) => one.id === YUSUF)?.schedule_id).toBeNull();
 });
 
 test('an admin adds a break once, changes only what was changed on the page, and deletes it', async () => {
