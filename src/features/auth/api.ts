@@ -25,11 +25,19 @@ export async function signInWithPassword(input: { email: string; password: strin
   if (error) throw new SignInError(signInProblem(error));
 }
 
-/** Signs out on this phone only. The person's other phones stay signed in. */
+/**
+ * Signs out on this phone only. The person's other phones stay signed in. This is over as soon as the phone has
+ * forgotten the session, and then the next person can sign in. The server hears of it after that, which can take long
+ * on a bad connection. An error only means that it did not hear, and there is nothing to do about that.
+ */
 export async function signOut(): Promise<void> {
-  // The phone forgets the session before it tells the server, so this works without a connection.
-  // An error only means that the server did not hear of it, and there is nothing to do about that.
-  await supabase.auth.signOut({ scope: 'local' });
+  let stop = () => {};
+  const forgotten = new Promise<void>((resolve) => {
+    const { data } = supabase.auth.onAuthStateChange((event) => event === 'SIGNED_OUT' && resolve());
+    stop = () => data.subscription.unsubscribe();
+  });
+  await Promise.race([forgotten, supabase.auth.signOut({ scope: 'local' }).catch(() => {})]);
+  stop();
 }
 
 /** Deletes the login and the personal details of the person who is signed in. The students' records stay. */

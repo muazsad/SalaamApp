@@ -17,6 +17,7 @@ export const asked = {
 let left = 0;
 /** From the moment someone begins to leave until they are signed out. No new look at the phone begins in between. */
 let isLeaving = false;
+let leavings = 0; // tells one time of leaving from the next
 /** The latest request that puts this phone on the list. It can still be on its way when someone leaves. */
 let putting: Promise<unknown> = Promise.resolve();
 
@@ -87,26 +88,33 @@ export async function clearThisPhone(): Promise<MessagesState> {
 
 /** Signs out, while nothing else looks at the phone. Or a look that begins now would put it back on the list. */
 export async function whileLeaving(signOut: () => Promise<void>): Promise<void> {
+  const mine = ++leavings;
   isLeaving = true;
   try {
     await signOut();
   } finally {
-    isLeaving = false;
+    if (mine === leavings) isLeaving = false; // not while another one is still at it
   }
+}
+
+/** For when somebody else is signed in, or nobody. What was still under way for the person before is over. */
+export function hasLeft(): void {
+  left++;
+  isLeaving = false;
 }
 
 /** No more messages for this person on this phone. Never fails: signing out has to work without a connection. */
 export async function removeThisPhone(): Promise<void> {
   void api.getPhone()?.clearShown().catch(() => {}); // what was already shown is not for the next person
-  left++;
+  const mine = ++left;
   // A request that arrives after ours would put the phone back. When it is not over in time, the address stays written
   // down, so that the next person who signs in takes the phone off.
   const isOver = await isPut();
   const address = localStorage.getItem(SAVED);
-  if (address === null) return;
+  if (address === null || mine !== left) return; // by now it can be the next person's
   try {
     await api.deletePhone(address);
-    if (isOver) localStorage.removeItem(SAVED);
+    if (isOver && mine === left) localStorage.removeItem(SAVED);
   } catch {
     // The server could not be reached. The phone stays on the list until the next person signs in on it.
   }

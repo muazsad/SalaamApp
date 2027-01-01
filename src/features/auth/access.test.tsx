@@ -239,6 +239,40 @@ test('signing out forgets everything the person loaded', async () => {
   expect(lastView.read()).toBeNull();
 });
 
+describe('while signing out', () => {
+  let finish: () => void;
+  beforeEach(() => {
+    server.signOut.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  });
+
+  test.each([
+    ['the account screen', '/account', PARENT],
+    ['the screen of a login with no view', '/', NEITHER],
+    ['the screen of an account that did not load', '/', 'not loaded'],
+  ] as const)('%s says so, and a second press does nothing', async (_screen, address, me) => {
+    if (me === 'not loaded') {
+      server.getUserId.mockResolvedValue('user-1');
+      server.getMe.mockRejectedValue(new Error('no connection'));
+      await renderRouter(ROUTES, { initialUrl: address });
+    } else {
+      await open(address, me);
+    }
+    const button = await screen.findByRole('button', { name: 'Sign out' });
+    // Two presses so quick that the button could not change in between.
+    await act(async () => {
+      button.props.onClick?.({ stopPropagation: () => {} });
+      button.props.onClick?.({ stopPropagation: () => {} });
+    });
+    const busy = await screen.findByRole('button', { name: 'Signing out' });
+    expect(busy).toBeDisabled();
+    await fireEvent.press(busy);
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(server.signOut).toHaveBeenCalledTimes(1);
+    await act(async () => (tellApp(null), finish()));
+    await lands('/sign-in');
+  });
+});
+
 test('a bad connection offers to try again, and does not ask to sign in', async () => {
   server.getUserId.mockResolvedValue('user-1');
   server.getMe.mockRejectedValue(new Error('no connection'));

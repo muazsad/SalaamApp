@@ -41,6 +41,7 @@ let afterAsking: Permission;
 let onServer: string[];
 let tap: (data: unknown) => void;
 let addressChanged: () => void;
+let tellApp: (userId: string | null) => void;
 const phone: Phone = {
   isStandIn: false,
   permission: jest.fn(async () => permission),
@@ -83,7 +84,7 @@ beforeEach(() => {
   jest.mocked(api.savePhone).mockImplementation(async (address) => void (onServer = [address]));
   jest.mocked(api.deletePhone).mockImplementation(async () => void (onServer = []));
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
-  let tellApp: (userId: string | null) => void = () => {};
+  tellApp = () => {};
   jest.mocked(auth.onUserChange).mockImplementation((callback) => {
     tellApp = callback;
     return () => {};
@@ -395,6 +396,41 @@ describe('signing out while a request about the phone is on its way', () => {
     await lands('/sign-in');
     expect(api.savePhone).not.toHaveBeenCalled();
     expect(onServer).toEqual([]);
+  });
+
+  test('is over when the session ends by itself, and the next person keeps their phone and stays signed in', async () => {
+    await open(PARENT, '/account');
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    const { promise, resolve } = later();
+    jest.mocked(api.savePhone).mockImplementationOnce(() => promise);
+    await act(async () => addressChanged());
+    await press('Sign out');
+    await act(async () => tellApp(null));
+    await lands('/sign-in');
+    onServer = [];
+    await act(async () => tellApp('user-2'));
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    await act(async () => resolve());
+    await act(() => jest.advanceTimersByTimeAsync(3100));
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(onServer).toEqual([ADDRESS]);
+    expect(localStorage.getItem('phone-saved')).toBe(ADDRESS);
+  });
+
+  test('a deleted account that is still signing out does not sign out the next person', async () => {
+    await open(PARENT, '/account');
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    const { promise, resolve } = later();
+    jest.mocked(auth.deleteMyAccount).mockImplementationOnce(() => promise);
+    await press('Delete my account');
+    await press('Delete my account');
+    await press('Sign out'); // while it works
+    await lands('/sign-in');
+    await act(async () => tellApp('user-2'));
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    await act(async () => resolve());
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('phone-saved')).toBe(ADDRESS);
   });
 
   test('an answer that comes when the next person is there leaves their phone alone', async () => {
