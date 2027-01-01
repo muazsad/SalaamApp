@@ -42,6 +42,12 @@ function send(change: LessonChange, day: Day): Promise<void> {
 /** Every change to a lesson. It answers once the student in the class list is as they are now. */
 export function useChangeLesson(of: ClassDay) {
   const client = useQueryClient();
+  const loadAgain = () => {
+    // All of the class, because Save goes on to the next student, whom someone else may have heard meanwhile.
+    // What is next, and when each juz was heard, also show on other days. And the same lessons are on the
+    // student page, on the attendance list and in the parent view.
+    for (const queryKey of [['class-day'], ['students'], ['student'], ['roll'], ['parent-home'], ['child']]) void client.invalidateQueries({ queryKey });
+  };
   return useMutation({
     mutationFn: async (change: LessonChange): Promise<Student | null> => {
       await send(change, of.day);
@@ -54,11 +60,8 @@ export function useChangeLesson(of: ClassDay) {
       if (changed) {
         client.setQueryData<Student[]>(classDayKey(of), (students) => students?.map((student) => (student.id === changed.id ? changed : student)));
       }
-      // The rest of the class loads again as well, because Save goes on to the next student, whom someone
-      // else may have heard meanwhile. What is next, and when each juz was heard, also show on other days.
-      void client.invalidateQueries({ queryKey: ['class-day'] });
-      // The same lessons on the student page, on the attendance list and in the parent view.
-      for (const queryKey of [['students'], ['student'], ['roll'], ['parent-home'], ['child']]) void client.invalidateQueries({ queryKey });
+      loadAgain();
     },
+    onError: loadAgain, // it may have arrived after all
   });
 }

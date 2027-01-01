@@ -66,13 +66,15 @@ function StudentPage({ student, list, school, today }: SchoolProps & FromList & 
     setEdited(false);
     saveSetup.reset();
   };
+  const setup = details.data?.setup;
+  // A first set-up whose answer got lost shows as it was saved once the student loads again, without the form.
+  const isFormOpen = changing || !setup;
   const guard = useLeaveGuard({
-    edited,
+    edited: edited && isFormOpen,
     saving: saveSetup.isPending,
     message: `What you entered for ${student.full_name} will be lost.`,
     onLeave: closeForm,
   });
-  const setup = details.data?.setup;
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
@@ -86,8 +88,14 @@ function StudentPage({ student, list, school, today }: SchoolProps & FromList & 
       )}
       {details.isPending && <Loading />}
       {details.data &&
-        (setup && !changing ? (
-          <SetupCard setup={setup} onChange={() => setChanging(true)} />
+        (setup && !isFormOpen ? (
+          <SetupCard
+            setup={setup}
+            onChange={() => {
+              saveSetup.reset();
+              setChanging(true);
+            }}
+          />
         ) : (
           <SetupForm
             name={student.full_name}

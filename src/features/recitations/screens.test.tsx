@@ -193,6 +193,50 @@ test('a lesson that was saved is not called unsaved when the connection drops ri
   await waitFor(() => screen.getByRole('button', { name: /^Khadija Omar, sabaq, not recorded, para, good/ }), { timeout: 4000 });
 });
 
+test('a correction that is taken back after its answer was lost is sent as it was', async () => {
+  const more = 'Mistakes (parents never see this), one more';
+  await tap(/^Khadija Omar, sabaq/);
+  await tap('Para, recorded', 'tab');
+  await tap(/^Details/);
+  await tap(more);
+  await tap('Save');
+  await tap('Para, recorded', 'tab');
+  const counted = () => school.classDay('class-1', TODAY).find(({ full_name }) => full_name === 'Khadija Omar')!.recitations.find(({ kind }) => kind === 'sabaq_para')!.mistakes;
+  const before = counted();
+  expect(before).not.toBeNull();
+
+  server.saveRecitation.mockImplementationOnce(async (input) => {
+    school.save(input);
+    throw new Error('No connection.');
+  });
+  await tap(/^Details/);
+  await tap(more);
+  await tap('Save');
+  await waitFor(() => screen.getByText('Not saved. Check the connection and try again.'));
+  expect(counted()).toBe(before! + 1);
+  await tap(more.replace('more', 'less'));
+  await tap('Back to the class');
+  await tap('Keep editing'); // the other count may be saved, so leaving asks
+  await tap('Retry');
+  await waitFor(() => screen.getByText('Saved: Khadija Omar, Para'));
+  expect(counted()).toBe(before);
+});
+
+test('a deletion whose answer was lost turns out to be done', async () => {
+  await tap(/^Khadija Omar, sabaq/);
+  await tap('Para, recorded', 'tab');
+  server.deleteRecitation.mockImplementationOnce(async (student, _id, putBack) => {
+    const record = school.classDay('class-1', TODAY).find(({ id }) => id === student)!.recitations.find(({ kind }) => kind === 'sabaq_para')!;
+    school.remove(student, record.day, record, putBack);
+    throw new Error('No connection.');
+  });
+  await tap('Delete this record');
+  await tap('Delete');
+  await find('Choose a result');
+  await find('Para', 'tab');
+  expect(screen.queryByText(/^Not deleted/)).toBeNull();
+});
+
 /** Someone else records a part of today's lesson on another phone, as it is set as next. */
 function heardBySomeoneElse(name: string, part: Part) {
   const student = school.classDay('class-1', TODAY).find(({ full_name }) => full_name === name)!;

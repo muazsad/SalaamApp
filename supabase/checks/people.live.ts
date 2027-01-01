@@ -128,7 +128,7 @@ describe('everyone who is not an active admin is refused, whatever they send', (
   async function tryTheDatabase(self: string) {
     const isRefused = expect.objectContaining({ message: expect.any(String) });
     const none = { add: [], remove: [] };
-    await expect(people.makeTeacher(self, { display_name: 'New admin', is_admin: true, is_active: true }, [])).rejects.toEqual(isRefused);
+    await expect(people.makeTeacher(self, { display_name: 'New admin', is_admin: true, is_active: true }, { is_admin: true }, none)).rejects.toEqual(isRefused);
     await expect(people.changeStaff(self, { is_admin: true }, none)).rejects.toEqual(isRefused);
     await expect(people.saveClass(newId(), 'New class', none)).rejects.toEqual(isRefused);
     await expect(people.saveClass(CLASS_1, 'New name', none)).rejects.toEqual(isRefused);
@@ -313,7 +313,7 @@ describe('changing someone', () => {
   test('someone can be a teacher and a parent, whichever came first', async () => {
     await signIn('admin@example.com');
     const parent = await people.addPerson(parentOf('Both', [YUSUF]));
-    await people.makeTeacher(parent, { display_name: 'Ustadh Both', is_admin: false, is_active: true }, [CLASS_2]);
+    await people.makeTeacher(parent, { display_name: 'Ustadh Both', is_admin: false, is_active: true }, { display_name: 'Ustadh Both' }, { add: [CLASS_2], remove: [] });
     const teacher = await people.addPerson(teacherOf('Other', [CLASS_1, CLASS_2]));
     await people.saveChildren(teacher, { add: [YUSUF, student(12)], remove: [] });
     await people.saveChildren(teacher, { add: [], remove: [student(12)] });
@@ -413,7 +413,7 @@ describe('leaving', () => {
     const id = newId();
     await people.addStudent(id, { full_name: 'Tariq New', class_id: CLASS_1 });
     await people.changeStudent(id, { full_name: 'Tarik New', class_id: CLASS_2 });
-    await students.saveSetup(id, today, { setup: { lines_per_page: 15, print_name: null, current_juz: 2, surah_order: 'forward' }, finished: [1], notFinished: [] });
+    await students.saveSetup(id, today, { setup: { lines_per_page: 15, print_name: null, current_juz: 2, surah_order: 'forward' }, changes: {}, finished: [1], notFinished: [] });
     await asServer('/rest/v1/attendance', 'POST', { student_id: id, day: today, status: 'present' });
     await asServer('/rest/v1/recitations', 'POST', { student_id: id, day: today, kind: 'juz_test', juz: 1, quarters: [1], result: 'good' });
     const parent = await people.addPerson(parentOf('Tariqparent', [id]));
@@ -454,6 +454,13 @@ test('a change from an older page leaves what someone else changed meanwhile', a
     email: 'new-address@example.com',
     staff: { display_name: 'Ustadh New', is_admin: false, is_active: true, class_ids: [CLASS_1] },
   });
+
+  // Made a teacher and an admin by someone else, after the page about a parent was opened.
+  const parent = await people.addPerson(parentOf('Twice', [YUSUF]));
+  await people.makeTeacher(parent, { display_name: 'Ustadh First', is_admin: true, is_active: true }, { display_name: 'Ustadh First', is_admin: true }, { add: [CLASS_1], remove: [] });
+  await people.makeTeacher(parent, { display_name: 'Ustadh Second', is_admin: false, is_active: true }, { display_name: 'Ustadh Second' }, { add: [CLASS_2], remove: [] });
+  const { staff } = (await personNow(parent))!;
+  expect({ ...staff, class_ids: staff?.class_ids.sort() }).toEqual({ display_name: 'Ustadh Second', is_admin: true, is_active: true, class_ids: [CLASS_1, CLASS_2] });
 
   const { settings } = await people.getEveryone();
   try {

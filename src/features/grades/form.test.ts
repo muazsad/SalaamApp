@@ -1,4 +1,6 @@
-import { changesOf, follow, lastBefore, missing, nextCourse, readBox, startDraft, type Draft } from './form';
+import { changesIn } from '@/lib/changes';
+
+import { lastBefore, missing, nextCourse, numbersOf, readBox, startDraft, tidyDraft, type Draft } from './form';
 import type { Course, Grade } from './types';
 
 const TODAY = '2026-12-30';
@@ -50,18 +52,12 @@ test('today\'s grade is shown to correct, next to the last one before it', () =>
 });
 
 test('only the boxes that were changed are sent, and an emptied one is null', () => {
+  const changesOf = (opened: Draft, now: Draft) => numbersOf(changesIn(tidyDraft(opened), tidyDraft(now)));
   expect(changesOf(draft(), draft('85'))).toEqual({ grade: 85 });
   expect(changesOf(draft('85', '40', '12'), draft('85', '40', ''))).toEqual({ missing_work: null });
   expect(changesOf(draft('85', '40'), draft('86', '40', '0'))).toEqual({ grade: 86, missing_work: 0 });
   expect(changesOf(draft('85'), draft('85.0'))).toEqual({}); // the same number
   expect(changesOf(draft('85'), draft(' 85 '))).toEqual({});
-});
-
-test('what someone else saves shows in the boxes that were not touched, and never in one that was', () => {
-  expect(follow(draft(), draft(), draft('85', '40'))).toEqual(draft('85', '40'));
-  expect(follow(draft(), draft('', '45'), draft('85', '40'))).toEqual(draft('85', '45'));
-  expect(follow(draft('85', '40'), draft('', '40'), draft('90', '41'))).toEqual(draft('', '41')); // emptied here
-  expect(follow(draft('85'), draft('85', '4'), draft())).toEqual(draft('', '4')); // deleted there
 });
 
 test('Save says what is missing', () => {

@@ -1,4 +1,4 @@
-import { attendanceToSave, hereText, howToMark, isMarked, type RollRow, shownStatus, statusAfter } from './status';
+import { attendanceToSave, hereText, howToMark, isMarked, marksIn, type RollRow, shownStatus, statusAfter } from './status';
 
 const row = (id: string, status: RollRow['status'] = null): RollRow => ({ id, full_name: id, status });
 
@@ -37,6 +37,19 @@ test('a full round of taps is the same as none', () => {
   expect(isMarked(roll, marks)).toBe(false);
   expect(attendanceToSave(roll, marks)).toEqual({ assumedPresent: ['b'], marked: [] });
   expect(isMarked(roll, { a: 'present' })).toBe(true);
+});
+
+test('an absence that may have arrived is taken back out loud', () => {
+  const roll = [row('a'), row('b', 'present'), row('c')];
+  const tried = [marksIn(attendanceToSave(roll, { a: 'absent', b: 'absent' }))];
+  const back = { a: 'present', b: 'present' } as const;
+  expect(attendanceToSave(roll, back, tried)).toEqual({
+    assumedPresent: ['c'],
+    marked: [{ id: 'a', status: 'present' }, { id: 'b', status: 'present' }],
+  });
+  expect(isMarked(roll, back, tried)).toBe(true);
+  // Once the list has loaded again and shows it, nothing is left to send.
+  expect(attendanceToSave([row('a', 'absent')], { a: 'absent' }, tried)).toEqual({ assumedPresent: [], marked: [] });
 });
 
 test('late students are here, absent and excused ones are not', () => {
