@@ -17,6 +17,7 @@ import type { ListedStudent, StudentDetails } from './types';
 jest.mock('@/features/auth/api');
 jest.mock('@/features/attendance/api');
 jest.mock('@/features/children/api');
+jest.mock('@/features/grades/api');
 jest.mock('./api');
 jest.mock('@/features/recitations/api');
 

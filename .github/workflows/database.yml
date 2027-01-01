@@ -27,6 +27,7 @@ jobs:
       - run: npm run parent:test
       - run: npm run staff:test
       - run: npm run lessons:test
+      - run: npm run grades:test
       - run: npm run people:test
       - run: npm run messages:test
       - run: npm run test-site:test

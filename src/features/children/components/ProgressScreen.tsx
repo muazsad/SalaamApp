@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { Bar } from '@/components/Bar';
 import { Card } from '@/components/Card';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
@@ -78,9 +79,7 @@ function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day 
               {linesText(lines)}
             </AppText>
           </View>
-          <View style={styles.track}>
-            <View style={[styles.bar, { width: `${(lines / most) * 100}%` }]} />
-          </View>
+          <Bar part={lines / most} />
         </View>
       ))}
       <AppText variant="label" color={colors.quiet}>
@@ -93,6 +92,4 @@ function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day 
 const styles = StyleSheet.create({
   test: { gap: spacing.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s },
-  track: { height: spacing.s, borderRadius: spacing.xs, backgroundColor: colors.paper },
-  bar: { height: spacing.s, borderRadius: spacing.xs, backgroundColor: colors.pen },
 });

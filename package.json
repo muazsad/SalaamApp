@@ -57,6 +57,7 @@
     "parent:test": "jest --config supabase/checks/jest.config.js parent-view",
     "staff:test": "jest --config supabase/checks/jest.config.js staff",
     "lessons:test": "jest --config supabase/checks/jest.config.js lessons",
+    "grades:test": "jest --config supabase/checks/jest.config.js grades",
     "people:test": "jest --config supabase/checks/jest.config.js people",
     "messages:test": "node --experimental-strip-types --test supabase/checks/sender-key.mjs && jest --config supabase/checks/jest.config.js messages",
     "test-site:sql": "node --no-warnings --experimental-strip-types scripts/test-site-sql.mjs",

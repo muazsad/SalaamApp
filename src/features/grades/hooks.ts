@@ -1,0 +1,28 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import * as api from './api';
+import type { Course } from './types';
+
+// Under "student", so that whatever loads the student page again loads this as well.
+const coursesKey = (studentId: string) => ['student', studentId, 'grades'] as const;
+
+export const useCourses = (studentId: string) => useQuery({ queryKey: coursesKey(studentId), queryFn: () => api.getCourses(studentId) });
+
+export type GradeChange = { do: 'save'; input: api.GradeInput; saveId: string } | { do: 'delete'; gradeId: string };
+
+/** Saves or deletes today's grade. It answers once the student's school classes are as they are now. */
+export function useChangeGrade(studentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: GradeChange): Promise<Course[] | null> => {
+      await (change.do === 'save' ? api.saveGrade(change.input, change.saveId) : api.deleteGrade(studentId, change.gradeId));
+      // From here on it is done, so a connection that drops now is no reason to say "Not saved".
+      return api.getCourses(studentId).catch(() => null);
+    },
+    onSuccess: async (courses) => {
+      await client.cancelQueries({ queryKey: coursesKey(studentId) }); // an older answer must not overwrite this one
+      if (courses) client.setQueryData(coursesKey(studentId), courses);
+      else void client.invalidateQueries({ queryKey: coursesKey(studentId) });
+    },
+  });
+}
