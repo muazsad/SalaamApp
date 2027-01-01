@@ -82,21 +82,24 @@ function block(text: string): string {
 /** The string of beads from the app's icon, lying down: two are done, and the next one is open. */
 const BEADS = `<svg class="beads" viewBox="0 0 96 24" aria-hidden="true"><path d="M0 12H74"/><circle class="done" cx="18" cy="12" r="8"/><circle class="done" cx="48" cy="12" r="8"/><circle cx="82" cy="12" r="8"/></svg>`;
 
-/** Sizes are in rem, so that they follow the browser's text size. 1rem is 16, the app's body text. */
+/**
+ * Sizes are in rem, so that they follow the browser's text size. 1rem is 16, the app's body text. As in the app, headings
+ * grow by as many points as the text does, not by as many times: otherwise large text breaks their words.
+ */
 export const CSS = `@font-face { font-family: "Markazi Text"; font-weight: 700; src: url("fonts/MarkaziText_700Bold.ttf"); font-display: swap; }
 @font-face { font-family: "Readex Pro"; font-weight: 400; src: url("fonts/ReadexPro_400Regular.ttf"); font-display: swap; }
 @font-face { font-family: "Readex Pro"; font-weight: 600; src: url("fonts/ReadexPro_600SemiBold.ttf"); font-display: swap; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: ${colors.paper}; color: ${colors.ink}; font: 400 1rem/1.6 "Readex Pro", system-ui, sans-serif; overflow-wrap: break-word; }
-.draft { margin: 0; padding: 0.75rem 1.25rem; background: ${colors.thread}; color: ${colors.paper}; text-align: center; }
+.draft { margin: 0; padding: 0.75rem 1.25rem; background: ${colors.thread}; color: ${colors.paper}; text-align: center; text-wrap: balance; }
 header, main, footer { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem; }
 header { padding-top: 2rem; text-align: center; }
 .beads { width: 6rem; fill: none; stroke: ${colors.thread}; stroke-width: 2; }
 .beads .done { fill: ${colors.thread}; }
 h1, h2 { font-family: "Markazi Text", serif; font-weight: 700; color: ${colors.thread}; text-align: center; text-wrap: balance; }
-h1 { margin: 0.5rem 0 1.25rem; font-size: 2.625rem; line-height: 1.1; }
-h2 { margin: 2.5rem 0 0.75rem; font-size: 1.75rem; line-height: 1.15; }
+h1 { margin: 0.5rem 0 1.25rem; font-size: calc(1rem + 26px); line-height: 1.1; }
+h2 { margin: 2.5rem 0 0.75rem; font-size: calc(1rem + 12px); line-height: 1.15; }
 h3 { margin: 1.5rem 0 0.5rem; font-size: 1.0625rem; line-height: 1.4; }
 p { margin: 0.75rem 0; }
 strong { font-weight: 600; }
