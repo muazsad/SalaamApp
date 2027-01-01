@@ -17,7 +17,7 @@
 | | Apple | Google |
 |---|---|---|
 | **For the first class (pilot)** | TestFlight. Up to 10,000 people, and each version works for 90 days ([source](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/)). | A closed test. Nobody finds it by searching, and testers are added by email ([source](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en)). |
-| **For everyone at the school** | **Unlisted.** In the App Store, but only with the link. | **Public, in the United States only.** |
+| **For everyone at the school** | **Unlisted.** In the App Store, but only with the link. | **Public, in the United States only,** if every family is there: see below. |
 
 **Why unlisted on Apple's side.** Apple made it for apps that "aren't suited for public distribution": no search results, no charts, and everyone with the link can install it on their own phone ([source](https://developer.apple.com/support/unlisted-app-distribution/)). Parents only tap the link in the school's invitation. Three things to know:
 
@@ -29,7 +29,7 @@
 
 **Why not private.** Both stores can also keep an app for one organization. Apple's private apps are handed out through Apple School Manager or Apple Business, by managing the phones or with a code for each person ([source](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/set-distribution-methods/)). Google's go to "users in your organization", through a console that manages them ([source](https://support.google.com/googleplay/android-developer/answer/9874937?hl=en)). Parents use their own phones and accounts, so both would be a lot of work for the school, and neither can be made public later without a new app.
 
-**Only the United States.** Every family is there, and other countries ask for more: the European Union for a trader statement, and some countries for licenses ([source](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information)).
+**Only the United States, unless a family lives somewhere else.** [SCHOOL TO FILL IN: does every family and every teacher use a store account of the United States? If not, which other countries?] Someone with an account of a country that is not chosen cannot get the app. Other countries ask for more: the European Union for a trader statement, and some countries for licenses ([source](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information)).
 
 ## The rules that matter here
 

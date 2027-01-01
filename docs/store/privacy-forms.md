@@ -2,7 +2,7 @@
 
 **Draft, for the school and a lawyer to confirm.** Whoever sends these forms states that they are true. That is the school, not a developer.
 
-They follow the code at `7cdb5e7`, [what-is-stored.md](../paperwork/what-is-stored.md) and the draft of the [privacy policy](../paperwork/privacy-policy.md). **The forms, the policy and the app have to say the same.** So when one changes, change all three. `npm run check` fails when a table that holds something about a person is not named on this page.
+They follow the code of January 1, 2027, with texting in it, switched off. They also follow [what-is-stored.md](../paperwork/what-is-stored.md) and the draft of the [privacy policy](../paperwork/privacy-policy.md). **The forms, the policy and the app have to say the same.** So when one changes, change all three. `npm run check` fails when a table that holds something about a person is not named on this page.
 
 The descriptions of both forms were read on January 1, 2027: [Apple](https://developer.apple.com/app-store/app-privacy-details/), [Google](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en). "Collected" means the same in both for us: it leaves the phone and is kept.
 
@@ -15,7 +15,7 @@ The descriptions of both forms were read on January 1, 2027: [Apple](https://dev
 | What is it for? | **App functionality** (Apple). Google splits this further: see its table. | |
 | Is it shared with others? (Google) | **No** | The companies that handle it work for the school, and Google does not count such a "service provider". That is true once the agreements with them say so (`docs/paperwork/README.md`, decision 3). |
 | Is it encrypted on the way? (Google) | **Yes** | The app reaches a hosted database over HTTPS only (`src/lib/supabase.ts`). |
-| Can people ask for deletion? (Google) | **Yes**, with the address of the deletion page | Account, "Delete my account", and [delete-account.md](../paperwork/delete-account.md) |
+| Can people ask for deletion? (Google) | **Yes**, with the address of the deletion page | Account, "Delete my account", and [delete-account.md](../paperwork/delete-account.md). That page says what stays, such as a number that replied STOP. |
 | Can people make an account in the app? (Google) | **No.** The school makes them. | Section 2 of the spec |
 
 ## What is collected
@@ -24,12 +24,12 @@ The descriptions of both forms were read on January 1, 2027: [Apple](https://dev
 |---|---|---|---|---|
 | Names of parents, staff and students | `profiles`, `staff`, `students` | Name | Name | Yes |
 | Email | `profiles`, and the sign-in | Email Address | Email address | Yes, to sign in |
-| Phone number of a parent, entered by the school | `profiles` | Phone Number | Phone number | No |
+| Phone number of a parent, entered by the school. With it: who agreed to texts, and which numbers replied STOP. | `profiles`, `text_agreements`, `text_stops` | Phone Number | Phone number | No |
 | The number that stands for an account, and what it is linked to | `profiles`, `guardians`, `class_teachers` | User ID | User IDs | Yes |
 | Attendance, lessons, results, notes, counts of mistakes, what is next, set-up, finished juz, and when a student came and left | `attendance`, `recitations`, `recitation_mistakes`, `next_portions`, `student_setup`, `finished_juz`, `times_away`, `earlier_days` | Other User Content | Other user-generated content | Yes, staff enter it |
 | School grades | `course_students`, `grades` | Other User Content | Other user-generated content | Yes, staff enter it |
 | An absence that a parent reports, with the reason | `absence_reports` | Other User Content. **Health: see below.** | Other user-generated content. **Health: see below.** | No |
-| Announcements, and the school's messages to a parent | `announcements`, `messages` | Other User Content | Other user-generated content | Yes |
+| Announcements, the school's messages to a parent, and which texts went out | `announcements`, `messages`, `texts` | Other User Content | Other user-generated content | Yes |
 | That the lessons are Quran lessons at an Islamic school | `recitations` and the others about lessons | **Sensitive Info: see below** | **Political or religious beliefs: see below** | Yes |
 | The phone's address for notifications, and whether one arrived. Expo also gets a number for the app on that phone. | `push_tokens`, `push_tickets` | Device ID | Device or other IDs | No. Only if notifications are turned on. |
 | Which announcements were marked as read, and when someone signed in | `announcement_reads`, and Supabase's list of sign-ins | Product Interaction | App interactions | Yes |
@@ -60,7 +60,7 @@ The app's only question to the phone is whether it may show notifications (`src/
 | When | What changes |
 |---|---|
 | **Push messages** | The answers above already count them, because a store build asks for the phone's address as soon as somebody says yes. In a release without them, "Device ID" and "Device or other IDs" are No, and "Developer communications" goes. |
-| **Texting** (section 23 of the spec, built and switched off) | **No new kind of data.** The phone number gets a second use, and the record of who agreed to texts belongs to it (`text_agreements`, `text_wordings`, `text_stops`, `texts`). Google: add "Developer communications" to the phone number. "SMS or MMS" stays No, because the app reads no texts on a phone. Both forms: Twilio has to be in the published policy first, and the agreement with it signed, or "not shared" is not true. If replies other than STOP, START and HELP are ever kept, "Emails or Text Messages" becomes Yes. |
+| **Texting** (section 23 of the spec, built and switched off) | **No new kind of data.** The answers above already count what texting keeps, because the school can record an agreement before texting is on. So the policy's sentence about agreements has to be published before the first one is recorded. The phone number gets a second use. Google: add "Developer communications" to the phone number. "SMS or MMS" stays No, because the app reads no texts on a phone. Both forms: Twilio has to be in the published policy first, and the agreement with it signed, or "not shared" is not true. If replies other than STOP, START and HELP are ever kept, "Emails or Text Messages" becomes Yes. |
 | **The day's message without results** (decision 4 in the [README](README.md)) | Nothing in the forms |
 | **Tuition or payments** | New answers under financial information. Not planned for this version. |
 | **A package for crashes or statistics** | New answers, and the policy. Ask before adding one. |

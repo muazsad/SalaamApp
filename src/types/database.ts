@@ -341,14 +341,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"email": string | null,"full_name": string,"id": string,"phone": string | null,"sms_agreed_at": string | null
+                    "created_at": string,"email": string | null,"full_name": string,"id": string,"phone": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email"?: string | null,"full_name": string,"id": string,"phone"?: string | null,"sms_agreed_at"?: string | null
+                    "created_at"?: string,"email"?: string | null,"full_name": string,"id": string,"phone"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"phone"?: string | null,"sms_agreed_at"?: string | null
+                    "created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"phone"?: string | null
                   }
                   Relationships: [
                     
@@ -553,6 +553,98 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"text_agreements": {
+                  Row: {
+                    "agreed_on": string,"confirmed_at": string | null,"ended_at": string | null,"ended_by": string | null,"how": string,"id": string,"phone": string,"profile_id": string,"recorded_at": string,"recorded_by": string | null,"wording": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agreed_on": string,"confirmed_at"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"how": string,"id": string,"phone": string,"profile_id": string,"recorded_at"?: string,"recorded_by"?: string | null,"wording": string
+                  }
+                  Update: {
+                    "agreed_on"?: string,"confirmed_at"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"how"?: string,"id"?: string,"phone"?: string,"profile_id"?: string,"recorded_at"?: string,"recorded_by"?: string | null,"wording"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "text_agreements_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "text_agreements_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "text_agreements_wording_fkey"
+      columns: ["wording"]
+isOneToOne: false
+      referencedRelation: "text_wordings"
+      referencedColumns: ["version"]
+    }
+                  ]
+                },"text_stops": {
+                  Row: {
+                    "phone": string,"started_at": string | null,"stopped_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "phone": string,"started_at"?: string | null,"stopped_at"?: string
+                  }
+                  Update: {
+                    "phone"?: string,"started_at"?: string | null,"stopped_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"text_wordings": {
+                  Row: {
+                    "added_at": string,"version": string,"words": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_at"?: string,"version": string,"words": string
+                  }
+                  Update: {
+                    "added_at"?: string,"version"?: string,"words"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"texts": {
+                  Row: {
+                    "agreement_id": string,"attempts": number,"changed_at": string,"day": string | null,"id": number,"kind": string,"last_error": string | null,"message_id": number | null,"queued_at": string,"send_after": string,"sent_at": string | null,"sid": string | null,"student_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agreement_id": string,"attempts"?: number,"changed_at"?: string,"day"?: string | null,"id"?: never,"kind": string,"last_error"?: string | null,"message_id"?: number | null,"queued_at"?: string,"send_after"?: string,"sent_at"?: string | null,"sid"?: string | null,"student_id"?: string | null
+                  }
+                  Update: {
+                    "agreement_id"?: string,"attempts"?: number,"changed_at"?: string,"day"?: string | null,"id"?: never,"kind"?: string,"last_error"?: string | null,"message_id"?: number | null,"queued_at"?: string,"send_after"?: string,"sent_at"?: string | null,"sid"?: string | null,"student_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "texts_agreement_id_fkey"
+      columns: ["agreement_id"]
+isOneToOne: false
+      referencedRelation: "text_agreements"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "texts_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: true
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "texts_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"times_away": {
                   Row: {
                     "back_on": string,"left_on": string,"student_id": string
@@ -609,6 +701,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"claim_due_texts":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+              "attempts": number,"body": string,"id": number,"kind": string,"phone": string,"queued_at": string,"school_name": string,"title": string
+            }[]
+                           },
 "class_progress":
 { Args: Record<PropertyKey, never>; Returns: {
               "class": string,"class_id": string,"no_attendance": number,"no_lesson": (string)[],"teachers": (string)[]
@@ -616,6 +713,9 @@ isOneToOne: false
                            },
 "clean_up_is_late":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"confirm_again":
+{ Args: { "p_id": string }; Returns: undefined
                            },
 "decide_absence":
 { Args: { "p_from": Database["public"]['Enums']["report_status"],"p_id": string,"p_to": Database["public"]['Enums']["report_status"] }; Returns: undefined
@@ -630,6 +730,12 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "fails": (Database["public"]['Enums']["recitation_kind"])[],"last_sabaq": string,"no_sabaq": number,"student_id": string,"unheard": (number)[]
             }[]
+                           },
+"end_text_agreement":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"hand_over_to_texts":
+{ Args: { "p_ids": (number)[] }; Returns: number
                            },
 "juz_heard":
 { Args: { "p_class_id": string,"p_day": string,"p_student_id"?: string }; Returns: {
@@ -648,6 +754,9 @@ isOneToOne: false
                            },
 "read_announcement":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"record_text_agreement":
+{ Args: { "p_agreed_on": string,"p_how": string,"p_id": string,"p_phone": string,"p_profile_id": string,"p_wording": string }; Returns: undefined
                            },
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined
@@ -669,6 +778,25 @@ isOneToOne: false
                            },
 "take_back_absence":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"text_accepted":
+{ Args: { "p_id": number,"p_sid": string }; Returns: undefined
+                           },
+"text_outcome":
+{ Args: { "p_arrived": boolean,"p_id": number,"p_sid": string,"p_why"?: string }; Returns: undefined
+                           },
+"text_refused":
+{ Args: { "p_final": boolean,"p_id": number,"p_why": string }; Returns: undefined
+                           },
+"text_reply":
+{ Args: { "p_phone": string,"p_word": string }; Returns: {
+              "contact": string,"school_name": string
+            }[]
+                           },
+"text_status":
+{ Args: { "p_profile_id": string }; Returns: {
+              "agreed_on": string,"agreement_id": string,"confirmation": string,"ended_at": string,"ended_by": string,"how": string,"is_on": boolean,"stopped_at": string,"wording": string
+            }[]
                            },
 "who_comes":
 { Args: { "p_class_id": string,"p_day": string }; Returns: {

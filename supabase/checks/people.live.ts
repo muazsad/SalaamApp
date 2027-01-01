@@ -9,6 +9,8 @@ import type { NewPerson, Person } from '@/features/people/types';
 import * as students from '@/features/students/api';
 import { schoolToday } from '@/lib/dates';
 import { newId } from '@/lib/newId';
+import { endAgreement, getTexts, recordAgreement } from '@/features/texting/api';
+import { ChangedMeanwhile } from '@/features/texting/problems';
 import { supabase } from '@/lib/supabase';
 
 import { asServer, forgetSent, inClass1, sent, signIn, startWatching, stopWatching, student } from './live';
@@ -162,14 +164,16 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await tryTheDatabase(id);
   });
 
-  test('an admin made inactive, whose login still works', async () => {
+  test('an admin made inactive, who is signed out and signs in again', async () => {
     await signIn('admin@example.com');
     await people.addPerson(teacherOf('Former', [], true));
     await signIn('new-former@example.com');
     const id = (await getUserId()) ?? '';
-    const token = (await supabase.auth.getSession()).data.session?.access_token;
     expect((await people.getEveryone()).people.length).toBeGreaterThan(20);
     await asServer(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: false });
+    await expect(people.getEveryone()).rejects.toMatchObject({ code: 'PT401' });
+    await signIn('new-former@example.com');
+    const token = (await supabase.auth.getSession()).data.session?.access_token;
     for (const body of bodies(id)) expect(await send('manage-people', { body }, token)).toEqual({ status: 403, body: '{"problem":"not_admin"}' });
     await tryTheDatabase(id);
     await expect(people.getEveryone()).rejects.toMatchObject({ code: 'PGRST116' }); // there is no school for them any more
@@ -212,7 +216,7 @@ describe('everyone who is not an active admin is refused, whatever they send', (
         { action: 'add', ...parentOf('Wrong', [YUSUF], '4135550903') },
         { action: 'add', ...parentOf('Wrong', [YUSUF]), details: { ...details, email: 'wrong' } },
         { action: 'add', ...parentOf('Wrong', [YUSUF]), details: { ...details, full_name: '  ' } },
-        { action: 'add', ...parentOf('Wrong', [YUSUF]), details: { ...details, sms_agreed_at: '2026-01-01' } }, // nobody agrees for someone else
+        { action: 'add', ...parentOf('Wrong', [YUSUF]), details: { ...details, agreed_on: '2026-01-01' } }, // nobody agrees for someone else
         { action: 'change', person_id: PARENT_10, details: { full_name: 'Someone New', email: null, phone: null } },
         { action: 'remove', person_id: 'everyone' },
       ].map((one) => JSON.stringify(one)),
@@ -294,14 +298,27 @@ describe('changing someone', () => {
   test('an agreement to be texted counts for one number only', async () => {
     await signIn('admin@example.com');
     const id = await people.addPerson(parentOf('Texts', [YUSUF], '+14135550905'));
-    const agreed = async () => (await asServer<{ sms_agreed_at: string | null }[]>(`/rest/v1/profiles?id=eq.${id}&select=sms_agreed_at`))[0].sms_agreed_at;
+    const agreed = async () => {
+      const { agreement } = await getTexts(id);
+      return agreement && (agreement.ended_by ?? 'holds');
+    };
     expect(await agreed()).toBeNull();
-    await asServer(`/rest/v1/profiles?id=eq.${id}`, 'PATCH', { sms_agreed_at: '2026-12-01T12:00:00Z' });
+    const row = { agreed_on: '2026-12-01', how: 'later_form', wording: 'Made-up 1' } as const;
+    await expect(recordAgreement(newId(), id, '+14135550904', row)).rejects.toBeInstanceOf(ChangedMeanwhile); // another number than the one on the screen
+    const agreement = newId();
+    await recordAgreement(agreement, id, '+14135550905', row);
+    await recordAgreement(agreement, id, '+14135550905', row); // sent again, because no answer came
+    expect((await getTexts(id)).agreement).toMatchObject({ id: agreement, ...row, confirmation: 'waiting', ended_by: null });
     const details = { full_name: 'Texts New', email: 'new-texts@example.com', phone: '+14135550905' };
     await people.changeDetails(id, { ...details, full_name: 'Texted New' });
-    expect(await agreed()).not.toBeNull();
+    expect(await agreed()).toBe('holds');
     await people.changeDetails(id, { ...details, phone: '+14135550906' });
-    expect(await agreed()).toBeNull();
+    expect(await agreed()).toBe('new_number');
+
+    const second = newId();
+    await recordAgreement(second, id, '+14135550906', row);
+    await endAgreement(second);
+    expect(await agreed()).toBe('school');
   });
 
   test('a parent with only a phone number gets a new one, then an email to sign in with', async () => {

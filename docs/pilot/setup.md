@@ -26,7 +26,7 @@ You need a Mac with [Node](https://nodejs.org) 22.13 or later, a password manage
 | Supabase login of the terminal (step 2) | `npx supabase login` keeps it in your Mac's keychain | |
 | App password of the email account (step 4) | The Supabase dashboard, in the SMTP form | The code |
 | Secret key (step 6) | The file `.env.admin.local`, which git ignores. Delete the file afterwards. | The website, the app, a phone |
-| Keys for messages to phones (later) | The dashboard, under Edge Functions and Vault | |
+| Keys for messages to phones, and for texts (later) | The dashboard, under Edge Functions and Vault | |
 
 The project's address and its **publishable** key are public. They are in the website that everyone loads.
 
@@ -187,7 +187,7 @@ node --env-file=.env.admin.local scripts/create-first-admin.mjs --email "name@ex
 npx supabase db query --remote=$REF --read-only -f supabase/real/check.sql
 ```
 
-**You should see** `yes` in front of every line, and "Messages to phones: off". A `NO` says what is not right yet.
+**You should see** `yes` in front of every line, and both "Messages to phones" and "Texts to parents" are off. A `NO` says what is not right yet.
 
 **Then delete the key from your computer:**
 
@@ -309,7 +309,7 @@ rm backup.sql && npx supabase stop --no-backup
 | 7 | **Manage, People, Add a parent** | Email, and their children. Wait with this until the school has approved the privacy policy. | **Remove this login** |
 | 8 | On that person, **Share invitation** | It has the address and the email to sign in with. | |
 
-**Texting numbers:** leave the phone number and the agreement to texts empty for now.
+**Texting numbers:** leave the phone number empty for now. It is only for [texts](#later-texts), which come later.
 
 **Check:** sign in as the teacher on their own phone. They see one class. Sign in as one parent. They see only their own children.
 
@@ -333,7 +333,7 @@ These are planned by step 3, and need nothing from you. The check above says whe
 |---|---|
 | Every hour | Deletes old messages and old sign-ins, and everything about logins that are gone |
 | Every night | Clears its own log |
-| Every minute | Would start the sender of messages. Until the last part of this page is done, it does nothing. |
+| Every minute | Would start the senders of messages and of texts. Until the last two parts of this page are done, they do nothing. |
 
 There is **no nightly reset**. That is only on the test site.
 
@@ -383,13 +383,11 @@ npx supabase db query --remote=$REF "grant usage on schema public to public, ano
 
 An admin does this in the app, without you. For the phone of an admin, the other admin does it. **Tried.**
 
-1. **Manage**, **People**, the person, **Remove this login**, and **Remove the login**. From that moment the phone gets nothing any more, and it stays that way.
-2. The person changes the password of their email, or signs the lost phone out of it. The codes go there, so whoever has the phone could ask for a new one.
-3. For someone who should come back: **Add a teacher** or **Add a parent**, with the same email, and choose the classes or children again. On the new phone they type the email, tap **Send me a code**, and are in.
+1. **Shut them out.** **Manage**, **People**, the person. For a teacher: **Change the teaching**, **Works at the school now**, **No**, **Save the teaching**. For a parent who does not teach: **Change the children**, take every child off, **Save the children**. From that moment every phone of theirs is signed out, and gets nothing any more.
+2. The person changes the password of their email, or signs the lost phone out of it. The codes go there, so whoever has the phone could ask for a new one. **Do not go on before that.**
+3. For someone who should come back, undo step 1: **Yes** in place of **No**, or **Link children**. The lost phone stays out. On the new phone they type the email, tap **Send me a code**, and are in.
 
-**What it costs:** the lessons stay, but the teacher's name goes from the ones that they recorded until then. The app says so before it removes the login.
-
-**Not for a lost phone: "Works at the school now".** That is for a teacher who leaves, and it keeps the name. The phone sees nothing while it is off, but it stays signed in: when you switch it on again, the lost phone is back as well.
+Lessons, notes and names stay as they are. For someone who does not come back, step 1 is enough. **Remove this login** is for when the name, email and phone number should go as well.
 
 ---
 
@@ -409,7 +407,180 @@ Not for a trial in the browser. A browser cannot get them. They need the phone a
 
 # Later: texts
 
-`[TEXTING: this part is written when texting is built. It stays switched off until the school's number is approved.]`
+It is built, and switched off. [Section 23 of the spec](../SPEC.md) says who gets a text, what it says, when it goes out, and how STOP works. This part is only how to switch it on.
+
+**Tried** means here: on a database on a computer, with a stand-in in place of Twilio. No text has ever gone to a real phone.
+
+**What it costs.** Twilio's prices, read on January 1, 2027:
+
+| | 501(c)(3) | Otherwise |
+|---|---|---|
+| Registration, once | $46 | $4.50 |
+| Each review, also one that is turned down | $15 | $15 |
+| Every month, with one number | $4.15 | $2.65 |
+| One absence text | about 1.3 cents | about 1.3 cents |
+
+**It takes about three weeks,** nearly all of it waiting for the reviews. You can stop after any step: nothing is texted before step 8.
+
+### 1. The school's part
+
+**Not tried: Twilio.** Somebody who may sign for the school does this, not you.
+
+1. Steps 1 to 5 of the [checklist](../paperwork/checklist.md): the two pages on the school's website, the account, the three reviews and the number. *The costs start here.*
+2. The number goes in a **Messaging Service**. There they turn on **Advanced Opt-Out**, and paste the replies to STOP and HELP from the checklist.
+3. Under geographic permissions they leave only the United States and Canada, and they set a limit on spending.
+
+### 2. The sender of messages
+
+It has to run, because it finds out whom the app cannot reach. Do 1 to 4 of [messages to phones](#later-messages-to-phones). Texts need neither the stores nor the phone app, and no `EXPO_ACCESS_TOKEN` as long as nobody has the phone app.
+
+If you set the school up before texting was in the app, first do "After every change to the app" in step 7 above.
+
+### 3. The eight settings
+
+Three are no secrets. **Not tried** on a hosted project.
+
+```sh
+npx supabase secrets set TEXT_SERVICE_URL=https://api.twilio.com TEXTING_FOR=https://$REF.supabase.co TEXT_REPLIES_URL=https://$REF.supabase.co/functions/v1/text-replies --remote=$REF
+```
+
+The other five are secrets, or belong to them. Whoever has the Twilio account types them in the Supabase dashboard, under **Edge Functions, Secrets**. Nobody sends them to you.
+
+| Name | Where it is at Twilio |
+|---|---|
+| `TWILIO_ACCOUNT_SID` | On the first page of the account |
+| `TWILIO_AUTH_TOKEN` | Next to it. It proves that a STOP really comes from Twilio. |
+| `TWILIO_API_KEY` | Make a new API key, only for this. This is its SID. |
+| `TWILIO_API_SECRET` | Shown once, when that key is made |
+| `TWILIO_MESSAGING_SERVICE_SID` | On the page of the Messaging Service |
+
+**Check:** all eight names are in this list. It never shows a value.
+
+```sh
+npx supabase secrets list --remote=$REF
+```
+
+**Undo:** `npx supabase secrets unset TEXTING_FOR --remote=$REF`. Without any one of them, nothing is sent.
+
+### 4. The two functions
+
+**Not tried** on a hosted project.
+
+```sh
+npx supabase functions deploy send-texts text-replies --use-api --remote=$REF
+```
+
+**Check:** this shows `403`. It means that the function is there and turns away everyone but Twilio. `404` means that it is not there. **Tried.**
+
+```sh
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://$REF.supabase.co/functions/v1/text-replies
+```
+
+From now on, after every change to the app, send `send-messages send-texts text-replies` as well.
+
+**Undo:** `npx supabase functions delete send-texts --remote=$REF`
+
+### 5. Where replies go
+
+This shows the address:
+
+```sh
+echo https://$REF.supabase.co/functions/v1/text-replies
+```
+
+**Not tried: Twilio.** In the Messaging Service, under **Integration**, it is the address for incoming messages, and also the one to fall back on. It is no secret.
+
+### 6. The words that parents sign
+
+They have to be exactly those on the [form](../paperwork/enrollment-consent.md), with the school's gaps filled in, and with the name that is printed under them. Put that name in place of `January 2027`. This makes a file and opens it in TextEdit. **Tried.**
+
+```sh
+printf "insert into public.text_wordings (version, words) values ('January 2027', \$words\$PASTE THE WORDS HERE\$words\$);\n" > wording.sql && open -e wording.sql
+```
+
+Paste the words over `PASTE THE WORDS HERE`, and leave everything around them. Save, close, and:
+
+```sh
+npx supabase db query --remote=$REF -f wording.sql
+```
+
+**Check:** read them next to the paper.
+
+```sh
+npx supabase db query --remote=$REF --read-only "select version, words from public.text_wordings"
+```
+
+Then `rm wording.sql`.
+
+**Undo,** for as long as no agreement uses them:
+
+```sh
+npx supabase db query --remote=$REF "delete from public.text_wordings where version = 'January 2027'"
+```
+
+### 7. Somebody to try it with
+
+Take one or two people of the staff, with phones at two phone companies, who have signed the form themselves. For a child, add a made-up student, such as "Try Example". In the app:
+
+1. **Manage**, **People**, the person, **Link children**: the made-up student.
+2. **Change the name or contact**: their mobile number.
+3. **Record an agreement**: the day and the form, as on the paper. Then **Save the agreement**.
+
+**Undo:** **Stop the texts** on the same page.
+
+### 8. Switch it on
+
+**First look who has an agreement.** An admin may have recorded parents already, and each of them gets the text to confirm a few minutes after you switch it on. **Tried.**
+
+```sh
+npx supabase db query --remote=$REF --read-only "select p.full_name, a.agreed_on, a.wording from public.text_agreements a join public.profiles p on p.id = a.profile_id where a.ended_at is null order by p.full_name"
+```
+
+**You should see** only the people of step 7. Is someone else there? An admin opens that person under **Manage**, **People**, and taps **Stop the texts**. Keep their form: in step 9 you record the same one again. Then look once more, and nobody records another one until step 9.
+
+Put the school's own email or phone number in it. Parents who reply HELP can get it as the answer. **Tried.**
+
+```sh
+npx supabase db query --remote=$REF "update private.texting set is_on = true, contact = 'office@school.example'"
+```
+
+**You should see** `UPDATE 1`. The look of step 11 now says "Texts to parents: on".
+
+**Then try it,** between 8 in the morning and 8 in the evening. Set **Minutes before parents are told of an absence** to **2** for the time being.
+
+| Do this | You should see |
+|---|---|
+| Wait a few minutes | The text that confirms it. The person's page says "They got a text that confirms it." |
+| Mark the made-up student absent | About four minutes later, the text about the absence |
+| Mark the student present | The text that corrects it |
+| Reply HELP | The school's contact |
+| Reply STOP | One answer. The person's page says that the number replied STOP. |
+| Mark the student absent again | No text. The class list says "Not reached, please call". |
+
+**If nothing comes:** open **Edge Functions, `send-texts`, Logs** in the dashboard. "missing or not allowed here" names the setting that is wrong. "not sent: twilio_…" has Twilio's own number for the reason, which its website explains.
+
+Afterwards set the minutes back to **60**, and remove the made-up student with **Delete for good**.
+
+### 9. The parents
+
+Record the agreement of each parent who signed, as in step 7. Also of those whose texts you stopped in step 8. Each gets the text to confirm. Nobody else is ever texted.
+
+**The day's record by text stays off.** It has a switch of its own. Before you use it, read "Choices" in section 23: it makes up nearly all of the cost, and the form has to name it.
+
+## Switch texting off again
+
+**Tried.** Nothing goes out from that moment on. A STOP still counts, and the agreements stay.
+
+```sh
+npx supabase db query --remote=$REF "update private.texting set is_on = false"
+```
+
+**Check:** the look of step 11 says "Texts to parents: off".
+
+- **The class list then says "Not reached, please call"** next to an absent student whose parents have no app. The school calls.
+- **Closing the app for everyone does not stop texts.** If they should stop too, do both.
+- **After a backup is put back,** do the look of step 11. Texting is then as it was in the backup, or off, and not as you left it.
+- **Twilio's monthly fees go on.** The one for the number stops when the school [releases the number](https://www.twilio.com/docs/usage/manage-unused-resources). How the one for the registration ends is not checked, so ask Twilio. Without the number, parents cannot reply STOP or START any more.
 
 ---
 
@@ -427,5 +598,7 @@ Official pages, read on January 1, 2027. Some were copies saved in the days befo
 | Gmail: 500 emails a day | [Google, sending limits](https://support.google.com/mail/answer/22839) (copy of December 19) |
 | App passwords need 2-Step Verification, and end when the password changes | [Google, app passwords](https://support.google.com/accounts/answer/185833) (copy of December 23). Google calls them "not recommended" for most uses, which is one more reason for an account of its own. |
 | Resend: 100 emails a day for free | [Resend, limits](https://www.resend.com/docs/knowledge-base/account-quotas-and-limits) (copy of October 28) |
+| Texts: registration, monthly fees and the number | [The checklist](../paperwork/checklist.md), step 5, has each page |
+| Releasing a number stops its monthly charge | [Twilio, unused resources](https://www.twilio.com/docs/usage/manage-unused-resources) (copy of December 31) |
 | Going back to an earlier version of the website | [Vercel, Instant Rollback](https://vercel.com/docs/instant-rollback) |
 | Free plan only for "personal or non-commercial use" | [Vercel, terms](https://vercel.com/terms), section 4 (copy of December 31) |

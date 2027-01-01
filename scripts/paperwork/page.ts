@@ -10,7 +10,7 @@ export const PAGES = {
 } as const;
 type Name = keyof typeof PAGES;
 
-const GAP = /\[(SCHOOL TO FILL IN|SCHOOL TO CONFIRM|NOT BUILT YET): ([^\]]+)\]/g;
+const GAP = /\[(SCHOOL TO FILL IN|SCHOOL TO CONFIRM|NOT SWITCHED ON YET): ([^\]]+)\]/g;
 
 /** What still has to be filled in, agreed to or built, in the words of the document. Each is there once. */
 export const gapsIn = (document: string): string[] => [...new Set(withoutNotes(document).match(GAP) ?? [])];

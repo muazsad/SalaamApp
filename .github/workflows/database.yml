@@ -30,6 +30,7 @@ jobs:
       - run: npm run grades:test
       - run: npm run people:test
       - run: npm run messages:test
+      - run: npm run texts:test
       - run: npm run access:test
       - run: npm run test-site:test
       # After the others, because it adds a big school.

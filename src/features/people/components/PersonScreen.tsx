@@ -10,6 +10,7 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Question } from '@/components/Question';
 import { Screen } from '@/components/Screen';
+import { TextsSection } from '@/features/texting/components/TextsSection';
 import { type ToSend, useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
@@ -44,7 +45,7 @@ export function PersonScreen({ personId }: { personId: string }) {
 }
 
 /** The part of the page that is open to be changed. Only one at a time, so there is one Save button. */
-type Part = 'details' | 'teaching' | 'children';
+type Part = 'details' | 'teaching' | 'children' | 'texts';
 
 /** What a form tells the page, which asks before anything entered is lost. */
 type FormProps = { onEdited: (edited: boolean) => void; onSaving: (saving: boolean) => void; onClose: () => void; onSaved: () => void };
@@ -108,6 +109,9 @@ function PersonPage({ person, everyone, today }: ManageProps & { person: Person 
           </>
         )}
       </Section>
+      {person.child_ids.length > 0 && (
+        <TextsSection person={person} today={today} timeZone={everyone.settings.time_zone} open={open === 'texts'} button={(label) => changeButton('texts', label)} {...form} />
+      )}
       <Section title="Login">
         {isMe ? (
           <AppText>This is you. To delete your own account, open Account from the first screen.</AppText>
@@ -227,6 +231,7 @@ function TeachingForm({ person, everyone, isMe, onEdited, onSaving, onClose, onS
   return (
     <>
       {person.email === null && <AppText>A teacher works in the app, so they need an email to sign in.</AppText>}
+      {!person.staff && person.child_ids.length > 0 && <AppText>They are signed out once, and sign in again with a new code.</AppText>}
       <TeachingFields draft={draft} onChange={change} classes={everyone.classes} isMe={isMe} />
       {person.staff && !isMe && <ActiveChoice draft={draft} onChange={change} />}
       <SaveArea

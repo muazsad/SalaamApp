@@ -182,9 +182,10 @@ on conflict (only_row) do update set seed = excluded.seed;
 create table if not exists test_site.resets (finished_at timestamptz primary key default clock_timestamp());
 
 /** Nothing is ever sent from here. The sender is not deployed, and its schedule (migration 0004) goes. */
+/** Neither messages nor texts. */
 create or replace function test_site.stop_sender() returns void
 language sql set search_path = '' as $$
-  select cron.unschedule(jobid) from cron.job where jobname = 'send-messages';
+  select cron.unschedule(jobid) from cron.job where jobname in ('send-messages', 'send-texts');
 $$;
 
 create or replace function test_site.reset() returns void

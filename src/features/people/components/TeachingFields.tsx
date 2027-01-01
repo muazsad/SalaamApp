@@ -53,14 +53,14 @@ export function TeachingFields({ draft, onChange, classes, isMe = false }: Props
   );
 }
 
-/** Someone who stops teaching loses access at once, and their name stays on the notes they wrote. */
+/** Someone who stops teaching is signed out on every phone at once, and their name stays on the notes they wrote. */
 export function ActiveChoice({ draft, onChange }: Pick<Props, 'draft' | 'onChange'>) {
   return (
     <FormPart title="Works at the school now">
       <Choices
         choices={[
           { id: 'yes', label: 'Yes' },
-          { id: 'no', label: 'No', caption: 'Closes the staff view for them' },
+          { id: 'no', label: 'No', caption: 'Signs them out, and closes the staff view for them' },
         ]}
         chosen={[draft.is_active ? 'yes' : 'no']}
         onPress={(id) => onChange({ is_active: id === 'yes' })}
