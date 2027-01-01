@@ -306,6 +306,21 @@ describe('nothing stays on the phone', () => {
     expect(phone.forget).toHaveBeenCalledTimes(1);
   });
 
+  test('and whoever signs in next gets their messages, also while the server still answers the sign-out', async () => {
+    const signOut = jest.mocked(auth.signOut).getMockImplementation()!;
+    const { promise, resolve } = later();
+    jest.mocked(auth.signOut).mockImplementationOnce(async () => (await signOut(), await promise)); // the phone forgets first
+    jest.mocked(auth.getMe).mockRejectedValue(new SessionEnded());
+    await act(async () => void queryClient.refetchQueries({ queryKey: ['me'] }));
+    await lands('/sign-in');
+    await screen.unmount();
+    queryClient.clear();
+    jest.mocked(api.savePhone).mockClear();
+    await open(PARENT, '/account');
+    await waitFor(() => expect(api.savePhone).toHaveBeenCalledWith(ADDRESS));
+    await act(async () => resolve());
+  });
+
   test('not even when the app was just looking at the phone', async () => {
     let answer: (address: string) => void = () => {};
     jest.mocked(phone.address).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));

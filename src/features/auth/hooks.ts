@@ -38,8 +38,10 @@ async function getMe(userId: string): Promise<Me | null> {
     return await api.getMe(userId);
   } catch (error) {
     if (error instanceof SessionEnded) {
+      // Not whileLeaving: it lasts until the server has answered, and someone else can sign in before that. Nothing
+      // has to be held back here either, because the server takes no phone from a session that has ended.
       forgetThisPhone(userId);
-      await whileLeaving(api.signOut);
+      await api.signOut();
     }
     throw error;
   }
