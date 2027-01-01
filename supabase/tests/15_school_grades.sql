@@ -2,7 +2,7 @@
 -- who hears about a grade under 70.
 begin;
 \ir helpers.psql
-select plan(112);
+select plan(116);
 
 -- Yusuf and Maryam (class A) take math, and Yusuf takes English too. Dawud (class B) takes math and art.
 select pg_temp.be_owner();
@@ -208,6 +208,10 @@ select is(pg_temp.try(format('insert into public.course_students values (%L, %L)
 select is(pg_temp.rows_changed('delete from public.course_students'), 0, 'also not for their own child');
 select pg_temp.sign_in('admin');
 select is(pg_temp.try($$ insert into public.courses (name) values ('Test math') $$), '23505', 'two school classes cannot have the same name');
+select is(pg_temp.try($$ insert into public.courses (name) values ('TEST Math') $$), '23505', 'also not in other capitals');
+select is(pg_temp.try($$ insert into public.courses (name) values ('  Test math ') $$), '23505', 'or with spaces around it');
+select is(pg_temp.try(format('update public.courses set name = %L where id = %L', 'test ENGLISH', pg_temp.id('math'))), '23505', 'or by renaming one');
+select is(pg_temp.try(format('update public.courses set name = %L where id = %L', 'TEST Art', pg_temp.id('art'))), 'fine', 'but one can change its own capitals');
 select is(pg_temp.try($$ insert into public.courses (name) values (' ') $$), '23514', 'or none');
 select is(pg_temp.try(format('delete from public.courses where id = %L', pg_temp.id('art'))), '42501', 'a school class is never deleted');
 select is(pg_temp.rows_changed(format('update public.courses set name = %L where id = %L', 'Test maths', pg_temp.id('math'))), 1, 'an admin renames one');

@@ -6,8 +6,10 @@
 
 create table public.courses (                       -- "school classes" on the screens
   id   uuid primary key default gen_random_uuid(),
-  name text not null unique check (length(trim(name)) between 1 and 100)
+  name text not null check (length(trim(name)) between 1 and 100)
 );
+-- "math" beside "Math" would split the grades over two school classes.
+create unique index courses_name_key on public.courses (lower(trim(name)));
 
 create table public.course_students (
   student_id uuid not null references public.students (id) on delete cascade,

@@ -739,7 +739,7 @@ The students go to an outside online school, GCVS, for math, English, science an
 
 | | |
 |---|---|
-| School class | A name, such as Math. Every student who takes math takes the same one. |
+| School class | A name, such as Math, that no other school class has, also not in other capitals. Every student who takes math takes the same one. |
 | Who takes it | Any number of students, from any class. |
 | Grade | One for each student, school class and day, with up to three numbers, and at least one of them: the **grade**, from 0 to 100 with at most one decimal; **percent complete**, a whole number from 0 to 100; and **missing work**, a whole number of pieces from 0 to 999. |
 
