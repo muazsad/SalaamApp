@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · 22 The web pages · 23 Texting · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · 22 The web pages · 23 Texting · 24 The pilot kit · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -576,9 +576,10 @@ supabase/
   functions/
     _shared/              describe.ts (wording), surah-names.ts, dates.ts, messages.ts and people.ts, used by the app as well. texting.ts and text-settings.ts
     send-messages/  send-texts/  text-replies/  manage-people/  delete-my-account/
-scripts/                  build-quran-index.mjs, create-first-admin.mjs, paperwork-pages.mjs
+  real/                   the school's own project: sign-in settings, and a look at whether it is set up right
+scripts/                  build-quran-index.mjs, create-first-admin.mjs, paperwork-pages.mjs, build-real-site.mjs, records.mjs
 .maestro/                 the whole-app flows (section 10)
-docs/                     SPEC.md, screens/
+docs/                     SPEC.md, screens/, paperwork/ (section 22), pilot/ (section 24)
 CLAUDE.md
 ```
 
@@ -801,7 +802,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 2. A parent signs in, sees that record without a mistake count, and opens the day before.
 3. A teacher marks a student absent, then corrects it.
 
-The flows are in `.maestro/`, and `npm run app:test` runs all three. They press through the web version of the app in Chrome, as a teacher and a parent would, with real codes from the local test inbox and the local database behind it. GitHub runs them on every pull request.
+The flows are in `.maestro/`, and `npm run app:test` runs all three. They press through the web version of the app in Chrome, as a teacher and a parent would, with real codes from the local test inbox and the local database behind it. It empties that database, and says so before it starts. GitHub runs them on every pull request.
 
 - **The same every time.** Each run starts again from the made-up school, with one difference: every day is a school day that began at midnight, for every student. So the flows find the same on a Friday and at night.
 - **Words first.** A flow finds things by the words on the screen, or by what a screen reader says. It gets a label of its own only where neither will do, and so far none has been needed.
@@ -1429,7 +1430,7 @@ Both are off, and each is enough by itself.
 
 ### Switching it on
 
-Somebody who may sign for the school does steps 1 to 4. Prices are from Twilio's pages, read on 1 January 2027.
+The commands, with what to look at after each, are in `docs/pilot/setup.md` under "Later: texts". Somebody who may sign for the school does steps 1 to 4. Prices are from Twilio's pages, read on 1 January 2027.
 
 1. The school adopts the privacy policy, the texting terms and the words on the form, and publishes the first two (section 22).
 2. The school opens a Twilio account and registers: `docs/paperwork/checklist.md`, step 5. A 501(c)(3): $46 once, $15 for each review and $3 a month. Otherwise $4.50 once, $15 and $1.50 a month. About three weeks.
@@ -1459,6 +1460,58 @@ To switch it off: `update private.texting set is_on = false;`. Nothing goes out 
 - **8 in the morning to 8 in the evening.**
 - **Only numbers in the United States and Canada.**
 - **Numbers that replied STOP are kept without an end.**
+
+---
+
+## 24. The pilot kit
+
+What the school needs to try the app with one real class: a guide for setting up its own database, one printed page each for teachers and for parents, a daily sheet, and a page on going back to paper. It is in `docs/pilot`. Asked for by Muaz on 31 December 2026.
+
+### The trial
+
+- **The paper book stays the real record** until the school decides otherwise. It is written first.
+- **Suggested: start in the browser.** It needs the school's own database and an email account for the codes, and no store. A browser gets no messages, so the school goes on telling parents about absences itself. `docs/pilot/what-is-missing.md` lists what each way still needs.
+- **Every school day the two are compared,** on a sheet for each class. A difference is a slip of a person or a mistake of the app. Suggested: after 10 clean days in a row the school can decide to trust the app.
+
+### What it adds to the code
+
+Nothing on a screen, and nothing in the database. Five things are run on Muaz's computer:
+
+| What | How | Rules |
+|---|---|---|
+| The web version for the school's own database | `npm run real-site:build` | It refuses the test database, the old website's, a secret key, and a project in which strangers can make an account. It publishes nothing. The site stays out of search engines and out of other people's pages. |
+| The sign-in settings of that database | `supabase/real/supabase/config.jsonc` | Only what has to be different from a new project. The file for the local database is never sent there. |
+| A look at whether the set-up is right | `supabase/real/check.sql` | It only reads, and shows no names but the school's. |
+| Taking a wrongly typed first admin away again | `supabase/real/remove-first-admin.sql` | It refuses as soon as there is a second person, or anything in any other table. |
+| **The records on paper** | `npm run records` | Below |
+
+**The records on paper.** In the app, somebody can read one student and one week at a time. When the school has to go on in the book, that is too slow, and it does not work at all when the app is closed. So Muaz can print them, for the days he chooses:
+
+- For each class, where each student is: the printed Quran, the juz, and what is next. Then a table for every school day, with the attendance, each part of the lesson with its result, and the notes to parents.
+- **Never how many mistakes were counted,** because parents see the book, and **never why a student was away.** School grades are not in it either: the online school has them.
+- It only reads. It needs the secret key, as making the first admin does, and the key goes the same way: in a file that git ignores, deleted afterwards. So does the page, because every student's name is in it.
+
+**A lost phone.** An admin removes the login and adds the person again with the same email. Switching off "Works at the school now" is not enough: the phone stays signed in, and is back when the teacher is switched on again. The price is the teacher's name on the lessons recorded until then.
+
+**Closing the app at once.** When somebody can see what they should not, one command takes the right to use the database away from everyone who comes through the API. Nobody gets or changes anything from that moment, also on a phone that is signed in. The records stay, and can still be printed. A second command gives it back. Both are in `docs/pilot/setup.md`.
+
+`npm run pilot:test` tries all of this on the local database, the commands that switch texting on and off, and a backup that is put back. GitHub runs it on every pull request.
+
+### The printed pages
+
+- One page for each, on US Letter and on A4, in black and white. They look like the app: white, with a thread and beads.
+- **The words of the buttons are the app's own.** They are in bold, and `npm run check` fails when one of them is not in the app any more.
+- **No detail about the school is made up.** What only the school knows is a line to write on. The filled-in copies are not kept here, because the repository is public.
+
+### Choices that are not Muaz's or the school's yet
+
+- The browser first, and one class. The teacher and an admin in the first week, parents from the second.
+- 10 clean days in a row, and at most one slip on a clean day.
+- Who decides to go back to paper: a teacher for their own class and that day, a named person at the school for everyone. When somebody sees a child who is not theirs, the app is closed first and the reason is looked for afterwards.
+- During the trial the wait before parents are told of an absence is set to 2 minutes, so that staff soon read "Not reached, please call", or "No parent to alert" before any parents are added. It goes back to 60 before messages are turned on.
+- A new Gmail account, used for nothing else, sends the codes until the school has an address of its own on the web.
+- Only Muaz can close the app for everyone. When he cannot be reached, an admin removes the login of whoever sees too much. A second person with the Supabase login could close it too, and could then read every record.
+- Later, a page in the app on which an admin prints the records, so that nobody needs Muaz for it.
 
 ---
 
@@ -2211,6 +2264,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Added section 20, speed, with targets. | Asked for by Muaz on 31 December 2026: 60 students in a class and a full year of lessons. The targets are not his yet. |
 | Added section 22, the web pages, as drafts. | Asked for by Muaz on 31 December 2026: a privacy policy, texting terms and a page to ask for account deletion, not to be published. |
 | Added section 23, texting, built and switched off. Absence alerts do not go out both ways any more (A1), and the day's record by text has a switch of its own. | Asked for by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
+| Added section 24, the pilot kit. | Asked for by Muaz on 31 December 2026. The choices at the end of that section are not his or the school's yet. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
 ---

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ControlPad: the daily sheet</title>
+<link rel="stylesheet" href="print.css">
+<style>
+@page { size: landscape; margin: 11mm 13mm; }
+body { max-width: 250mm; font-size: 9pt; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 6mm; }
+.top h1 { font-size: 23pt; text-align: left; white-space: nowrap; }
+.top .gap { flex: 1 1 0; min-width: 0; padding-top: 5mm; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.sheet { margin-top: 2.5mm; }
+th, td { height: 7mm; padding: 0 1.5mm; border: 0.25mm solid #000; text-align: left; font-size: 8.4pt; overflow: hidden; }
+th { height: 6mm; font-weight: 600; }
+.n { width: 7mm; padding: 0; text-align: center; color: #444; font-size: 7.4pt; }
+.c { text-align: center; }
+.sheet col.name { width: 62mm; } .sheet col.part { width: 25mm; }
+.diffs { margin-top: 1mm; } .diffs td { height: 7.2mm; }
+.diffs col.who { width: 48mm; } .diffs col.right { width: 24mm; } .diffs col.kind { width: 24mm; } .diffs col.by { width: 28mm; }
+.key { margin: 1.5mm 0 0; font-size: 8.6pt; white-space: nowrap; }
+.end { display: flex; align-items: flex-end; gap: 6mm; margin-top: 1mm; }
+.end .gap { flex: 1 1 0; min-width: 0; }
+.end strong { flex: none; font-size: 9.6pt; }
+.box { display: inline-block; width: 4mm; height: 4mm; margin: 0 1mm 0 3mm; border: 0.3mm solid #000; vertical-align: -0.7mm; }
+.how { break-before: page; font-size: 10.4pt; }
+.how h2 { font-size: 15pt; text-align: left; }
+.string { display: block; width: 100%; margin-top: 7mm; }
+.dates { display: flex; }
+.dates span { flex: 1 1 0; text-align: center; font-size: 7.4pt; color: #444; }
+</style>
+</head>
+<body>
+<section>
+<div class="top"><h1>Book and app</h1><span class="gap">class</span><span class="gap">date</span><span class="gap">teacher</span><span class="gap">compared by</span><span class="gap" style="flex: 0 0 24mm">sheet … of …</span></div>
+<table class="sheet">
+<colgroup><col class="n"><col class="name"><col class="part"><col class="part"><col class="part"><col class="part"><col></colgroup>
+<thead><tr><th class="n"></th><th>Student</th><th>Attendance</th><th>Sabaq</th><th>Para</th><th>Dhor</th><th>Juz test, note, anything else</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">2</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">3</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">4</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">5</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">6</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">7</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">8</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">9</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">10</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">11</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">12</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">13</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">14</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">15</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+<p class="key"><strong>✓</strong> the same in both &nbsp;·&nbsp; <strong>–</strong> not heard, empty in both &nbsp;·&nbsp; <strong>M</strong> missing in the app &nbsp;·&nbsp; <strong>W</strong> the two say something else &nbsp;·&nbsp; <strong>X</strong> in the app, but not in the book. &nbsp;Write these three down here:</p>
+<table class="diffs">
+<colgroup><col class="n"><col class="who"><col><col><col class="right"><col class="kind"><col class="by"></colgroup>
+<thead><tr><th class="n"></th><th>Student and part</th><th>The book says</th><th>The app says</th><th class="c">Right is</th><th class="c">It was a</th><th>Put right by</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td></td><td></td><td></td><td class="c">book &nbsp; app</td><td class="c">slip &nbsp; app</td><td></td></tr>
+<tr><td class="n">2</td><td></td><td></td><td></td><td class="c">book &nbsp; app</td><td class="c">slip &nbsp; app</td><td></td></tr>
+<tr><td class="n">3</td><td></td><td></td><td></td><td class="c">book &nbsp; app</td><td class="c">slip &nbsp; app</td><td></td></tr>
+<tr><td class="n">4</td><td></td><td></td><td></td><td class="c">book &nbsp; app</td><td class="c">slip &nbsp; app</td><td></td></tr>
+</tbody>
+</table>
+<div class="end"><strong>Clean day? <span class="box"></span>yes <span class="box"></span>no</strong><span class="gap">clean days in a row, with today</span><span class="gap">lines corrected today: how many, and which printed Quran</span><span class="gap">signed</span></div>
+</section>
+
+<section class="how">
+<h1>How to use the sheet</h1>
+<p class="lead">One sheet for each class and school day. Write the names once, and copy the sheet with the names on it.</p>
+<div class="three">
+<section>
+<h2>Compare</h2>
+<ol>
+<li><strong>After the last lesson,</strong> on the same day. Best is somebody who did not enter the lessons. One reads from the book, the other looks in the app.</li>
+<li><strong>Attendance and results:</strong> open <b>Record</b>. The list shows who is here, and a bead for each part.</li>
+<li><strong>What was recited:</strong> tap the arrow next to the name. <b>History</b> shows today’s lines, like the book.</li>
+<li><strong>One mark in each box.</strong> If all is the same, that is four ticks and you are done with that student.</li>
+<li><strong>Put it right today,</strong> where it is wrong: in the app or in the book.</li>
+</ol>
+</section>
+<section>
+<h2>What is a difference</h2>
+<ul>
+<li>Present, late, absent or excused</li>
+<li>Which ayahs, pages, juz or quarters</li>
+<li>Good, mistakes or fail</li>
+<li>Something missing, or under another student or day</li>
+</ul>
+<p><strong>It is not one</strong> when a name is spelled differently, when a note is worded differently, or when the lines are one apart. The app only guesses the lines. Count how often you corrected them, and for which printed Quran.</p>
+<h2>Slip or app?</h2>
+<ul>
+<li><strong>Slip:</strong> somebody forgot it, or tapped or wrote something else.</li>
+<li><strong>App:</strong> it was entered right, and the app lost it, changed it or shows something else. <strong>If you do not know, it is the app.</strong></li>
+</ul>
+</section>
+<section>
+<h2>Who to tell</h2>
+<ul>
+<li><strong>A slip:</strong> the teacher, today.</li>
+<li><strong>The app:</strong> today, <span class="gap">name and phone number</span>. Keep the sheet.</li>
+<li><strong>A child under the wrong parent,</strong> or two days in a row with an app mistake: see “Back to paper”.</li>
+</ul>
+<h2>A clean day</h2>
+<p>Every student is compared, the app made no mistake, and there was at most one slip, which was put right the same day.</p>
+<p><strong>After 10 clean days in a row</strong> the school can decide to trust the app. After one app mistake you begin again. With two slips or more the day does not count, and the row goes on.</p>
+</section>
+</div>
+<svg class="string" viewBox="0 0 564 28" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M0 14H18M42 14H74M98 14H130M154 14H186M210 14H242M266 14H298M322 14H354M378 14H410M434 14H466M490 14H522M546 14H564"/><g><circle cx="30" cy="14" r="12"/></g><g><circle cx="86" cy="14" r="12"/></g><g><circle cx="142" cy="14" r="12"/></g><g><circle cx="198" cy="14" r="12"/></g><g><circle cx="254" cy="14" r="12"/></g><g><circle cx="310" cy="14" r="12"/></g><g><circle cx="366" cy="14" r="12"/></g><g><circle cx="422" cy="14" r="12"/></g><g><circle cx="478" cy="14" r="12"/></g><g><circle cx="534" cy="14" r="12"/></g></svg>
+<div class="dates"><span>date</span><span>date</span><span>date</span><span>date</span><span>date</span><span>date</span><span>date</span><span>date</span><span>date</span><span>date</span></div>
+<p class="lead">Fill a bead for each clean day. When all ten are full, talk about it with <span class="gap">name, for the school</span>. The book is there until the school says that it is not needed any more.</p>
+</section>
+</body>
+</html>
