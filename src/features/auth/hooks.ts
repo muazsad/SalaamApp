@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 
-import { forgetThisPhone, removeThisPhone } from '@/features/messages/thisPhone';
+import { forgetThisPhone, removeThisPhone, whileLeaving } from '@/features/messages/thisPhone';
 
 import * as api from './api';
 import { lastView } from './lastView';
@@ -89,10 +89,11 @@ export const useSignInWithPassword = () => useMutation({ mutationFn: api.signInW
 /** Messages stop on this phone first: that can only be done while the person is still signed in. */
 export const useSignOut = () =>
   useMutation({
-    mutationFn: async () => {
-      await removeThisPhone();
-      await api.signOut();
-    },
+    mutationFn: () =>
+      whileLeaving(async () => {
+        await removeThisPhone();
+        await api.signOut();
+      }),
   });
 
 /** Deletes the account, then signs out. Nothing about messages to this person stays on the phone. */
@@ -103,7 +104,7 @@ export function useDeleteMyAccount() {
     onSuccess: () => {
       const userId = client.getQueryData<string | null>(USER);
       if (userId) forgetThisPhone(userId);
-      return api.signOut();
+      return whileLeaving(api.signOut);
     },
   });
 }
