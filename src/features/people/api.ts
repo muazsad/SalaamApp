@@ -91,9 +91,12 @@ export async function saveClass(id: string, name: string, teachers: Links): Prom
   if (teachers.remove.length > 0) check(await supabase.from('class_teachers').delete().eq('class_id', id).in('teacher_id', teachers.remove));
 }
 
-/** The same for a school class and the students who take it. Someone who is taken out keeps the grades. */
-export async function saveCourse(id: string, name: string, students: Links): Promise<void> {
-  check(await supabase.from('courses').upsert({ id, name }));
+/**
+ * The same for a school class and the students who take it. Someone who is taken out keeps the grades. The name
+ * is null when it was not changed: sending it again would undo a rename by someone else.
+ */
+export async function saveCourse(id: string, name: string | null, students: Links): Promise<void> {
+  if (name !== null) check(await supabase.from('courses').upsert({ id, name }));
   if (students.add.length > 0) {
     check(await supabase.from('course_students').upsert(students.add.map((student_id) => ({ course_id: id, student_id })), { ignoreDuplicates: true }));
   }
