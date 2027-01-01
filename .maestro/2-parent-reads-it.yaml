@@ -7,6 +7,7 @@ name: 2-parent-reads-it
     file: parts/sign-in.yaml
     env:
       EMAIL: parent01@example.com
+- tapOn: Not now # the app asks about messages first
 - assertVisible: Daily record
 - tapOn:
     id: .* Example, choose another child

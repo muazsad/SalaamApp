@@ -10,7 +10,7 @@ import { extname, join, normalize } from 'node:path';
 import { addDays, dayText, schoolClock, schoolToday } from '../supabase/functions/_shared/dates.ts';
 
 const PORT = 8090; // also in the flows
-const SCREEN = '390x1400'; // as wide as a phone, and tall, because Maestro cannot scroll a list on a web page
+const SCREEN = '500x1700'; // the narrowest Chrome can be, and tall, because Maestro cannot scroll a list on a web page
 const SETTINGS = "insert into public.school_settings (school_name, time_zone) values ('Made-up Quran School', 'America/New_York');";
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.wasm': 'application/wasm' };
 
