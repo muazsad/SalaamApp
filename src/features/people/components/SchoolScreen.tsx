@@ -10,7 +10,7 @@ import { Stepper } from '@/components/Stepper';
 import { colors } from '@/theme';
 
 import { saveSettings } from '../api';
-import { clockText, LAST_QUARTER, MAX_NAME, missingFromSettings, quartersOf, settingsToSave, timeOf, WEEKDAYS, zonesToChoose } from '../form';
+import { changesIn, clockText, LAST_QUARTER, MAX_NAME, missingFromSettings, quartersOf, settingsToSave, timeOf, WEEKDAYS, zonesToChoose } from '../form';
 import { useDraft, useSave } from '../hooks';
 import type { Settings } from '../types';
 import { notSaved } from '../wording';
@@ -94,7 +94,7 @@ function SchoolForm({ settings }: { settings: Settings }) {
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
           onSave={() =>
-            save.mutate([settingsToSave(draft)], {
+            save.mutate([changesIn(form.opened, settingsToSave(draft))], {
               onSuccess: () => {
                 guard.stop();
                 goBack();

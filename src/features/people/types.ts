@@ -12,7 +12,13 @@ export type ManagedClass = { id: string; name: string };
 /** What the students take at the online school, such as math. "School class" on the screens, because a class is a Quran class. */
 export type Course = { id: string; name: string; student_ids: string[] };
 
+/** What an admin enters about a student. */
+export type StudentRow = { full_name: string; class_id: string };
+
 export type ManagedStudent = { id: string; full_name: string; class_id: string; left_on: Day | null };
+
+/** What the database keeps about someone who works at the school, apart from their classes. */
+export type StaffRow = Omit<Staff, 'class_ids'> & { is_active: boolean };
 
 export type Person = Details & {
   id: string;

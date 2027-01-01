@@ -12,8 +12,8 @@ import { Question } from '@/components/Question';
 import { Screen } from '@/components/Screen';
 import { colors } from '@/theme';
 
-import { changeDetails, removePerson, saveChildren, saveStaff } from '../api';
-import { linksToSave, phoneText, readDetails, startDetails, startTeaching, tidyName } from '../form';
+import { changeDetails, changeStaff, makeTeacher, removePerson, saveChildren } from '../api';
+import { changesIn, linksToSave, phoneText, readDetails, startDetails, startTeaching, tidyName } from '../form';
 import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
 import type { Everyone, Person } from '../types';
 import { invitationText, listed, messagesText, notSaved } from '../wording';
@@ -156,6 +156,7 @@ function ShareInvitation({ school, email }: { school: string; email: string }) {
 
 function DetailsForm({ person, people, onEdited, onSaving, onClose, onSaved }: FormProps & { person: Person; people: Person[] }) {
   const form = useDraft(() => startDetails(person), onEdited);
+  const [before] = useState({ full_name: person.full_name, email: person.email, phone: person.phone });
   const save = useSave(changeDetails);
   const [tried, setTried] = useState(false);
   const read = readDetails(form.draft, { email: person.staff !== null || person.email !== null });
@@ -164,7 +165,7 @@ function DetailsForm({ person, people, onEdited, onSaving, onClose, onSaved }: F
     setTried(true);
     if (!details) return;
     onSaving(true);
-    save.mutate([person.id, details], { onSuccess: onSaved, onError: () => onSaving(false) });
+    save.mutate([person.id, changesIn(before, details)], { onSuccess: onSaved, onError: () => onSaving(false) });
   };
   return (
     <>
@@ -212,15 +213,17 @@ function Teaching({ person: { staff }, everyone, button }: { person: Person; eve
 
 function TeachingForm({ person, everyone, isMe, onEdited, onSaving, onClose, onSaved }: FormProps & { person: Person; everyone: Everyone; isMe: boolean }) {
   const form = useDraft(() => startTeaching(person), onEdited);
-  const save = useSave(saveStaff);
   const { draft, change } = form;
+  const save = useSave(async () => {
+    const { class_ids: before, ...opened } = form.opened;
+    const { class_ids, ...row } = { ...draft, display_name: tidyName(draft.display_name) };
+    if (person.staff) await changeStaff(person.id, changesIn(opened, row), linksToSave(before, class_ids));
+    else await makeTeacher(person.id, row, class_ids);
+  });
   const lacks = person.email === null ? 'Add an email first' : tidyName(draft.display_name) === '' ? 'Enter the name that parents see' : null;
   const send = () => {
     onSaving(true);
-    save.mutate([person.id, { ...draft, display_name: tidyName(draft.display_name) }, linksToSave(form.opened.class_ids, draft.class_ids)], {
-      onSuccess: onSaved,
-      onError: () => onSaving(false),
-    });
+    save.mutate([], { onSuccess: onSaved, onError: () => onSaving(false) });
   };
   return (
     <>

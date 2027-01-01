@@ -56,7 +56,7 @@ function ClassForm({ title, opened, everyone: { people } }: { title: string; ope
   const name = tidyName(draft.name);
 
   const send = () =>
-    save.mutate([id, name, linksToSave(form.opened.teachers, draft.teachers)], {
+    save.mutate([id, name === form.opened.name ? null : name, linksToSave(form.opened.teachers, draft.teachers)], {
       onSuccess: () => {
         guard.stop();
         goBack();

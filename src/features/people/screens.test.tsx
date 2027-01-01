@@ -36,6 +36,9 @@ let school: Everyone;
 const change = (id: string, changes: Partial<Person>) => {
   school = { ...school, people: school.people.map((one) => (one.id === id ? { ...one, ...changes } : one)) };
 };
+const changeStudent = (id: string, changes: Partial<Everyone['students'][number]>) => {
+  school = { ...school, students: school.students.map((one) => (one.id === id ? { ...one, ...changes } : one)) };
+};
 const NO_CONNECTION = new Error('no connection');
 const NOT_SAVED = 'Not saved. Check the connection and try again.';
 
@@ -59,11 +62,13 @@ beforeEach(() => {
   jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Salma Example', email: 'admin@example.com', staffName: 'Ustadha Salma', isAdmin: true, isParent: false });
   server.getEveryone.mockImplementation(async () => school);
   server.saveClass.mockImplementation(async (id, name) => {
-    school = { ...school, classes: [...school.classes.filter((one) => one.id !== id), { id, name }] };
+    const before = school.classes.find((one) => one.id === id)?.name ?? '';
+    school = { ...school, classes: [...school.classes.filter((one) => one.id !== id), { id, name: name ?? before }] };
   });
-  server.saveStudent.mockImplementation(async (student) => {
-    school = { ...school, students: [...school.students.filter(({ id }) => id !== student.id), { left_on: null, ...student }] };
+  server.addStudent.mockImplementation(async (id, student) => {
+    school = { ...school, students: [...school.students, { id, left_on: null, ...student }] };
   });
+  server.changeStudent.mockImplementation(async (id, changes) => changeStudent(id, changes));
   server.saveCourse.mockImplementation(async (id, name, { add, remove }) => {
     const before = school.courses.find((one) => one.id === id) ?? { name: '', student_ids: [] };
     const student_ids = [...before.student_ids.filter((one) => !remove.includes(one)), ...add];
@@ -163,14 +168,14 @@ test('what is wrong with a new person is said at once, and whose email it alread
 test('a student is renamed and moved, and a save that failed keeps what was entered', async () => {
   school = SMALL;
   await open('/staff/manage/students/yusuf');
-  server.saveStudent.mockRejectedValueOnce(NO_CONNECTION);
+  server.changeStudent.mockRejectedValueOnce(NO_CONNECTION);
   await type('Name of the student', 'Yusuf  Ahmed ');
   await tap('Class B');
   await tap('Save');
   await sees(NOT_SAVED);
   await tap('Save');
   await find('Yusuf Ahmed', 'header');
-  expect(server.saveStudent).toHaveBeenLastCalledWith({ id: 'yusuf', full_name: 'Yusuf Ahmed', class_id: 'b' }, false);
+  expect(server.changeStudent).toHaveBeenLastCalledWith('yusuf', { full_name: 'Yusuf Ahmed', class_id: 'b' });
   expect(await find('Saved')).toBeDisabled();
 });
 
@@ -215,7 +220,8 @@ test('deleting a student asks twice, and either no keeps every record', async ()
 
 test('a parent becomes a teacher too, stops teaching, and is removed', async () => {
   school = SMALL;
-  server.saveStaff.mockImplementation(async (id, staff) => change(id, { staff }));
+  server.makeTeacher.mockImplementation(async (id, staff, class_ids) => change(id, { staff: { ...staff, class_ids } }));
+  server.changeStaff.mockImplementation(async (id, changes) => change(id, { staff: { ...school.people.find((one) => one.id === id)!.staff!, ...changes } }));
   server.removePerson.mockImplementation(async (id) => {
     school = { ...school, people: school.people.filter((one) => one.id !== id) };
     return id;
@@ -227,7 +233,7 @@ test('a parent becomes a teacher too, stops teaching, and is removed', async () 
   await tap('Class B');
   await tap('Make this person a teacher');
   await sees('Teaches Class B');
-  expect(server.saveStaff).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true, class_ids: ['b'] }, { add: ['b'], remove: [] });
+  expect(server.makeTeacher).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true }, ['b']);
 
   await tap('Change the teaching');
   await tap('Admin too, Sees every class, adds people, and changes the school');
@@ -262,7 +268,7 @@ test('a parent without an email cannot become a teacher, and gets one first', as
   await type('Email', 'amina@example.com');
   await tap('Save the changes');
   await find('Share invitation');
-  expect(server.changeDetails).toHaveBeenCalledWith('amina', { full_name: 'Amina Example', email: 'amina@example.com', phone: '+14135550123' });
+  expect(server.changeDetails).toHaveBeenCalledWith('amina', { email: 'amina@example.com' });
 });
 
 test('admins cannot take their own access away here', async () => {
@@ -287,7 +293,7 @@ test('the school settings are changed, but not to a school without a day', async
   await tap('Minutes before parents are told of an absence, one more');
   await tap('Central');
   await tap('Save the settings');
-  await waitFor(() => expect(server.saveSettings).toHaveBeenCalledWith({ ...EMPTY.settings, school_days: [7], daily_message_at: '16:45:00', absence_alert_minutes: 61, time_zone: 'America/Chicago' }));
+  await waitFor(() => expect(server.saveSettings).toHaveBeenCalledWith({ school_days: [7], daily_message_at: '16:45:00', absence_alert_minutes: 61, time_zone: 'America/Chicago' }));
   await find('Manage', 'header');
 });
 
@@ -303,6 +309,59 @@ test('a class name that is taken is not saved, and leaving asks first', async ()
   await tap('Back');
   await tap('Leave');
   await find('Class B, No teacher yet. 0 students');
+});
+
+describe('a page that was opened before someone else saved', () => {
+  test('does not move a student back who is renamed, and shows the class they are in now', async () => {
+    school = SMALL;
+    await open('/staff/manage/students/yusuf');
+    await type('Name of the student', 'Yusuf Ahmed');
+    changeStudent('yusuf', { class_id: 'b' }); // on another phone
+    await tap('Save');
+    await find('Yusuf Ahmed', 'header');
+    expect(server.changeStudent).toHaveBeenCalledWith('yusuf', { full_name: 'Yusuf Ahmed' });
+    expect(school.students[0].class_id).toBe('b');
+    await find('Saved');
+    expect(await find('Class B')).toBeSelected();
+    expect(await find('Class A')).not.toBeSelected();
+  });
+
+  test('does not make someone an admin again, or let them back in', async () => {
+    school = SMALL;
+    change('amina', { staff: { display_name: 'Ustadha Amina', is_admin: true, is_active: true, class_ids: [] } });
+    await open('/staff/manage/people/amina');
+    await tap('Change the teaching');
+    await type('Name that parents see', 'Ustadha Amina A.');
+    await tap('Save the teaching');
+    await waitFor(() => expect(server.changeStaff).toHaveBeenCalledWith('amina', { display_name: 'Ustadha Amina A.' }, { add: [], remove: [] }));
+  });
+
+  test('does not bring an old email back', async () => {
+    school = SMALL;
+    await open('/staff/manage/people/amina');
+    await tap('Change the name or contact');
+    await type('Full name', 'Amina  Ahmed');
+    await tap('Save the changes');
+    await waitFor(() => expect(server.changeDetails).toHaveBeenCalledWith('amina', { full_name: 'Amina Ahmed' }));
+  });
+
+  test('sends one setting when one was changed', async () => {
+    school = SMALL;
+    await open('/staff/manage/school');
+    await tap('Central');
+    await tap('Save the settings');
+    await waitFor(() => expect(server.saveSettings).toHaveBeenCalledWith({ time_zone: 'America/Chicago' }));
+  });
+});
+
+test('a class page that was opened before a rename does not undo it', async () => {
+  school = SMALL;
+  await open('/staff/manage/classes/b');
+  await tap('Ustadha Salma, Salma Example');
+  school = { ...school, classes: school.classes.map((one) => (one.id === 'b' ? { ...one, name: 'Evening class' } : one)) }; // on another phone
+  await tap('Save the class');
+  await find(/^Evening class, /);
+  expect(server.saveClass).toHaveBeenCalledWith('b', null, { add: ['me'], remove: [] });
 });
 
 test('a school class is added for a whole class at once, and changed for one student', async () => {
