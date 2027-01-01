@@ -429,6 +429,19 @@ describe('leaving', () => {
   });
 });
 
+test('a class gets a teacher from a page that is older than its new name', async () => {
+  await signIn('admin@example.com');
+  const id = newId();
+  const nameNow = async () => (await people.getEveryone()).classes.find((one) => one.id === id)?.name;
+  await people.saveClass(id, 'New class', { add: [], remove: [] });
+  await people.saveClass(id, 'New name', { add: [], remove: [] });
+  await people.saveClass(id, null, { add: [KAREEM], remove: [] });
+  expect(await nameNow()).toBe('New name');
+  expect((await personNow(KAREEM))?.staff?.class_ids).toContain(id);
+  await people.saveClass(id, null, { add: [], remove: [KAREEM] });
+  expect((await personNow(KAREEM))?.staff?.class_ids).not.toContain(id);
+});
+
 test('a school class is added, renamed, and given to other students', async () => {
   await signIn('admin@example.com');
   const course = async () => (await people.getEveryone()).courses.find(({ id }) => id === NEW_COURSE);

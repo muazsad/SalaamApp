@@ -82,19 +82,19 @@ function checkChanged({ data, error }: Answer): void {
 /** Which classes a teacher has, which teachers a class has, which children a parent has, or who takes a school class. */
 export type Links = { add: string[]; remove: string[] };
 
-/** The class first and its teachers after. Saving again repeats both without harm. */
-export async function saveClass(id: string, name: string, teachers: Links): Promise<void> {
-  check(await supabase.from('classes').upsert({ id, name }));
+/**
+ * The class first and its teachers after. Saving again repeats both without harm. The name is null when it was
+ * not changed: sending it again would undo a rename by someone else.
+ */
+export async function saveClass(id: string, name: string | null, teachers: Links): Promise<void> {
+  if (name !== null) check(await supabase.from('classes').upsert({ id, name }));
   if (teachers.add.length > 0) {
     check(await supabase.from('class_teachers').upsert(teachers.add.map((teacher_id) => ({ class_id: id, teacher_id })), { ignoreDuplicates: true }));
   }
   if (teachers.remove.length > 0) check(await supabase.from('class_teachers').delete().eq('class_id', id).in('teacher_id', teachers.remove));
 }
 
-/**
- * The same for a school class and the students who take it. Someone who is taken out keeps the grades. The name
- * is null when it was not changed: sending it again would undo a rename by someone else.
- */
+/** The same for a school class and the students who take it. Someone who is taken out keeps the grades. */
 export async function saveCourse(id: string, name: string | null, students: Links): Promise<void> {
   if (name !== null) check(await supabase.from('courses').upsert({ id, name }));
   if (students.add.length > 0) {

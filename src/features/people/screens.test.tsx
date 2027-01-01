@@ -59,7 +59,8 @@ beforeEach(() => {
   jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Salma Example', email: 'admin@example.com', staffName: 'Ustadha Salma', isAdmin: true, isParent: false });
   server.getEveryone.mockImplementation(async () => school);
   server.saveClass.mockImplementation(async (id, name) => {
-    school = { ...school, classes: [...school.classes.filter((one) => one.id !== id), { id, name }] };
+    const before = school.classes.find((one) => one.id === id)?.name ?? '';
+    school = { ...school, classes: [...school.classes.filter((one) => one.id !== id), { id, name: name ?? before }] };
   });
   server.saveStudent.mockImplementation(async (student) => {
     school = { ...school, students: [...school.students.filter(({ id }) => id !== student.id), { left_on: null, ...student }] };
@@ -303,6 +304,16 @@ test('a class name that is taken is not saved, and leaving asks first', async ()
   await tap('Back');
   await tap('Leave');
   await find('Class B, No teacher yet. 0 students');
+});
+
+test('a class page that was opened before a rename does not undo it', async () => {
+  school = SMALL;
+  await open('/staff/manage/classes/b');
+  await tap('Ustadha Salma, Salma Example');
+  school = { ...school, classes: school.classes.map((one) => (one.id === 'b' ? { ...one, name: 'Evening class' } : one)) }; // on another phone
+  await tap('Save the class');
+  await find(/^Evening class, /);
+  expect(server.saveClass).toHaveBeenCalledWith('b', null, { add: ['me'], remove: [] });
 });
 
 test('a school class is added for a whole class at once, and changed for one student', async () => {
