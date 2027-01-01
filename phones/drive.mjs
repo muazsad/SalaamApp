@@ -43,6 +43,7 @@ async function shot(name, { max = 9, keyboard = false } = {}) {
   for (let page = 0; page < pages; page += 1) {
     if (page > 0 || (main && !keyboard)) { await server.ask('scroll', { which: main.id, y: page * main.h * 0.9 }); await sleep(ANDROID ? 130 : 220); }
     const file = `${name}.${page + 1}.png`;
+    await sleep(2200); // until the scroll bar has gone
     shoot(join(OUT, file));
     files.push(file);
   }
