@@ -59,6 +59,12 @@ const press = async (name: string) => fireEvent.press(await waitFor(() => screen
 const sees = async (text: string | RegExp) => expect(await screen.findByText(text)).toBeOnTheScreen();
 const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
 const QUESTION = 'Get messages from the school?';
+/** An answer that comes when the test says so. */
+function later() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => (resolve = done));
+  return { promise, resolve: () => resolve() };
+}
 
 async function open(me: Me, address = '/') {
   jest.mocked(auth.getMe).mockResolvedValue(me);
@@ -324,6 +330,98 @@ describe('nothing stays on the phone', () => {
     await act(async () => answer());
     expect(left()).toEqual([null, null]);
     expect(api.savePhone).not.toHaveBeenCalledWith('ExponentPushToken[new]');
+  });
+
+  test('nor when the app looks at the phone again before they are signed out', async () => {
+    const signOut = jest.mocked(auth.signOut).getMockImplementation()!;
+    const { promise, resolve } = later();
+    jest.mocked(auth.signOut).mockImplementationOnce(async () => (await promise, signOut()));
+    jest.mocked(api.savePhone).mockClear();
+    await sure();
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+    await act(async () => addressChanged());
+    await act(async () => resolve());
+    await lands('/sign-in');
+    expect(left()).toEqual([null, null]);
+    expect(api.savePhone).not.toHaveBeenCalled();
+  });
+});
+
+test('someone who deletes their account while the phone asks for its first address leaves nothing on it', async () => {
+  let answer: (address: string) => void = () => {};
+  jest.mocked(phone.address).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  permission = 'on';
+  await open(PARENT, '/account');
+  await waitFor(() => expect(phone.address).toHaveBeenCalled());
+  await press('Delete my account');
+  await press('Delete my account');
+  await lands('/sign-in');
+  await act(async () => answer(ADDRESS));
+  expect(localStorage.getItem('phone-saved')).toBeNull();
+  expect(api.savePhone).not.toHaveBeenCalled();
+});
+
+describe('signing out while a request about the phone is on its way', () => {
+  beforeEach(() => void (permission = 'on'));
+
+  test('waits until the phone is on the list, and then takes it off', async () => {
+    const { promise, resolve } = later();
+    jest.mocked(api.savePhone).mockImplementationOnce(async (address) => (await promise, void (onServer = [address])));
+    await open(PARENT, '/account');
+    await waitFor(() => expect(api.savePhone).toHaveBeenCalled());
+    await press('Sign out');
+    expect(api.deletePhone).not.toHaveBeenCalled();
+    await act(async () => resolve());
+    await lands('/sign-in');
+    expect(onServer).toEqual([]);
+    expect(localStorage.getItem('phone-saved')).toBeNull();
+  });
+
+  test('does not wait for long, and then leaves the phone for the next person to take off', async () => {
+    const { promise, resolve } = later();
+    jest.mocked(api.savePhone).mockImplementationOnce(() => promise);
+    await open(PARENT, '/account');
+    await waitFor(() => expect(api.savePhone).toHaveBeenCalled());
+    await press('Sign out');
+    await act(() => jest.advanceTimersByTimeAsync(3100));
+    await lands('/sign-in');
+    expect(api.deletePhone).toHaveBeenCalledWith(ADDRESS);
+    expect(localStorage.getItem('phone-saved')).toBe(ADDRESS);
+    await act(async () => resolve());
+  });
+
+  test('a look at the phone that begins meanwhile does not put it back', async () => {
+    await open(PARENT, '/account');
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    jest.mocked(api.savePhone).mockClear();
+    const { promise, resolve } = later();
+    jest.mocked(api.deletePhone).mockImplementationOnce(async () => (await promise, void (onServer = [])));
+    await press('Sign out');
+    await waitFor(() => expect(api.deletePhone).toHaveBeenCalled());
+    await act(async () => addressChanged());
+    await act(async () => resolve());
+    await lands('/sign-in');
+    expect(api.savePhone).not.toHaveBeenCalled();
+    expect(onServer).toEqual([]);
+  });
+
+  test('an answer that comes when the next person is there leaves their phone alone', async () => {
+    await open(PARENT, '/account');
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    const { promise, resolve } = later();
+    jest.mocked(api.deletePhone).mockImplementationOnce(() => promise); // messages were turned off in the settings
+    permission = 'refused';
+    await act(async () => addressChanged());
+    await waitFor(() => expect(api.deletePhone).toHaveBeenCalledTimes(1));
+    await press('Sign out');
+    await lands('/sign-in');
+    await screen.unmount();
+    queryClient.clear();
+    permission = 'on';
+    await open(PARENT, '/account');
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    await act(async () => resolve());
+    expect(localStorage.getItem('phone-saved')).toBe(ADDRESS);
   });
 });
 

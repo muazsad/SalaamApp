@@ -15,6 +15,30 @@ export const asked = {
 
 /** Counts up each time someone leaves this phone, so that a look at it that was still under way does not put it back. */
 let left = 0;
+/** From the moment someone begins to leave until they are signed out. No new look at the phone begins in between. */
+let isLeaving = false;
+/** The latest request that puts this phone on the list. It can still be on its way when someone leaves. */
+let putting: Promise<unknown> = Promise.resolve();
+
+const MOST_MS = 3000; // nobody should wait long to sign out
+
+/** Everything that puts this phone on the server's list goes through here. */
+function putOnList(address: string): Promise<void> {
+  const request = api.savePhone(address);
+  putting = request;
+  return request;
+}
+
+/** Waits for that request, but not for long. Says whether it is over. */
+function isPut(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), MOST_MS);
+    void putting.catch(() => {}).then(() => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+}
 
 export type MessagesState = { permission: Permission | 'impossible'; isStandIn: boolean };
 
@@ -24,7 +48,7 @@ export type MessagesState = { permission: Permission | 'impossible'; isStandIn: 
  */
 export async function syncThisPhone(): Promise<MessagesState> {
   const phone = api.getPhone();
-  if (!phone) return { permission: 'impossible', isStandIn: false };
+  if (!phone || isLeaving) return { permission: 'impossible', isStandIn: false };
   const { isStandIn } = phone;
   const before = left;
   const permission = await phone.permission();
@@ -35,7 +59,7 @@ export async function syncThisPhone(): Promise<MessagesState> {
     if (before !== left) return { permission: 'impossible', isStandIn }; // they left during one of the two waits
     // Written down first. When the answer gets lost the server may have it, and signing out has to know.
     localStorage.setItem(SAVED, address);
-    await api.savePhone(address);
+    await putOnList(address);
   } else {
     await clearThisPhone(); // turned off in the phone's settings
   }
@@ -47,27 +71,42 @@ export async function syncThisPhone(): Promise<MessagesState> {
  * can take someone else's phone off the list. So it becomes this person's first.
  */
 async function takeOff(address: string): Promise<void> {
-  await api.savePhone(address);
+  const before = left;
+  await putOnList(address);
   await api.deletePhone(address);
-  localStorage.removeItem(SAVED);
+  // Who left meanwhile has seen to it, and by now it can be the next person's.
+  if (before === left) localStorage.removeItem(SAVED);
 }
 
 /** For someone who gets no messages here. */
 export async function clearThisPhone(): Promise<MessagesState> {
   const address = localStorage.getItem(SAVED);
-  if (address !== null) await takeOff(address);
+  if (address !== null && !isLeaving) await takeOff(address);
   return { permission: 'impossible', isStandIn: false };
+}
+
+/** Signs out, while nothing else looks at the phone. Or a look that begins now would put it back on the list. */
+export async function whileLeaving(signOut: () => Promise<void>): Promise<void> {
+  isLeaving = true;
+  try {
+    await signOut();
+  } finally {
+    isLeaving = false;
+  }
 }
 
 /** No more messages for this person on this phone. Never fails: signing out has to work without a connection. */
 export async function removeThisPhone(): Promise<void> {
   void api.getPhone()?.clearShown().catch(() => {}); // what was already shown is not for the next person
   left++;
+  // A request that arrives after ours would put the phone back. When it is not over in time, the address stays written
+  // down, so that the next person who signs in takes the phone off.
+  const isOver = await isPut();
   const address = localStorage.getItem(SAVED);
   if (address === null) return;
   try {
     await api.deletePhone(address);
-    localStorage.removeItem(SAVED);
+    if (isOver) localStorage.removeItem(SAVED);
   } catch {
     // The server could not be reached. The phone stays on the list until the next person signs in on it.
   }
@@ -78,9 +117,9 @@ export async function removeThisPhone(): Promise<void> {
  * nothing to ask it. What is left is on the phone itself. Never fails, and keeps nobody waiting.
  */
 export function forgetThisPhone(userId: string): void {
+  left++; // also when nothing is written down yet: the phone may just be asking for its first address
   localStorage.removeItem(askedKey(userId));
   if (localStorage.getItem(SAVED) === null) return;
-  left++;
   localStorage.removeItem(SAVED);
   void api.getPhone()?.forget().catch(() => {});
 }
