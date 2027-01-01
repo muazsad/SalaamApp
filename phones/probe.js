@@ -41,7 +41,11 @@ function visible(fiber, out = [], path = { scroll: null, press: null }) {
   return out;
 }
 function top() {
-  const all = [...globalThis.__roots].flatMap((root) => visible(root.current));
+  const ours = globalThis.__ours;
+  let root = ours && (ours.__internalInstanceHandle ?? ours._internalInstanceHandle);
+  if (!root) return [];
+  while (root.return) root = root.return;
+  const all = visible(root.stateNode.current);
   const modals = all.filter(({ type }) => /ModalHostView/.test(type));
   if (modals.length === 0) return all;
   return visible(modals.at(-1).fiber);

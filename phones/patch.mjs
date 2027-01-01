@@ -25,6 +25,9 @@ function ProbedText({ onTextLayout, ...rest }: TextProps) {
   );
 }
 `);
+// A view of our own, from which the helper finds the whole tree.
+change('src/app/_layout.tsx', ['<StatusBar style="dark" />', `<StatusBar style="dark" />\n      <View collapsable={false} ref={(view) => { (globalThis as { __ours?: unknown }).__ours = view; }} />`], ["import { useEffect } from 'react';", "import { useEffect } from 'react';\nimport { View } from 'react-native';"]);
+
 // A narrower phone than any simulator has: the app is drawn in a part of the screen, and told that this is all there is.
 const [width, height] = (process.env.EXPO_PUBLIC_FRAME ?? '').split('x').map(Number);
 if (height) {
@@ -33,7 +36,7 @@ const size = RN.useWindowDimensions;
 Object.defineProperty(RN, 'useWindowDimensions', { configurable: true, get: () => () => ({ ...size(), width: ${width}, height: ${height} }) });
 require('./probe').start();`]);
   const frame = `{ flex: 0, width: ${width}, height: ${height} }`;
-  change('src/app/_layout.tsx', ['<AppStack />', `<View style={${frame}}><AppStack /></View>`], ["import { useEffect } from 'react';", "import { useEffect } from 'react';\nimport { View } from 'react-native';"]);
+  change('src/app/_layout.tsx', ['<AppStack />', `<View style={${frame}}><AppStack /></View>`]);
   change('src/components/Sheet.tsx', ['<SafeAreaProvider>', `<SafeAreaProvider style={${frame}}>`]);
   const question = readFileSync('src/components/Question.tsx', 'utf8');
   writeFileSync('src/components/Question.tsx', question.replace('<Modal transparent', '<Modal transparent').replace(/<View style=\{(\[?styles\.shade[^\n]*?)\}>/, (_all, style) => `<View style={[${style}, ${frame}]}>`));
