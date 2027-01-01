@@ -6,7 +6,7 @@ import type { SupabaseContext } from '@supabase/server';
 import type { Database, Tables } from '../../../src/types/database.ts';
 import { dayText, schoolClock, schoolToday, weekday } from '../_shared/dates.ts';
 import { describeDay } from '../_shared/describe.ts';
-import { isDailyRecordDue, isQuiet, isTooLate, type MessageData, NO_PHONE, NOT_DELIVERED, reviewNotice } from '../_shared/messages.ts';
+import { dayOfDecision, isDailyRecordDue, isQuiet, isTooLate, type MessageData, NO_PHONE, NOT_DELIVERED, reportNotice, reviewNotice } from '../_shared/messages.ts';
 import { SURAH_NAMES } from '../_shared/surah-names.ts';
 import { GONE, isPhone, MOST_IN_ONE_REQUEST, type PushMessage, type PushService } from './push.ts';
 
@@ -77,7 +77,7 @@ export async function queueDailyRecords({ server, now }: Run): Promise<number> {
 
 // 2. Send what is due -------------------------------------------------------------
 
-/** What one person gets at once. For an admin, that is every absence notice that is due, in one. */
+/** What one person gets at once. For an admin, that is every absence that was marked, in one, and every one that was reported, in another. */
 type Notice = { profile_id: string; ids: number[]; urgent: boolean; title: string; body: string; data: MessageData };
 
 export async function sendDue(run: Run): Promise<number> {
@@ -99,13 +99,13 @@ export async function sendDue(run: Run): Promise<number> {
   const isAdmin = new Set(admins.map(({ profile_id }) => profile_id));
   const today = schoolToday(settings.time_zone, now);
   const [late, inTime] = split(claimed, (message) => isTooLate(message, today));
-  const [theirs, notTheirs] = split(inTime, (message) => (message.kind === 'absence_review' ? isAdmin.has(message.profile_id) : isParent.has(link(message))));
+  const [theirs, notTheirs] = split(inTime, (message) => (isForAdmins(message) ? isAdmin.has(message.profile_id) : isParent.has(link(message))));
   await neverSend(server, late, 'too_late');
   await neverSend(server, notTheirs, 'not_theirs');
 
   const phonesOf = groupBy(phones.filter(({ token }) => isPhone(token)), ({ profile_id }) => profile_id);
   const names = new Map(students.map(({ id, full_name }) => [id, full_name]));
-  const notices = toNotices(theirs, names).sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const notices = toNotices(theirs, names, today, await lastDays(server, theirs)).sort((a, b) => Number(b.urgent) - Number(a.urgent));
   const pushes = notices.flatMap((notice) =>
     (phonesOf.get(notice.profile_id) ?? []).map(({ token }) => ({
       notice,
@@ -123,12 +123,7 @@ export async function sendDue(run: Run): Promise<number> {
     // the message is sent a second time.
     for (const { notice } of accepted) reached.add(notice);
     await markSent(server, [...new Set(accepted.map(({ notice }) => notice))].flatMap(({ ids }) => ids));
-    if (accepted.length > 0) {
-      const { error } = await server
-        .from('push_tickets')
-        .upsert(accepted.map(({ notice, token, id }) => ({ id, token, profile_id: notice.profile_id, message_id: notice.ids[0] })), { ignoreDuplicates: true });
-      if (error) console.error('send-messages: tickets:', codeOf(error)); // the messages did go out
-    }
+    await saveTickets(server, accepted.map(({ notice, token, id }) => ({ id, token, profile_id: notice.profile_id, message_id: notice.ids[0] })));
     for (const { notice, message, outcome } of outcomes) {
       if (outcome.status === 'gone') await forgetPhone(server, message.to, now);
       if (outcome.status === 'failed') problems.set(notice, outcome.why);
@@ -156,23 +151,38 @@ async function claimAll(server: Server): Promise<Message[]> {
   }
 }
 
-function toNotices(messages: readonly Message[], names: ReadonlyMap<string, string>): Notice[] {
-  const [reviews, toParents] = split(messages, ({ kind }) => kind === 'absence_review');
-  return [
-    ...[...groupBy(reviews, ({ profile_id }) => profile_id)].map(([profile_id, ofAdmin]) => ({
+const isForAdmins = ({ kind }: Message) => kind === 'absence_review' || kind === 'absence_report';
+
+/** The last day of each report that a message to a parent is about. Nothing else of a report is read here, above all not the reason. */
+async function lastDays(server: Server, messages: readonly Message[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  const reports = messages.flatMap(({ kind, report_id }) => (kind === 'absence_decision' && report_id !== null ? [report_id] : []));
+  await inParts(reports, async (ids) => {
+    for (const { id, last_day } of must(await server.from('absence_reports').select('id, last_day').in('id', ids)) ?? []) found.set(id, last_day);
+  });
+  return found;
+}
+
+function toNotices(messages: readonly Message[], names: ReadonlyMap<string, string>, today: string, lastDay: ReadonlyMap<string, string>): Notice[] {
+  const [forAdmins, toParents] = split(messages, isForAdmins);
+  const inOne = (kind: Message['kind'], words: typeof reviewNotice, open: 'attendance' | 'reports'): Notice[] =>
+    [...groupBy(forAdmins.filter((message) => message.kind === kind), ({ profile_id }) => profile_id)].map(([profile_id, ofAdmin]) => ({
       profile_id,
       ids: ofAdmin.map(({ id }) => id),
       urgent: true,
-      ...reviewNotice(ofAdmin.map(({ student_id }) => names.get(student_id) ?? '')),
-      data: { message: ofAdmin[0].id, open: 'attendance' as const },
-    })),
-    ...toParents.map(({ id, profile_id, student_id, day, kind, title, body }) => ({
+      ...words(ofAdmin.map(({ student_id }) => names.get(student_id) ?? '')),
+      data: { message: ofAdmin[0].id, open },
+    }));
+  return [
+    ...inOne('absence_review', reviewNotice, 'attendance'),
+    ...inOne('absence_report', reportNotice, 'reports'),
+    ...toParents.map(({ id, profile_id, student_id, day, report_id, kind, title, body }) => ({
       profile_id,
       ids: [id],
       urgent: kind !== 'daily_record',
       title,
       body,
-      data: { message: id, open: 'day' as const, child: student_id, day },
+      data: { message: id, open: 'day' as const, child: student_id, day: day ?? dayOfDecision(lastDay.get(report_id ?? '') ?? today, today) },
     })),
   ];
 }
@@ -188,6 +198,23 @@ async function markSent(server: Server, ids: readonly number[]): Promise<void> {
     if (error) must(await mark()); // once more, because otherwise all of these are sent again
   });
 }
+
+type Ticket = { id: string; token: string; profile_id: string; message_id: number };
+
+/**
+ * A message can be gone by now, because a parent took the report back or an admin was first. The database then refuses
+ * all the tickets of the request, and nobody would hear that one of the others was not delivered. So they are saved one
+ * by one. Nothing is thrown, because the messages did go out.
+ */
+async function saveTickets(server: Server, tickets: readonly Ticket[]): Promise<void> {
+  if (tickets.length === 0) return;
+  const save = (some: Ticket[]) => server.from('push_tickets').upsert(some, { ignoreDuplicates: true });
+  const { error } = await save([...tickets]);
+  if (!error) return;
+  const errors = codeOf(error) === MESSAGE_GONE ? (await Promise.all(tickets.map((ticket) => save([ticket])))).map((answer) => answer.error) : [error];
+  for (const one of errors) if (one && codeOf(one) !== MESSAGE_GONE) console.error('send-messages: tickets:', codeOf(one));
+}
+const MESSAGE_GONE = '23503'; // foreign_key_violation
 
 const neverSend = (server: Server, messages: readonly Message[], why: string) =>
   inParts(messages.map(({ id }) => id), async (ids) => must(await server.from('messages').update({ send_after: 'infinity', last_error: why }).in('id', ids)));

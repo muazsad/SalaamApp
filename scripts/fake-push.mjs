@@ -109,7 +109,7 @@ const escape = (text) => String(text).replace(/[&<>"]/g, (letter) => `&#${letter
 
 /** Where a tap on the message leads, as in features/messages/open.ts. */
 const pathOf = ({ open, child, day, message }) =>
-  open === 'day' ? `/parent/record?child=${child}&day=${day}&message=${message}` : `/staff/students?message=${message}`;
+  open === 'day' ? `/parent/record?child=${child}&day=${day}&message=${message}` : `/staff/${open === 'reports' ? 'summary' : 'students'}?message=${message}`;
 
 /** Where the app runs for whoever looks at the page: in Expo Go on a phone, and in the browser on a computer. */
 function appFor({ host = 'localhost', 'user-agent': browser = '' }) {

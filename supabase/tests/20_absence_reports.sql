@@ -118,7 +118,7 @@ select is(pg_temp.decide('admin', 'dawuds', 'waiting', 'excused'), 'fine', 'afte
 select pg_temp.be_owner();
 select is(concat_ws(', ', pg_temp.marked('dawud'), pg_temp.marked('dawud', 1), pg_temp.marked('dawud', 2), pg_temp.marked('dawud', 3)),
   'excused by Test Admin, excused by Test Admin, late by Test Teacher B, absent by Test Teacher B', 'the absences of those days become excused, and nothing else');
-select is((select count(*) from public.messages where student_id = pg_temp.id('dawud')), 0::bigint, 'and nobody is alerted');
+select is((select count(*) from public.messages where student_id = pg_temp.id('dawud') and kind <> 'absence_decision'), 0::bigint, 'and nobody is alerted');
 
 -- A day on which the student does not come
 select is(pg_temp.report('other_parent', 'maryams', 'maryam', 0, 0), 'fine', 'a third child');

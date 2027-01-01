@@ -4,21 +4,26 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import '../../../jest.app';
 import { Linking } from 'react-native';
 
+import * as reports from '@/features/absences/api';
 import * as auth from '@/features/auth/api';
 import type { Me } from '@/features/auth/rules';
 import * as children from '@/features/children/api';
 import * as lessons from '@/features/recitations/api';
 import * as students from '@/features/students/api';
+import * as summary from '@/features/summary/api';
 import { queryClient } from '@/lib/query';
 
 import * as api from './api';
 import type { Permission, Phone } from './phone';
 
+jest.mock('@/features/absences/api');
 jest.mock('@/features/auth/api');
 jest.mock('@/features/children/api');
 jest.mock('@/features/grades/api');
 jest.mock('@/features/recitations/api');
 jest.mock('@/features/students/api');
+jest.mock('@/features/summary/api');
+jest.mock('@/features/warnings/api');
 jest.mock('./api');
 
 const YUSUF = '00000000-0000-4000-8000-000000000301';
@@ -91,7 +96,7 @@ afterEach(() => jest.useRealTimers());
 test('a parent is asked once after signing in, and saying yes puts the phone on the list', async () => {
   await open(PARENT);
   await sees(QUESTION);
-  await sees("The app can tell you when your child is absent, and send you each day's record.");
+  await sees("The app can tell you when your child is absent and what the school decides about an absence you report, and send you each day's record.");
   expect(phone.ask).not.toHaveBeenCalled(); // the phone's own question comes after ours
   await press('Turn on messages');
   await waitFor(() => expect(onServer).toEqual([ADDRESS]));
@@ -140,7 +145,7 @@ test('messages that are turned off in the settings take the phone off the list',
 
 test('an admin is asked in their own words, and a teacher is not asked at all', async () => {
   await open(ADMIN);
-  await sees(/tell you when a student is marked absent/);
+  await sees(/tell you when a parent reports an absence, and when a student is marked absent/);
   await screen.unmount();
   queryClient.clear();
   await open(TEACHER, '/account');
@@ -312,6 +317,20 @@ describe('tapping a message', () => {
     await sees('Absent. Not reached, please call');
     await sees('Excused');
     expect(await screen.findByRole('button', { name: 'Correct attendance' })).toBeOnTheScreen();
+  });
+
+  test('about a reported absence brings an admin to the summary, where it is answered', async () => {
+    jest.mocked(summary.getToday).mockResolvedValue({ classes: [], school_break: null });
+    jest.mocked(students.getStudents).mockResolvedValue([{ id: 'd', full_name: 'Yusuf Example', class_id: 'class-1', current_juz: 5, attendance: null, alert: null }]);
+    jest.mocked(reports.getSchoolReports).mockResolvedValue([
+      { id: 'fever', student_id: 'd', first_day: '2027-01-11', last_day: '2027-01-11', reason: 'Fever', status: 'waiting', reported_by: 'Amina Example' },
+    ]);
+    await open(ADMIN);
+    await sees("Today's class");
+    await act(async () => tap({ open: 'reports', message: 1 }));
+    await lands('/staff/summary');
+    await sees('Reported by parents');
+    await sees(/Fever\. Waiting for your answer/);
   });
 
   test('that makes no sense opens nothing', async () => {

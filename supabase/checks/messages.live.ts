@@ -6,12 +6,13 @@
 // The database's own clock cannot be moved, so `later()` makes the queue older instead.
 import { createClient } from '@supabase/supabase-js';
 
+import { decideAbsence, reportAbsence, takeBackAbsence } from '@/features/absences/api';
 import { saveAttendance } from '@/features/attendance/api';
 import type { AttendanceStatus } from '@/features/attendance/status';
 import { deletePhone, savePhone } from '@/features/messages/api';
 import { getEveryone } from '@/features/people/api';
 import { getStudents } from '@/features/students/api';
-import { schoolToday } from '@/lib/dates';
+import { addDays, dayText, schoolToday } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 
@@ -38,6 +39,7 @@ const [MOTHER, FATHER, PARENT_3] = [person(1), person(2), person(3)];
 const [YUSUF, AISHA, IBRAHIM, IDRIS, SAFIYA] = [student(1), student(2), student(3), student(11), student(12)];
 const today = schoolToday('America/New_York');
 const WEDNESDAY = '2027-01-06';
+const REASON = 'Chickenpox'; // of every report that is made here
 const at = (time: string) => new Date(time);
 
 // The stand-in ------------------------------------------------------------------
@@ -106,6 +108,7 @@ beforeAll(async () => {
   globalThis.fetch = realFetch;
   [settings] = await asServer<Record<string, unknown>[]>('/rest/v1/school_settings');
   jest.spyOn(console, 'error').mockImplementation(() => {});
+  await asServer('/rest/v1/messages?id=gte.0', 'DELETE'); // about an absence that is reported in the made-up school
 });
 afterAll(async () => {
   await stopWatching();
@@ -126,6 +129,7 @@ afterEach(async () => {
   // Back to the made-up school.
   await asServer(`/rest/v1/attendance?day=gte.${today}`, 'DELETE');
   await asServer(`/rest/v1/recitations?day=gte.${today}`, 'DELETE');
+  await asServer(`/rest/v1/absence_reports?reason=eq.${REASON}`, 'DELETE');
   await asServer('/rest/v1/messages?id=gte.0', 'DELETE');
   await asServer('/rest/v1/push_tickets?id=neq.none', 'DELETE');
   await asServer('/rest/v1/push_tokens?token=neq.none', 'DELETE');
@@ -137,15 +141,18 @@ afterEach(async () => {
   for (const message of messages) {
     expect(JSON.stringify({ ...message, data: { ...message.data, message: null }, collapseId: null, tag: null, at: null })).not.toContain(String(COUNT));
     const owner = owners.get(message.to);
-    if (owner === ADMIN) continue;
+    if (owner === ADMIN || owner === MARYAM) continue;
     const own = links.filter(({ profile_id }) => profile_id === owner).map(({ student_id }) => student_id);
     const others = students.filter(({ id }) => !own.includes(id)).flatMap(({ id, full_name }) => [id, full_name]);
     for (const other of others) expect(JSON.stringify(message)).not.toContain(other);
   }
+  // Nobody can read on a locked phone why a child was away.
+  expect(JSON.stringify(messages)).not.toContain(REASON);
   // No name and no phone was written to the log.
   const log = JSON.stringify(jest.mocked(console.error).mock.calls);
   for (const { full_name } of students) expect(log).not.toContain(full_name);
   expect(log).not.toContain('PushToken');
+  expect(log).not.toContain(REASON);
 });
 
 const PHONES = { admin: phone('admin'), mother: phone('mother'), father: phone('father'), tablet: phone('father-tablet'), kareem: phone('kareem'), parent3: phone('parent3') };
@@ -156,6 +163,7 @@ const owned: [string, string][] = [
   [PHONES.tablet, FATHER],
   [PHONES.kareem, KAREEM],
   [PHONES.parent3, PARENT_3],
+  [phone('second-admin'), MARYAM], // while she is an admin
 ];
 
 describe('an absence today', () => {
@@ -550,6 +558,206 @@ describe('when something breaks', () => {
     const result = await runSender({ server: broken, push: expoPush({ address: FAKE }), now: new Date() });
     expect(result.failed).toEqual(['queued']);
     expect(await titlesOn(PHONES.mother)).toEqual(['Yusuf Example is absent today']);
+  });
+});
+
+describe('a reported absence', () => {
+  const ADMIN_2 = MARYAM; // for these tests only
+  const PHONE_2 = phone('second-admin');
+  const report = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`;
+  const as = async (who: 'parent01' | 'parent02' | 'kareem' | 'admin' | 'maryam', act: () => Promise<unknown>) => {
+    await signIn(`${who}@example.com`);
+    await act();
+  };
+  /** Yusuf's mother reports it, for days that count from today. */
+  const reports = (n = 1, first = 0, last = first, child = YUSUF) =>
+    as('parent01', () => reportAbsence(report(n), child, { first_day: addDays(today, first), last_day: addDays(today, last), reason: REASON }));
+  const decides = (seen: 'waiting' | 'excused' | 'not_excused', to: 'excused' | 'not_excused', n = 1) => as('admin', () => decideAbsence(report(n), seen, to));
+  const [EXCUSED, NOT_EXCUSED] = ['Yusuf Example: absence excused', 'Yusuf Example: absence not excused'];
+  const REPORTED = 'Absence reported for Yusuf Example';
+
+  beforeEach(async () => {
+    sql(`update public.staff set is_admin = true where profile_id = '${ADMIN_2}'`);
+    await Promise.all([give(ADMIN, 'admin'), give(ADMIN_2, 'second-admin'), give(MOTHER, 'mother'), give(FATHER, 'father')]);
+  });
+  afterEach(() => void sql(`update public.staff set is_admin = false where profile_id = '${ADMIN_2}'`));
+
+  test('every admin hears after two minutes, and a tap leads to the summary', async () => {
+    await reports();
+    later(1.9);
+    await run();
+    expect(await received()).toEqual([]);
+    later(0.2);
+    await Promise.all([run(), run(), run(), run(), run()]); // five senders at once
+    const notices = await received();
+    expect(notices.map(({ to }) => to).sort()).toEqual([PHONES.admin, PHONE_2].sort());
+    for (const notice of notices) {
+      expect(notice).toMatchObject({ title: REPORTED, body: 'Open the app to see the days and to answer.', priority: 'high' });
+      expect(notice.data).toEqual({ message: expect.any(Number), open: 'reports' });
+    }
+  });
+
+  test('reports that come close together are one notice, apart from the students who were marked', async () => {
+    await reports(1);
+    await reports(2, 20, 25); // weeks ahead
+    await reports(3, 0, 0, SAFIYA);
+    await as('kareem', () => mark(IBRAHIM, 'absent'));
+    later(2);
+    await run();
+    expect((await received()).filter(({ to }) => to === PHONES.admin).map(({ title, body, data }) => [title, body, data.open]).sort()).toEqual([
+      ['3 absences reported', 'Safiya Example and Yusuf Example. Open the app to see the days and to answer.', 'reports'],
+      ['Ibrahim Example is marked absent', 'If this is wrong, please correct it before parents are told.', 'attendance'],
+    ]);
+  });
+
+  test('sent again after a lost answer it is one report and one notice, and a correction adds none', async () => {
+    await reports();
+    await reports();
+    later(2);
+    await run();
+    await reports(1, 1, 2);
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.admin)).toEqual([REPORTED]);
+  });
+
+  test('taken back or answered in time, no admin is told', async () => {
+    await reports(1);
+    await as('parent02', () => takeBackAbsence(report(1))); // the other parent may
+    await reports(2, 3);
+    await decides('waiting', 'not_excused', 2);
+    later(60);
+    await run();
+    expect((await received()).map(({ to }) => to)).toEqual([PHONES.mother]);
+  });
+
+  test('someone who stops being an admin before it goes out is not told', async () => {
+    await reports();
+    sql(`update public.staff set is_active = false where profile_id = '${ADMIN_2}'`);
+    try {
+      later(2);
+      await run();
+      expect((await received()).map(({ to }) => to)).toEqual([PHONES.admin]);
+    } finally {
+      sql(`update public.staff set is_active = true where profile_id = '${ADMIN_2}'`);
+    }
+  });
+
+  test('the parent who reported it hears the decision with its days, and nobody else does', async () => {
+    await reports(1, 3, 5);
+    await decides('waiting', 'excused');
+    await decides('waiting', 'excused'); // the first answer got lost
+    later(1.9);
+    await run();
+    expect(await received()).toEqual([]);
+    later(0.1);
+    await Promise.all([run(), run(), run(), run(), run()]);
+    const messages = await received();
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ to: PHONES.mother, title: EXCUSED, body: `${dayText(addDays(today, 3))} to ${dayText(addDays(today, 5))}.` });
+    expect(messages[0].data).toEqual({ message: expect.any(Number), open: 'day', child: YUSUF, day: today });
+  });
+
+  test('a decision about an absence that is over opens its last day, and is still told a day late', async () => {
+    await reports();
+    await decides('waiting', 'not_excused');
+    later(2);
+    await run(TOMORROW());
+    expect((await received())[0]).toMatchObject({ title: NOT_EXCUSED, body: `${dayText(today)}. If you have a question, please contact the school.`, data: { open: 'day', day: today } });
+  });
+
+  test('a changed decision takes the place of the old one, and the last one is the one that stands', async () => {
+    await reports();
+    await decides('waiting', 'not_excused');
+    await decides('not_excused', 'excused'); // a slip that was undone in time
+    later(2);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([EXCUSED]);
+    await decides('excused', 'not_excused');
+    await run();
+    expect(await titlesOn(PHONES.mother)).toHaveLength(1);
+    later(2);
+    await run();
+    later(60);
+    await run();
+    const messages = (await received()).filter(({ to }) => to === PHONES.mother);
+    expect(messages.map(({ title }) => title)).toEqual([EXCUSED, NOT_EXCUSED]);
+    expect(new Set(messages.map(({ collapseId }) => collapseId)).size).toBe(1); // on the phone the second replaces the first
+  });
+
+  /** Something that someone does while the messages are on their way to Expo. */
+  const meanwhile = (act: () => Promise<unknown>): PushService => {
+    const push = expoPush({ address: FAKE });
+    return {
+      ...push,
+      send: async (messages) => {
+        const outcomes = await push.send(messages);
+        await act();
+        return outcomes;
+      },
+    };
+  };
+
+  test('changed while the old decision is being sent, the new one still goes out, and the old one never again', async () => {
+    await reports();
+    await decides('waiting', 'excused');
+    later(2);
+    await run(undefined, meanwhile(() => decides('excused', 'not_excused')));
+    later(2);
+    await run();
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([EXCUSED, NOT_EXCUSED]);
+  });
+
+  test('changed after the push service failed, only the new decision is sent', async () => {
+    await reports();
+    await decides('waiting', 'excused');
+    later(2);
+    await behave({ mode: 'busy' });
+    await run();
+    await behave({ mode: 'normal' });
+    await decides('excused', 'not_excused');
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([NOT_EXCUSED]);
+  });
+
+  test('a phone that is off for a while is told when there is one again', async () => {
+    await asServer(`/rest/v1/push_tokens?profile_id=eq.${MOTHER}`, 'DELETE');
+    await reports();
+    await decides('waiting', 'excused');
+    later(2);
+    await run();
+    expect(await queue('&kind=eq.absence_decision')).toMatchObject([{ sent_at: null, last_error: 'no_phone' }]);
+    await give(MOTHER, 'mother');
+    later(10);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([EXCUSED]);
+  });
+
+  test('taken back while its notice is being sent, an alert in the same request is still followed up', async () => {
+    await as('kareem', () => mark(IBRAHIM, 'absent'));
+    await give(PARENT_3, 'parent3');
+    later(58);
+    await reports();
+    later(2);
+    await behave({ receipts: { [PHONES.parent3]: 'DeviceNotRegistered' } });
+    await run(undefined, meanwhile(() => as('parent01', () => takeBackAbsence(report(1)))));
+    expect(await titlesOn(PHONES.admin)).toContain(REPORTED);
+    expect((await queue(`&profile_id=eq.${PARENT_3}`))[0].last_error).toBeNull();
+    later(16);
+    await run();
+    expect((await queue(`&profile_id=eq.${PARENT_3}`))[0].last_error).toBe('not_delivered'); // so staff call
+  });
+
+  test('the parent who reported it hears the decision, and not that the child is absent', async () => {
+    await reports();
+    await as('kareem', () => mark(YUSUF, 'absent'));
+    await decides('waiting', 'not_excused');
+    later(60);
+    await run();
+    expect([await titlesOn(PHONES.mother), await titlesOn(PHONES.father)]).toEqual([[NOT_EXCUSED], ['Yusuf Example is absent today']]);
   });
 });
 

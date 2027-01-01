@@ -35,7 +35,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Mushaf | Every student may use a different print from a different publisher. Nothing may depend on one publisher's page layout. |
 | What is recorded | Sabaq: how many lines. Sabaq para: how many pages and which ones. Dhor: which juz and how much of it. The teacher can also count mistakes, but never has to. |
 | What parents see | The result and the teacher's note. Never the number of mistakes. |
-| Messages | One message a day with the day's record, and an alert when a student is absent. Past days are in the app. No signature. |
+| Messages | One message a day with the day's record, and an alert when a student is absent. Admins hear when a parent reports an absence, and that parent when it is decided. The reason is never in a message. Past days are in the app. No signature. |
 | Internet | The classroom Wi-Fi is reliable, so there is no offline mode. |
 | School | Salaam Institute only. The app will not serve other schools. |
 | Database | A new, empty one. Nothing is copied from the website. |
@@ -388,12 +388,44 @@ Give each note its own line, starting with the teacher's display name. Tapping t
 - Recording a recitation never cancels an absence. A slip on the wrong row must not tell a parent that an absent child is at school.
 - A phone can be off or have notifications disabled. This alert does not replace the school's own way of reaching parents about a missing child, and staff see when it was not delivered.
 
+### Reported absences
+
+Section 18 is about the reports themselves. Two messages belong to them. **Neither ever says the reason,** in its title, in its text or in what travels with it, because it can be read on a locked phone. It only says that the app has more.
+
+**To the admins, when a parent reports an absence.**
+
+```
+Title   Absence reported for Yusuf
+Body    Open the app to see the days and to answer.
+```
+
+- It goes to every active admin about two minutes after the report, whatever day the report is for. Reports that are due at the same moment are one notification, with all the names: "3 absences reported".
+- An admin who reports an absence of their own child is not told about it. The other admins are.
+- A report that is taken back or answered before the notice goes out takes the notice with it. One that is corrected to other days adds no second notice: the first says nothing that has changed.
+- A tap opens the summary, where the reports are on top.
+
+**To the parent who reported it, when an admin has decided.**
+
+```
+Title   Yusuf: absence excused
+Body    Monday 4 January to Friday 8 January.
+
+Title   Yusuf: absence not excused
+Body    Monday 4 January. If you have a question, please contact the school.
+```
+
+- It goes out two minutes after the decision, so that an admin can undo a slip. It names the days, because a parent can have reported more than one absence, and never says "today", because a phone can be off until tomorrow.
+- **When the decision is changed,** the parent hears the new one, again after two minutes. If the first has not gone out yet, only the new one does. On the phone the new one takes the place of the old one. The last message is always the decision that stands, also when the decision changes back and forth, or changes while a message is on its way.
+- Only the parent who reported it hears. The other parent sees the decision in the app. An admin who decides about a report of their own hears nothing.
+- When the report is taken back, a message that has not gone out goes with it.
+- A tap opens the child's daily record, where the reports are. When the absence is over, it opens on its last day.
+
 ### How delivery works
 
-The database rules in Appendix A already queue absence alerts and stop duplicates. `send-messages` runs every minute and does three things:
+The database rules in Appendix A already queue absence alerts and stop duplicates. Migration 0017 does the same for reported absences. `send-messages` runs every minute and does three things:
 
 1. **Queue the daily record.** On a school day, once the school's local time has reached the message time, write one message per child and parent. Skip students with nothing recorded, and wait until a student's records have not changed for 15 minutes, so a teacher who is still typing at 5:00 pm does not send half a day. The unique rule on `messages` makes this safe to repeat.
-2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
+2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification, and their `absence_report` messages into another, because they open different screens. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
 3. **Clean up.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone. If none of a parent's phones got the message, set `last_error` to `not_delivered`, so that staff see "Not reached, please call".
 
 Ask for notification permission after the first sign-in, with one sentence on why. If the answer is no, the app still works and the account screen says that messages are off.
@@ -505,14 +537,14 @@ Appendix A is the first migration. In short:
 | `announcements`, `announcement_reads` | What the school told parents, and who has read it (section 19) |
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
 | `courses`, `course_students`, `grades` | School classes, who takes them, and every grade (section 14) |
-| `messages`, `push_tokens`, `push_tickets` | The message queue and parents' phones |
+| `messages`, `push_tokens`, `push_tickets` | The message queue, and the phones of parents and admins |
 | `school_settings` | One row: name, time zone, school days, message time |
 
 Three points that are easy to undo by accident:
 
 - **Mistakes have their own table.** Row rules in Postgres hide whole rows, not columns. If `mistakes` moved into `recitations`, every parent's phone could read it, even with nothing on screen.
 - **Recitations are saved through `save_recitation` and deleted through `delete_recitation`.** The first writes the record, the mistakes, attendance and what is next in one step, with the caller's own rights. The second deletes the record and puts what is next back.
-- **Absence alerts are queued by a database trigger,** so they always match what was saved.
+- **Absence alerts are queued by a database trigger,** so they always match what was saved. So are the messages about reported absences.
 
 Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless at this size.
 
@@ -681,6 +713,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - Deleting a teacher's or parent's login keeps the students' records.
 - School grades: everything under "Who may do what" in section 14, also for someone who asks the database without the app.
 - Early warnings: each warning on the day before it is due and on the day itself, with a break, a day off and a booked test in between. Nobody but an active admin gets an answer.
+- Reported absences: a notice for every active admin but the one who reported it, and one for the reporting parent about the decision that stands. None holds the reason. Sending a report or a decision twice adds none.
 
 **Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The right day on a phone whose own date is wrong. The daily message on the day the clocks change.
 
@@ -952,6 +985,7 @@ Without schedules, both screens are as before.
 - A student who is marked as present or late stays so, whatever the report says, and the admin sees that.
 - A decision can be changed in the same place. Attendance that is excused already stays, and can be corrected as always.
 - When two admins decide at once, the first decision counts, and the second admin is told.
+- Every admin gets a message about a new report, and the parent who reported it gets one about the decision, without the reason (section 5).
 
 ### A teacher
 
@@ -964,7 +998,10 @@ Without schedules, both screens are as before.
 
 ### Choices that are not Muaz's yet
 
-- Nobody gets a message about a report or a decision. An admin sees it on the summary, a parent under the daily record.
+- Both messages go out at any hour, also at night. A phone's own settings can keep it quiet.
+- The message to the parent says "excused" or "not excused", also on a locked phone. It could say only that the school has answered.
+- An admin who was told about a report is not told when the parent takes it back, or when another admin answers it. It is simply gone from the summary, or answered there.
+- The other parent of the child gets no message about the decision.
 - The reason is read by the admins, the teachers of the class and both parents, because a teacher has to know why a student is away. It can say something about a child's health, so nobody else can read it, and it is deleted together with the student.
 - Days that have gone by cannot be reported. Parents can write to the school about those.
 - An admin gives no reason for "Not excused".
@@ -1623,6 +1660,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0015_absence_reports.sql` is for section 18. Everyone who may see a student reads `absence_reports`. Only three functions write it: `report_absence` and `take_back_absence` for a parent of the student, and `decide_absence` for an admin. It also changes `claim_due_messages`, so that the alert of the parent who reported the absence waits while the report is there. `messages.after_correction` marks the ones that do not wait.
 
 `0016_announcements.sql` is for section 19. Only admins can use the table `announcements`. Parents ask with `my_announcements`, which gives an admin who is a parent no more than any other parent, and `read_announcement` notes what they have read.
+
+`0017_report_notices.sql` is for the messages about reported absences in section 5. A trigger on `absence_reports` queues them in `messages`, under two new kinds: `absence_report` for the admins, and `absence_decision` for the parent. They belong to a report and not to a day, so they have a `report_id` and no `day`, and go when the report goes. There is one of each kind for each person and report. A new decision is written over the old one and is sent again.
 
 ---
 

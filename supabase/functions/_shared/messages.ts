@@ -1,7 +1,7 @@
 // The rules of messages, from section 5 of docs/SPEC.md. The app and the Edge Functions both load
 // this file, so it imports nothing.
 
-export type MessageKind = 'daily_record' | 'absence_review' | 'absence' | 'absence_correction';
+export type MessageKind = 'daily_record' | 'absence_review' | 'absence' | 'absence_correction' | 'absence_report' | 'absence_decision';
 
 /** Lets a teacher who is still typing at the message time finish first. */
 export const QUIET_MINUTES = 15;
@@ -20,24 +20,41 @@ export const isDailyRecordDue = ({ school_days, daily_message_at }: Settings, we
 export const isQuiet = (records: readonly { updated_at: string }[], now: Date): boolean =>
   records.every(({ updated_at }) => Date.parse(updated_at) <= now.getTime() - QUIET_MINUTES * 60_000);
 
-/** An absence is only news on the day itself. "Yusuf is absent today" is not true the day after. */
-export const isTooLate = ({ kind, day }: { kind: MessageKind; day: string }, today: string): boolean =>
-  kind !== 'daily_record' && day !== today;
+/**
+ * An absence is only news on the day itself. "Yusuf is absent today" is not true the day after. What is about a
+ * report has no day, and stays true for as long as it is in the queue.
+ */
+export const isTooLate = ({ kind, day }: { kind: MessageKind; day: string | null }, today: string): boolean =>
+  kind !== 'daily_record' && day !== null && day !== today;
+
+/** "Aisha, Musa and Yusuf" */
+function listed(students: readonly string[]): string {
+  const names = [...new Set(students)].sort((a, b) => a.localeCompare(b));
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
 
 /** One notice for an admin, however many students are absent. */
 export function reviewNotice(students: readonly string[]): { title: string; body: string } {
-  const names = [...students].sort((a, b) => a.localeCompare(b));
-  if (names.length === 1) {
-    return { title: `${names[0]} is marked absent`, body: 'If this is wrong, please correct it before parents are told.' };
+  if (students.length === 1) {
+    return { title: `${students[0]} is marked absent`, body: 'If this is wrong, please correct it before parents are told.' };
   }
   return {
-    title: `${names.length} students are marked absent`,
-    body: `${names.slice(0, -1).join(', ')} and ${names.at(-1)}. If one is wrong, please correct it before parents are told.`,
+    title: `${students.length} students are marked absent`,
+    body: `${listed(students)}. If one is wrong, please correct it before parents are told.`,
   };
 }
 
+/** One notice for an admin, however many absences parents reported. A student can be there twice. It never says why. */
+export function reportNotice(students: readonly string[]): { title: string; body: string } {
+  if (students.length === 1) return { title: `Absence reported for ${students[0]}`, body: 'Open the app to see the days and to answer.' };
+  return { title: `${students.length} absences reported`, body: `${listed(students)}. Open the app to see the days and to answer.` };
+}
+
+/** The day on which the daily record opens for a parent whose report was decided: today, or its last day when it is over. */
+export const dayOfDecision = (last_day: string, today: string): string => (last_day < today ? last_day : today);
+
 /** Travels with a message, and says what a tap on it opens. It holds no names. */
-export type MessageData = { message: number } & ({ open: 'day'; child: string; day: string } | { open: 'attendance' });
+export type MessageData = { message: number } & ({ open: 'day'; child: string; day: string } | { open: 'attendance' } | { open: 'reports' });
 
 // How the alert to parents went -------------------------------------------------
 
