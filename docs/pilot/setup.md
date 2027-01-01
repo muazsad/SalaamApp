@@ -195,7 +195,7 @@ npx supabase db query --remote=$REF --read-only -f supabase/real/check.sql
 rm .env.admin.local
 ```
 
-**Undo, such as after a wrong email:** this takes the admin and the school's name away again, so that you can run the script once more. It refuses as soon as there is a class, a student or a second person. **Tried.**
+**Undo, such as after a wrong email:** this takes the admin and the school's name away again, so that you can run the script once more. It refuses as soon as there is a second person, or anything else in the school, such as a class or a break. **Tried.**
 
 ```sh
 npx supabase db query --remote=$REF -f supabase/real/remove-first-admin.sql
@@ -240,14 +240,14 @@ git pull && npm ci && npx supabase db push --remote=$REF && npx supabase functio
 
 Then make and publish the website as above.
 
-**Undo:** `npx vercel rollback` goes back to the version before. To take the site away, delete the project in the Vercel dashboard. The records are not in it.
+**Undo. Not tried:** in the Vercel dashboard, open the project and choose **Instant Rollback** on the production tile. On the free plan that goes one version back. From then on a new version does not go live by itself: after you publish it, choose **Manage** on the same tile, pick the new one, and **Confirm**. To take the site away, delete the project in the Vercel dashboard. The records are not in it.
 
 ## 8. The admin signs in, and sets the school
 
 1. Open the site on a phone. Type the email, and tap **Send me a code**.
 2. The code comes from the new email account. Look in the spam folder the first time.
 3. Open **Manage**, then **School**. Set the name, the **School days**, and **The school starts at**.
-4. Set **Minutes before parents are told of an absence** to **2**. *Only while there are no messages to phones:* the class list then soon says "Not reached, please call" next to an absent student, which is true. With 60 it would promise for an hour that parents will be told.
+4. Set **Minutes before parents are told of an absence** to **2**. *Only while there are no messages to phones:* the class list then soon says "Not reached, please call" next to an absent student, which is true. Before any parents are added it says "No parent to alert", and the school calls all the same. With 60 it would promise for an hour that parents will be told.
 5. Tap **Save the settings**.
 
 **Undo:** change it there again.
@@ -377,7 +377,19 @@ npx supabase db query --remote=$REF "revoke usage on schema public from public, 
 npx supabase db query --remote=$REF "grant usage on schema public to public, anon, authenticated"
 ```
 
-For **one person,** an admin does it in the app instead: **Manage, People,** the person, and then **Remove this login**, or for a teacher **Change the teaching** and "Works at the school now".
+**Only you can do this,** because it takes the Supabase login. If you cannot be reached, the school has the next part, and the book. If that is not enough, invite a second person to the Supabase organization. That person can then read every record too, so the school should agree to it.
+
+## Shut out one person, or a lost phone
+
+An admin does this in the app, without you. For the phone of an admin, the other admin does it. **Tried.**
+
+1. **Manage**, **People**, the person, **Remove this login**, and **Remove the login**. From that moment the phone gets nothing any more, and it stays that way.
+2. The person changes the password of their email, or signs the lost phone out of it. The codes go there, so whoever has the phone could ask for a new one.
+3. For someone who should come back: **Add a teacher** or **Add a parent**, with the same email, and choose the classes or children again. On the new phone they type the email, tap **Send me a code**, and are in.
+
+**What it costs:** the lessons stay, but the teacher's name goes from the ones that they recorded until then. The app says so before it removes the login.
+
+**Not for a lost phone: "Works at the school now".** That is for a teacher who leaves, and it keeps the name. The phone sees nothing while it is off, but it stays signed in: when you switch it on again, the lost phone is back as well.
 
 ---
 
@@ -415,4 +427,5 @@ Official pages, read on January 1, 2027. Some were copies saved in the days befo
 | Gmail: 500 emails a day | [Google, sending limits](https://support.google.com/mail/answer/22839) (copy of December 19) |
 | App passwords need 2-Step Verification, and end when the password changes | [Google, app passwords](https://support.google.com/accounts/answer/185833) (copy of December 23). Google calls them "not recommended" for most uses, which is one more reason for an account of its own. |
 | Resend: 100 emails a day for free | [Resend, limits](https://www.resend.com/docs/knowledge-base/account-quotas-and-limits) (copy of October 28) |
+| Going back to an earlier version of the website | [Vercel, Instant Rollback](https://vercel.com/docs/instant-rollback) |
 | Free plan only for "personal or non-commercial use" | [Vercel, terms](https://vercel.com/terms), section 4 (copy of December 31) |

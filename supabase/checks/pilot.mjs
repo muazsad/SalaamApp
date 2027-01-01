@@ -1,5 +1,5 @@
 // Checks the commands that docs/pilot gives for the school's own database, on the local one: the look at the set-up, the
-// records for the book, closing the app, and a backup that is put back. Run it with `npm run pilot:test` after
+// records for the book, closing the app, a lost phone, and a backup that is put back. Run it with `npm run pilot:test` after
 // `npx supabase db reset`. It starts the local database again, and puts back what was there.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -38,7 +38,7 @@ test('the look at the set-up finds made-up data, and nothing else, in the made-u
   const answer = look();
   assert.match(answer, /NO +│ There is no made-up data/);
   assert.equal(answer.match(/│ NO /g).length, 1, answer);
-  assert.equal(answer.match(/│ yes /g).length, 6, answer);
+  assert.equal(answer.match(/│ yes /g).length, 5, answer);
   assert.match(answer, /Messages to phones +│ off/);
 });
 
@@ -83,6 +83,33 @@ test('closing the app stops everyone at once, the records can still be read, and
   assert.equal((await students()).status, 200);
   const sorted = (rights) => rights.trim().replace(/[{}]/g, '').split(',').sort();
   assert.deepEqual(sorted(psql("select nspacl from pg_namespace where nspname = 'public'")), sorted(before));
+});
+
+test('the phone of someone who was removed and added again stays out, and the new phone is in', async () => {
+  const admin = (await signIn('admin@example.com')).answer.body.access_token;
+  const lost = (await signIn('maryam@example.com')).answer.body;
+  const students = (token) => ask('/rest/v1/students?select=id&order=id', undefined, token);
+  const before = (await students(lost.access_token)).body;
+  assert.ok(before.length > 0);
+  const lessons = psql('select count(*) from public.recitations');
+  const people = (body) => ask('/functions/v1/manage-people', body, admin);
+
+  const maryam = psql("select id from public.profiles where email = 'maryam@example.com'").trim();
+  const class_ids = psql(`select class_id from public.class_teachers where teacher_id = '${maryam}'`).trim().split('\n');
+  assert.equal((await people({ action: 'remove', person_id: maryam })).status, 200);
+  const isOut = async () => {
+    assert.deepEqual((await students(lost.access_token)).body, []);
+    assert.equal((await ask('/auth/v1/token?grant_type=refresh_token', { refresh_token: lost.refresh_token })).status, 400);
+  };
+  await isOut();
+
+  const details = { full_name: 'Maryam Example', email: 'maryam@example.com', phone: null };
+  assert.equal((await people({ action: 'add', details, staff: { display_name: 'Ustadha Maryam', is_admin: false, class_ids }, child_ids: [] })).status, 200);
+  await isOut();
+  const { answer } = await signIn('maryam@example.com');
+  assert.deepEqual((await students(answer.body.access_token)).body, before);
+  await isOut();
+  assert.equal(psql('select count(*) from public.recitations'), lessons);
 });
 
 test('a backup that is put back has everything, and people can sign in', async () => {

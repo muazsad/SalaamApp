@@ -1335,7 +1335,7 @@ Nothing on a screen, and nothing in the database. Five things are run on Muaz's 
 | The web version for the school's own database | `npm run real-site:build` | It refuses the test database, the old website's, a secret key, and a project in which strangers can make an account. It publishes nothing. The site stays out of search engines and out of other people's pages. |
 | The sign-in settings of that database | `supabase/real/supabase/config.jsonc` | Only what has to be different from a new project. The file for the local database is never sent there. |
 | A look at whether the set-up is right | `supabase/real/check.sql` | It only reads, and shows no names but the school's. |
-| Taking a wrongly typed first admin away again | `supabase/real/remove-first-admin.sql` | It refuses as soon as there is a class, a student or a second person. |
+| Taking a wrongly typed first admin away again | `supabase/real/remove-first-admin.sql` | It refuses as soon as there is a second person, or anything in any other table. |
 | **The records on paper** | `npm run records` | Below |
 
 **The records on paper.** In the app, somebody can read one student and one week at a time. When the school has to go on in the book, that is too slow, and it does not work at all when the app is closed. So Muaz can print them, for the days he chooses:
@@ -1343,6 +1343,8 @@ Nothing on a screen, and nothing in the database. Five things are run on Muaz's 
 - For each class, where each student is: the printed Quran, the juz, and what is next. Then a table for every school day, with the attendance, each part of the lesson with its result, and the notes to parents.
 - **Never how many mistakes were counted,** because parents see the book, and **never why a student was away.** School grades are not in it either: the online school has them.
 - It only reads. It needs the secret key, as making the first admin does, and the key goes the same way: in a file that git ignores, deleted afterwards. So does the page, because every student's name is in it.
+
+**A lost phone.** An admin removes the login and adds the person again with the same email. Switching off "Works at the school now" is not enough: the phone stays signed in, and is back when the teacher is switched on again. The price is the teacher's name on the lessons recorded until then.
 
 **Closing the app at once.** When somebody can see what they should not, one command takes the right to use the database away from everyone who comes through the API. Nobody gets or changes anything from that moment, also on a phone that is signed in. The records stay, and can still be printed. A second command gives it back. Both are in `docs/pilot/setup.md`.
 
@@ -1359,8 +1361,9 @@ Nothing on a screen, and nothing in the database. Five things are run on Muaz's 
 - The browser first, and one class. The teacher and an admin in the first week, parents from the second.
 - 10 clean days in a row, and at most one slip on a clean day.
 - Who decides to go back to paper: a teacher for their own class and that day, a named person at the school for everyone. When somebody sees a child who is not theirs, the app is closed first and the reason is looked for afterwards.
-- During the trial the wait before parents are told of an absence is set to 2 minutes, so that staff soon read "Not reached, please call". It goes back to 60 before messages are turned on.
+- During the trial the wait before parents are told of an absence is set to 2 minutes, so that staff soon read "Not reached, please call", or "No parent to alert" before any parents are added. It goes back to 60 before messages are turned on.
 - A new Gmail account, used for nothing else, sends the codes until the school has an address of its own on the web.
+- Only Muaz can close the app for everyone. When he cannot be reached, an admin removes the login of whoever sees too much. A second person with the Supabase login could close it too, and could then read every record.
 - Later, a page in the app on which an admin prints the records, so that nobody needs Muaz for it.
 
 ---

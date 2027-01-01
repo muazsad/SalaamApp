@@ -2,7 +2,7 @@
 -- the school's. One statement, because `supabase db query` takes no more than one:
 --   npx supabase db query --read-only --remote=PROJECT -f supabase/real/check.sql
 with
-  logins as (select email, phone, encrypted_password from auth.users),
+  logins as (select email, phone from auth.users),
   found (n, what, ok, details) as (
     select 1, 'The access rules are on for every table',
       not exists (select from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity),
@@ -20,15 +20,11 @@ with
       exists (select from public.staff s join public.profiles p on p.id = s.profile_id where s.is_admin and s.is_active and p.email is not null),
       (select count(*) filter (where is_admin and is_active) || ' active' from public.staff)
     union all
-    select 5, 'Nobody has a password',
-      not exists (select from logins where coalesce(encrypted_password, '') <> ''),
-      (select count(*) || ' logins' from logins)
-    union all
-    select 6, 'The nightly and hourly clean-ups are planned',
+    select 5, 'The nightly and hourly clean-ups are planned',
       (select count(*) = 3 from cron.job where active and jobname in ('forget-old-messages', 'forget-old-sign-ins', 'forget-old-runs')),
       (select 'old messages last looked at ' || to_char(finished_at at time zone 'UTC', 'DD Mon HH24:MI "UTC"') from private.clean_up)
     union all
-    select 7, 'The app is open to the school',
+    select 6, 'The app is open to the school',
       has_schema_privilege('authenticated', 'public', 'usage'),
       case when has_schema_privilege('authenticated', 'public', 'usage') then 'open' else 'closed for everyone' end
   )

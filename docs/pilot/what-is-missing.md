@@ -22,7 +22,7 @@
 |---|---|---|---|
 | 1 | The real database, its sign-in and the website: [setup.md](setup.md) | Muaz | Written, not done. It starts the $25 a month. |
 | 2 | An email account that sends the codes (step 4 there) | The school | Not chosen |
-| 3 | Who sees real records, in writing. Whoever has the Supabase login sees all of them. | The school and Muaz | Not decided |
+| 3 | Who sees real records, in writing. Whoever has the Supabase login sees all of them, and is the only one who can close the app at once. | The school and Muaz | Not decided |
 | 4 | Parents know, and the privacy policy is agreed and can be read, **before the first parent signs in** | The school, and a lawyer | [A draft](../paperwork/README.md). The app says that it is not published yet. |
 | 5 | A person to ask, with a phone number, on all four printed pages | The school | Open |
 | 6 | One teacher tries the test site first, on the phone they will use. Nobody has used the browser version on a real phone for a whole lesson yet. | A teacher | Open |
