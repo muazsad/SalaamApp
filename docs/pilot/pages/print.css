@@ -1,0 +1,50 @@
+/* The printed pages of the pilot kit (section 24 of docs/SPEC.md): black on white, with the app's thread and beads.
+   No page names a size of paper, so that the same file prints on US Letter and on A4. Each has to fit on both: Letter is
+   the shorter one, and A4 the narrower one. */
+@font-face { font-family: "Markazi Text"; font-weight: 700; src: url("fonts/MarkaziText_700Bold.ttf"); }
+@font-face { font-family: "Readex Pro"; font-weight: 400; src: url("fonts/ReadexPro_400Regular.ttf"); }
+@font-face { font-family: "Readex Pro"; font-weight: 600; src: url("fonts/ReadexPro_600SemiBold.ttf"); }
+@page { margin: 13mm 15mm; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 180mm; color: #000; background: #fff; font: 400 9.6pt/1.42 "Readex Pro", system-ui, sans-serif; }
+h1, h2 { font-family: "Markazi Text", Georgia, serif; font-weight: 700; text-align: center; break-after: avoid; }
+h1 { margin: 0; font-size: 27pt; line-height: 1; }
+h2 { margin: 3.6mm 0 1.2mm; font-size: 16pt; line-height: 1.05; }
+p { margin: 1.2mm 0; }
+.lead { margin: 1mm 0 0; text-align: center; }
+b { font-weight: 600; }
+strong { font-weight: 600; }
+.beads { display: block; width: 22mm; margin: 0 auto 1mm; }
+
+/* Steps, as numbered beads on a thread */
+ol { margin: 1.5mm 0 0; padding: 0; list-style: none; counter-reset: step; }
+ol > li { position: relative; min-height: 9.6mm; padding: 0.6mm 0 2mm 10mm; counter-increment: step; break-inside: avoid; }
+ol > li::before { content: counter(step); position: absolute; z-index: 1; left: 0; top: 0; width: 6.6mm; height: 6.6mm; border: 0.5mm solid #000; border-radius: 50%; background: #fff; font-weight: 600; line-height: 5.5mm; text-align: center; }
+ol > li::after { content: ""; position: absolute; left: 3.05mm; top: 0; bottom: 0; min-height: 9.6mm; width: 0.5mm; background: #000; }
+ol > li:last-child { min-height: 0; padding-bottom: 0; }
+ol > li:last-child::after { display: none; }
+ul { margin: 1mm 0; padding: 0; list-style: none; }
+ul > li { position: relative; margin: 0.9mm 0; padding-left: 4.5mm; }
+ul > li::before { content: ""; position: absolute; left: 0.6mm; top: 1.75mm; width: 1.5mm; height: 1.5mm; border-radius: 50%; background: #000; }
+
+.two { display: flex; gap: 9mm; }
+.two > * { flex: 1 1 0; min-width: 0; }
+.three { display: flex; gap: 8mm; }
+.three > * { flex: 1 1 0; min-width: 0; }
+
+/* A line to write on. What belongs there stands under it, small. */
+.gap { display: inline-block; min-width: 46mm; border-bottom: 0.3mm solid #000; color: #444; font-size: 7.4pt; line-height: 1.2; padding: 3.4mm 0 0.4mm; vertical-align: baseline; }
+.short { min-width: 26mm; }
+ol .gap { padding-top: 1.2mm; }
+.ask { margin-top: 3.5mm; padding-top: 2mm; border-top: 0.5mm solid #000; break-inside: avoid; }
+.ask h2 { margin-top: 0; }
+.ask p { text-align: center; }
+.row { display: flex; gap: 6mm; align-items: flex-end; }
+.row > * { flex: 1 1 0; min-width: 0; }
+
+.legend { display: flex; justify-content: space-between; margin: 3mm 0 0; padding: 0; }
+.legend li { font-size: 8.6pt; white-space: nowrap; display: flex; align-items: center; margin: 0; padding: 0; }
+.legend li::before { display: none; }
+.legend svg { flex: none; width: 5mm; height: 5mm; margin-right: 1.4mm; }
+
+.small { font-size: 8pt; }

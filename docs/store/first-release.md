@@ -27,7 +27,7 @@ Somebody who may sign for the school does these. Nobody building the app can agr
 
 | | Step | Costs | Takes |
 |---|---|---|---|
-| A | **Go through the three flows by hand** on one iPhone and one Android phone (section 10 of the spec). Nobody has seen the icon and the opening screen on a real phone yet. | Free | An hour |
+| A | **Go through the three flows by hand** on one iPhone and one Android phone (section 10 of the spec). Nobody has seen the icon and the opening screen on a real phone yet. Look at every screen there, and again before each release: GitHub's tests press through the app in a browser only. Taking the pictures for this kit showed a child's daily record that stopped after the first line on both kinds of phone, which no test had noticed. | Free | An hour |
 | A | **Decide** how reviewers get in, and what the day's message says on a locked phone ([README](README.md), decisions 3 and 4) | $10 a month for the review school | |
 | D | **Open an Expo account for the school,** best with the school's email. Agreeing to its terms is for him or the school. | Free: 15 iPhone and 15 Android builds a month ([source](https://expo.dev/pricing)) | Minutes |
 | G | **First test builds** for TestFlight and a closed test at Google, after the app ID is set. The first TestFlight build for people outside the team goes through a review. | Free | A day |
