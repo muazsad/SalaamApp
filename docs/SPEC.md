@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -44,6 +44,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Lessons and attendance | Muaz tried both on his phone and approved them on 31 December 2026. The lesson screens are connected to the database now. A teacher tries the app on the test site (section 7). |
 | Before the pilot | School grades first, then early warnings with school breaks, the admin's daily summary, fuller attendance, parents reporting an absence, and announcements. |
 | When a juz was last heard | The app works it out from what was recorded. It never asks. Until something is recorded, it shows "Not heard". |
+| School grades | Entered like a lesson: one student, one school class after the other, never a table of all students. Old grades are kept. A grade under 70 is pointed out to admins only. Section 14. |
 
 ### Assumed until someone confirms
 
@@ -72,7 +73,10 @@ Build with these. The last column shows what changes if one is wrong.
 | See mistake counts | No | Own class | Everyone |
 | Record or correct recitations and attendance | No | Own class | Everyone |
 | Set a student's mushaf, current juz and finished juz | No | Own class | Everyone |
-| Add students, parents, teachers and classes | No | No | Yes |
+| See school grades | Own children | Own class | Everyone |
+| Enter school grades, and correct today's | No | Own class | Everyone |
+| See which grades are under 70, as an alert | No | No | Yes |
+| Add students, parents, teachers, classes and school classes | No | No | Yes |
 | Change school settings | No | No | Yes |
 
 - An admin creates every account. There is no public sign-up.
@@ -252,7 +256,7 @@ Turn every row into a test. They were produced by running this logic.
 ```
 Sign in
 ├─ Staff view    Record · Students · Manage (admins only)
-├─ Parent view   Daily record · Progress
+├─ Parent view   Daily record · Progress · Grades
 └─ Account       opened from the header in either view
 ```
 
@@ -303,7 +307,8 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 
 ### Students, and the student page
 
-- A searchable list. Admins see all classes.
+- A searchable list. Admins see all classes, and above the list whose grades are under 70 (section 14).
+- **School grades:** the student's school classes, each with the last grade. Section 14.
 - **Set-up:** lines per page, publisher, current juz, finished juz, forwards or backwards. A new student has no set-up yet, so ask for it first.
 - **History:** a week at a time, laid out like the record book, with the week's total sabaq lines.
 - **Juz:** 30 squares showing finished, current and not yet. Tapping a finished one shows when it was finished and last heard.
@@ -315,6 +320,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 - **Students:** add, move class, mark as left, delete for good. Deleting asks twice, because it removes every record.
 - **People:** add a parent or teacher, link parents to children, remove a login. Each person shows "Messages on" or "No messages yet", so the school can see who still needs help with the app. "Share invitation" opens the phone's share sheet with a ready-written message: the app link and the email to sign in with.
 - **Classes:** add, rename, choose teachers. Adding a second teacher covers an absent one.
+- **School classes:** math, English and so on, and who takes them. Section 14.
 - **School:** name, time zone, school days, message time, how long to wait before telling parents of an absence, study days per year.
 
 ### Daily record (parent home)
@@ -328,6 +334,10 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 ### Progress (parent)
 
 The 30 juz squares, juz test results, the booked test, and sabaq lines for each of the last eight weeks.
+
+### Grades (parent)
+
+The child's school classes, each with the last grade and the ones before it. Section 14.
 
 ### Account
 
@@ -444,7 +454,7 @@ src/
     staff/                record, students, manage
     parent/               daily record, progress
   features/
-    auth/  attendance/  recitations/  students/  people/  messages/  quran/
+    auth/  attendance/  recitations/  students/  people/  messages/  quran/  grades/
                           each has api.ts (the only place that calls Supabase),
                           hooks.ts (TanStack Query), rules and their tests, components/
   components/             Button, Stepper, ResultPicker, Tile, Card, EmptyState, ErrorState
@@ -480,6 +490,7 @@ Appendix A is the first migration. In short:
 | `student_setup`, `finished_juz` | Each student's print, current juz and finished juz |
 | `attendance`, `recitations`, `next_portions` | The daily record and what comes next |
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
+| `courses`, `course_students`, `grades` | School classes, who takes them, and every grade (section 14) |
 | `messages`, `push_tokens`, `push_tickets` | The message queue and parents' phones |
 | `school_settings` | One row: name, time zone, school days, message time |
 
@@ -654,6 +665,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - Two senders running at once never pick up the same message.
 - A phone moves to whoever signed in on it last.
 - Deleting a teacher's or parent's login keeps the students' records.
+- School grades: everything under "Who may do what" in section 14, also for someone who asks the database without the app.
 
 **Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The right day on a phone whose own date is wrong. The daily message on the day the clocks change.
 
@@ -701,7 +713,7 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 
 | Order | Feature | Notes |
 |---|---|---|
-| 1 | School grades | Students' GCVS classes, progress and missing work. A teacher opens one student and enters one class after the other, never a table of all students. |
+| 1 | School grades | Section 14. |
 | 2 | Early warnings | No new sabaq for 7 school days. A finished juz not heard for more than 21. Several Fails in a row. Needs school breaks, so holidays do not count. |
 | 3 | Admin's daily summary | Today's problems, and which teachers still have lessons or attendance to enter. |
 | 4 | Fuller attendance | Arrival times, tardy counts, and separate schedules such as *Full time* and *Quran only*. Until then, make these two separate classes. |
@@ -714,6 +726,83 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 |---|---|---|
 | 7 | Tuition | Paid or unpaid each month. |
 | 8 | Scores and top performers | Only after grades have moved. |
+
+---
+
+## 14. School grades
+
+The students go to an outside online school, GCVS, for math, English, science and so on. Nothing connects it to this app, so a teacher copies the numbers by hand. It works like a lesson: open one student, tap a class, type the grade, save, and the next class opens.
+
+**A school class is not a class.** "Class" in this app is the Quran class that a student belongs to. Math is a "school class" on every screen, and a `course` in the code. A "grade" is always a number from school. The green, yellow and red of a lesson is a "result".
+
+### What is kept
+
+| | |
+|---|---|
+| School class | A name, such as Math. Every student who takes math takes the same one. |
+| Who takes it | Any number of students, from any class. |
+| Grade | One for each student, school class and day, with up to three numbers, and at least one of them: the **grade**, from 0 to 100 with at most one decimal; **percent complete**, a whole number from 0 to 100; and **missing work**, a whole number of pieces from 0 to 999. |
+
+- **Old grades are kept.** A new day is a new grade, and the ones before it never change. That is how a trend shows.
+- **Today's grade can be corrected or deleted,** because a typing mistake is not a trend. Nobody can change or delete one from an earlier day.
+- **A number left empty is not zero.** It means that nothing new was entered, so the last known number still counts, with the day it is from.
+- **The day is the server's.** The app does not send one, and a grade cannot be entered for another day.
+- A student who no longer takes a school class keeps its grades. They show again if the student takes it again.
+
+### Entering grades
+
+- The student page starts with "School grades": the student's school classes in order of name, each with its last grade and the day it is from, and a tick when something was entered today.
+- Tapping one opens the form: the student's name, tabs for the school classes with a tick on the ones done today, and three boxes next to each other, **Grade**, **% complete** and **Missing work**, each with the last number under it. The keypad is open on the grade. Only one of the three is needed.
+- **Save moves on by itself** to the next school class without a grade today, with the keypad open. After the last one it goes back to the student page.
+- A first grade takes four taps, counting the typing of a number as one: student, school class, number, Save. Every next class takes two: number, Save. That is the same as a lesson.
+- Under the form are the earlier grades of that school class, the newest first, each with a bar so that the trend shows.
+- Opening a school class that has a grade today shows that grade, to correct or delete.
+- A list of school classes is only ever about one student. There is no table of all students, and no screen that enters the same class for everyone.
+
+What holds for a lesson holds here:
+
+- If saving fails, everything stays on the screen with "Not saved" and Retry. Each press of Save has a number of its own, which Retry sends again, so a save that arrives twice counts once. It never undoes a newer grade, and never brings back a deleted one.
+- While nothing is entered, the form shows what someone else saves meanwhile. What was entered always stays.
+- The last save wins. Save sends only the boxes that were changed. A box that was not touched stays as it is now, also when someone else has changed it since, and a box that was emptied loses its number. At least one number has to be left. To take away the whole grade, delete it.
+- Leaving with something entered asks first.
+
+### Setting up school classes (admins)
+
+- Manage has a page "School classes": add one, rename one, and choose the students who take it, one by one or a whole class at once.
+- A school class cannot be deleted. Take its students out, and it shows nowhere but here.
+
+### What parents see
+
+A third tab, "Grades", for the chosen child: each school class with the last grade, percent complete, missing work, the day it is from, and the earlier grades. Parents see a grade as soon as it is saved. No message goes out.
+
+### Grades under 70
+
+- An admin sees them at the top of Students: each student whose last grade in a school class is under 70, with the class and the grade. Tapping one opens the student page. It goes away with a grade of 70 or more, when the student no longer takes the class, or when the student leaves the school.
+- It is for admins only. Teachers and parents see the grade itself like any other, with no mark, no colour and no word about the limit. The database answers the question "who is under 70" only for an active admin.
+- The limit stands in one place, the function `low_grades`.
+
+### Who may do what
+
+| | Parent | Teacher | Admin |
+|---|---|---|---|
+| Read the grades of | Own children | Own class | Everyone |
+| See who takes a school class | Own children | Own class | Everyone |
+| Read the names of school classes | Those of their own children | All | All |
+| Enter a grade, and correct or delete today's | No | Own class | Everyone |
+| Add and rename school classes, and choose who takes them | No | No | Yes |
+| Ask who is under 70 | No | No | Yes |
+
+A teacher whose child is in another class sees that child's grades as any parent would, and cannot change them. Grades are only written through `save_grade` and `delete_grade`: nobody can write to the table itself, so nobody can backdate a grade, change an old one, or enter one in another person's name. `save_grade` also refuses a school class that the student does not take now, whoever asks.
+
+### Choices that are not Muaz's yet
+
+Each is the simplest one. Nothing else is built on them.
+
+- The limit of 70 is fixed, not a school setting.
+- An admin sees low grades in the app. No notification goes to a phone.
+- Left out from the website: the weekly table of all students, a note on a grade, the dates and the GCVS code of a school class, expected pace, "no update for 10 days", the fastest drops, and alerts about missing work.
+- Who takes a school class is chosen on the page of that school class only. A new student is added there, once for each.
+- A wrong grade that is only noticed a day later stays in the list. The right one is entered as a new grade.
 
 ---
 
@@ -1388,6 +1477,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | An alert that Expo took but no phone got shows as "Not reached, please call" (migration 0004). | Staff would have read "Parents told" about a parent who had deleted the app. |
 | Lessons are connected to the database now. They were to wait until a teacher had tried them. | Muaz tried lessons and attendance on his phone and approved them on 31 December 2026. A teacher tries the test site instead. |
 | School grades and five more features are built before the pilot, and school grades moved from sixth to first. | Decided by Muaz on 31 December 2026. |
+| Added section 14, school grades. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | The app never asks when a juz was last heard, and shows "Not heard" until something is recorded. | Decided by Muaz on 31 December 2026. |
 | The school's time zone has to be one that exists (migration 0005). | With an unknown one the app opened blank for everyone, and no admin could put it right in the app. |
 | The app goes by the server's clock, and nothing can be recorded for a day to come (migration 0007). | On a phone with the wrong date, today's absences were saved for another day, and nobody was told. |
