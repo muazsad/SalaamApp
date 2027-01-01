@@ -74,7 +74,7 @@ quran,hifz,sabaq,dhor,school,parents,teachers,lessons,attendance,grades,madrasa
 | Category | Education. No second one, and not "Made for Kids". |
 | Age rating | The questionnaire below |
 | Price | Free, no purchases |
-| Countries | United States only |
+| Countries | United States. [SCHOOL TO FILL IN: any other country that a family's store account is from] |
 | Support address | [SCHOOL TO FILL IN: a page on the school's website with its email address and phone number]. Apple wants real contact details on it. |
 | Marketing address | Leave empty |
 | Privacy policy | [SCHOOL TO FILL IN: web address of the published privacy policy] |
@@ -151,7 +151,7 @@ Questions? Write to [SCHOOL TO FILL IN: email address on the school's own domain
 |---|---|
 | App or game, free or paid | App, free |
 | Category | Education |
-| Countries | United States only |
+| Countries | United States. [SCHOOL TO FILL IN: any other country that a family's store account is from] |
 | Email (required, and everyone can see it) | [SCHOOL TO FILL IN: email address on the school's own domain] |
 | Phone and website | [SCHOOL TO FILL IN: both, the school's and nobody's own] |
 | Privacy policy | [SCHOOL TO FILL IN: web address of the published privacy policy] |

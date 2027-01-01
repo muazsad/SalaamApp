@@ -34,7 +34,7 @@ Somebody who may sign for the school does these. Nobody building the app can agr
 | G | **Real notifications** tried on both phones, with himself as the parent | Free | An hour |
 | H | **Fill in both stores' pages** from this folder, and take the pictures again if a screen has changed | Free | Half a day |
 | I | **Submit to Apple** as a public app with the notes for the reviewers, and right after that **send the request for an unlisted app** ([source](https://developer.apple.com/support/unlisted-app-distribution/)) | Free | Apple: half of the submissions in less than 24 hours and 90% in less than 48 ([source](https://developer.apple.com/distribute/app-review/)). The unlisted request: not stated. |
-| I | **Submit to Google,** United States only | Free | "Up to seven days or longer in exceptional cases" ([source](https://support.google.com/googleplay/android-developer/answer/9859751?hl=en)) |
+| I | **Submit to Google,** in the United States, and wherever else a family is ([README](README.md)) | Free | "Up to seven days or longer in exceptional cases" ([source](https://support.google.com/googleplay/android-developer/answer/9859751?hl=en)) |
 | J | **Release both on the same day,** by hand, once the unlisted link is there. Released before that, the app would be public for a while. | Free | |
 
 ## Changes to the app before that
