@@ -8,6 +8,7 @@ import { Beads } from './Beads';
 import { Button } from './Button';
 import { ErrorState } from './ErrorState';
 import { Grid } from './Grid';
+import { MonthSheet } from './MonthSheet';
 import { Question } from './Question';
 import { ResultPicker } from './ResultPicker';
 import { Stepper } from './Stepper';
@@ -279,4 +280,29 @@ test.each([
   jest.mocked(useSafeAreaInsets).mockReturnValueOnce({ top: 24, bottom: height === 640 ? 48 : 0, left: 0, right: 0 });
   const { result } = await renderHook(() => useHeadingScrolls());
   expect(result.current).toBe(scrolls);
+});
+
+test.each([
+  [320, true],
+  [360, true],
+  [375, true],
+  [390, false],
+])('a calendar uses the whole width where its days would be too narrow for a finger, at %i', async (width, whole) => {
+  setPhone(width, 1);
+  const { toJSON } = await render(<MonthSheet title="Which day?" chosen={null} opensOn="2027-01-01" onChoose={() => {}} onClose={() => {}} />);
+  expect(JSON.stringify(toJSON()).includes('"marginHorizontal":-20')).toBe(whole);
+});
+
+test('a sheet waits a moment before it opens the keyboard on Android, which would not come otherwise', async () => {
+  const { OS } = Platform;
+  Platform.OS = 'android';
+  jest.useFakeTimers();
+  const onShow = jest.fn();
+  const { root } = await render(<Sheet title="Lines" onClose={() => {}} onShow={onShow}><Text>1</Text></Sheet>);
+  await fireEvent(root!, 'show');
+  expect(onShow).not.toHaveBeenCalled();
+  jest.runAllTimers();
+  expect(onShow).toHaveBeenCalledTimes(1);
+  jest.useRealTimers();
+  Platform.OS = OS;
 });

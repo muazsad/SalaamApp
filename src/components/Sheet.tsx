@@ -1,5 +1,5 @@
 import { createContext, type PropsWithChildren, type ReactNode, use, useLayoutEffect } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { AboveKeyboard } from '@/components/AboveKeyboard';
@@ -12,6 +12,7 @@ import { colors, spacing, touch } from '@/theme';
 type Props = PropsWithChildren<{
   title: string;
   onClose: () => void;
+  /** Once the sheet is there, such as to start typing. */
   onShow?: () => void;
   /** Stays in view under the scrolling part, such as a Done button. With large text it comes after it. */
   footer?: ReactNode;
@@ -22,6 +23,9 @@ type Props = PropsWithChildren<{
  * it yet, so a form that changes by itself has to wait until they are all closed.
  */
 export const SheetWatcher = createContext<(isOpen: boolean) => void>(() => {});
+
+/** Android opens no keyboard for a sheet that has only just come, and says nothing about it. */
+const ANDROID_WAIT = 250;
 
 /** A page that slides over the screen for one question, and gives the screen back unchanged. */
 export function Sheet({ title, onClose, onShow, footer, children }: Props) {
@@ -37,7 +41,7 @@ export function Sheet({ title, onClose, onShow, footer, children }: Props) {
     </AppText>
   );
   return (
-    <Modal animationType="slide" onRequestClose={onClose} onShow={onShow}>
+    <Modal animationType="slide" onRequestClose={onClose} onShow={() => void (Platform.OS === 'android' ? onShow && setTimeout(onShow, ANDROID_WAIT) : onShow?.())}>
       {testSite && <testSite.Banner />}
       <SafeAreaProvider>
         <SafeAreaView style={styles.screen}>
