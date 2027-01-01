@@ -50,8 +50,18 @@ create trigger remember_time_away
   after update of left_on on public.students
   for each row execute function private.remember_time_away();
 
+-- Out of these school days, latest first, the ones on which the student was at the school.
+create function private.days_of(p_student_id uuid, p_days date[]) returns date[]
+language sql stable set search_path = '' as $$
+  select case when exists (select from private.times_away a where a.student_id = p_student_id) then array(
+    select d from unnest(p_days) as d
+    where not exists (select from private.times_away a where a.student_id = p_student_id and d >= a.left_on and d < a.back_on)
+    order by d desc
+  ) else p_days end;
+$$;
+
 revoke all on private.times_away from public, anon, authenticated;
-revoke execute on function private.remember_time_away() from public, anon, authenticated;
+revoke execute on function private.remember_time_away(), private.days_of(uuid, date[]) from public, anon, authenticated;
 
 -- The warnings -------------------------------------------------------------------
 -- One row for each student with at least one. What is fine is null, or an empty list.
@@ -99,11 +109,7 @@ begin
                where n.student_id = s.id and n.kind = 'juz_test' and n.due_on >= today
              ) as has_test,
              (select count(*) from public.finished_juz f where f.student_id = s.id) = 30 as has_all,
-             case when exists (select from private.times_away a where a.student_id = s.id) then array(
-               select d from unnest(school_days) as d
-               where not exists (select from private.times_away a where a.student_id = s.id and d >= a.left_on and d < a.back_on)
-               order by d desc
-             ) else school_days end as days
+             private.days_of(s.id, school_days) as days
       from public.students s
       left join lateral (
         select r.day from public.recitations r
