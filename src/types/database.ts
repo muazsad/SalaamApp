@@ -714,6 +714,9 @@ isOneToOne: false
 "clean_up_is_late":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"confirm_again":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "decide_absence":
 { Args: { "p_from": Database["public"]['Enums']["report_status"],"p_id": string,"p_to": Database["public"]['Enums']["report_status"] }; Returns: undefined
                            },

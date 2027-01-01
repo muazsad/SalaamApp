@@ -217,6 +217,28 @@ begin
 end;
 $$;
 
+-- Nobody tries this text again: its number cannot get texts, or five tries failed and the last one is over. Without a
+-- text at all, there is nothing to wait for either.
+create function private.gave_up(t public.texts) returns boolean
+language sql stable set search_path = '' as $$
+  select t.id is null or t.sent_at is null and (t.send_after = 'infinity' or t.attempts >= 5 and t.send_after <= now());
+$$;
+
+-- An admin has the text to confirm tried again, because nothing else goes before it. It still counts as tried once, so
+-- that the sender first looks whether Twilio took it after all.
+create function private.confirm_again(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'Only an admin can send this again.' using errcode = '42501';
+  end if;
+  update public.texts t set attempts = 1, send_after = now(), last_error = null
+  from public.text_agreements a
+  where a.id = p_id and a.ended_at is null and a.confirmed_at is null
+    and t.agreement_id = a.id and t.kind = 'confirmation' and private.gave_up(t);
+end;
+$$;
+
 -- How it stands with one parent: the agreement that holds, or the last one that ended.
 create function private.text_status(p_profile_id uuid)
 returns table (is_on boolean, agreement_id uuid, agreed_on date, how text, wording text, confirmation text, ended_at timestamptz, ended_by text, stopped_at timestamptz)
@@ -228,7 +250,7 @@ begin
   return query
   select private.texting_is_on(), a.id, a.agreed_on, a.how, a.wording,
          case when a.id is null then null
-              when a.confirmed_at is null and t.send_after = 'infinity' then 'failed'
+              when a.confirmed_at is null and private.gave_up(t) then 'not_sent'
               when a.confirmed_at is null then 'waiting'
               when t.last_error is not null then 'failed'
               else 'sent' end,
@@ -250,6 +272,10 @@ $$;
 create function public.end_text_agreement(p_id uuid) returns void
 language sql security invoker set search_path = '' as $$
   select private.end_text_agreement(p_id);
+$$;
+create function public.confirm_again(p_id uuid) returns void
+language sql security invoker set search_path = '' as $$
+  select private.confirm_again(p_id);
 $$;
 create function public.text_status(p_profile_id uuid)
 returns table (is_on boolean, agreement_id uuid, agreed_on date, how text, wording text, confirmation text, ended_at timestamptz, ended_by text, stopped_at timestamptz)
@@ -317,7 +343,8 @@ $$;
 
 -- Hands out the texts that may go at this moment, never the same one to two runs at once. Everything that can stop a
 -- text is asked here, so a sender takes a few at a time and sends them at once. Anything that is not marked as sent comes
--- back ten minutes later, five tries in all. The moment can be given, for the tests.
+-- back ten minutes later, five tries in all. A text to confirm stays true, and everything else waits for it, so its tries
+-- are further apart and outlast a fault of some hours. The moment can be given, for the tests.
 create function public.claim_due_texts(p_limit integer default 10, p_now timestamptz default now())
 returns table (id bigint, phone text, kind text, title text, body text, school_name text, attempts smallint, queued_at timestamptz)
 language sql security definer set search_path = '' as $$
@@ -341,7 +368,9 @@ language sql security definer set search_path = '' as $$
     limit p_limit
     for update of t, a skip locked                   -- a STOP that comes in now waits until these are handed out
   ), taken as (
-    update public.texts t set attempts = t.attempts + 1, send_after = p_now + interval '10 minutes'
+    update public.texts t set attempts = t.attempts + 1, send_after = p_now + case
+      when t.kind = 'confirmation' then ('{10 minutes,30 minutes,2 hours,6 hours,10 minutes}'::interval[])[t.attempts + 1]
+      else interval '10 minutes' end
     from due where t.id = due.id
     returning t.*
   )
@@ -421,7 +450,8 @@ end;
 $$;
 
 -- What is kept -----------------------------------------------------------------------------------------------
--- The one from 0020, and then the texts. One that confirms an agreement may have to wait for months.
+-- The one from 0020, and then the texts. One that confirms an agreement may have to wait for months, and as long as the
+-- agreement holds without it, an admin can have it tried again.
 
 create or replace function private.forget_old_messages(p_now timestamptz default now(), p_at_most integer default 1000) returns integer
 language plpgsql security definer set search_path = '' as $$
@@ -466,7 +496,7 @@ begin
   with old as materialized (
     select id from public.texts
     where changed_at < p_now - keep
-      and case when kind = 'confirmation' then sent_at is not null or attempts >= 5 or send_after = 'infinity' else day < today - 1 end
+      and case when kind = 'confirmation' then sent_at is not null or exists (select from public.text_agreements a where a.id = agreement_id and a.ended_at is not null) else day < today - 1 end
     order by changed_at
     limit p_at_most
     for update skip locked
@@ -499,13 +529,15 @@ revoke execute on function
   private.texting_is_on(), private.end_agreement_of_old_number(), private.put_texts_aside(), private.stop_texts(text), private.part_from_text(),
   private.record_text_agreement(uuid, uuid, text, date, text, text), public.record_text_agreement(uuid, uuid, text, date, text, text),
   private.end_text_agreement(uuid), public.end_text_agreement(uuid), private.text_status(uuid), public.text_status(uuid),
+  private.confirm_again(uuid), public.confirm_again(uuid), private.gave_up(public.texts),
   private.text_is_true(public.texts, timestamptz),
   public.hand_over_to_texts(bigint[]), public.claim_due_texts(integer, timestamptz), public.text_accepted(bigint, text),
   public.text_refused(bigint, text, boolean), public.text_outcome(bigint, text, boolean, text), public.text_reply(text, text)
 from public, anon, authenticated, service_role;
 grant execute on function
   private.record_text_agreement(uuid, uuid, text, date, text, text), public.record_text_agreement(uuid, uuid, text, date, text, text),
-  private.end_text_agreement(uuid), public.end_text_agreement(uuid), private.text_status(uuid), public.text_status(uuid)
+  private.end_text_agreement(uuid), public.end_text_agreement(uuid), private.text_status(uuid), public.text_status(uuid),
+  private.confirm_again(uuid), public.confirm_again(uuid)
 to authenticated;
 grant execute on function
   public.hand_over_to_texts(bigint[]), public.claim_due_texts(integer, timestamptz), public.text_accepted(bigint, text),

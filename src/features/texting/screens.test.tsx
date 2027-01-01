@@ -141,6 +141,19 @@ test('a number that is changed while the form is open is not agreed to by accide
   await sees('To record an agreement, add their mobile number under Contact first.');
 });
 
+test('a text to confirm that could not be sent is tried again', async () => {
+  asNow({ is_on: true, agreement: { ...AGREED, confirmation: 'not_sent' } });
+  server.confirmAgain.mockRejectedValueOnce(new Error('no connection')).mockImplementationOnce(async () => void asNow({ agreement: AGREED }));
+  await open();
+  await sees('The text that confirms it could not be sent, so they get no other texts. Please check the number with them, and then try again.');
+  await tap('Send it again');
+  await sees('Not saved. Check the connection and try again.');
+  await tap('Send it again');
+  await sees('A text that confirms it is on its way. Other texts start after it.');
+  expect(server.confirmAgain.mock.calls).toEqual([['one'], ['one']]);
+  expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
+});
+
 test('leaving the form asks first', async () => {
   await open();
   await tap('Record an agreement');
@@ -153,7 +166,7 @@ test('leaving the form asks first', async () => {
 
 test.each<[string, Partial<Texts>, string]>([
   ['confirmed', { is_on: true, agreement: { ...AGREED, confirmation: 'sent' } }, 'They got a text that confirms it.'],
-  ['on its way', { is_on: true, agreement: AGREED }, 'A text that confirms it is on its way.'],
+  ['on its way', { is_on: true, agreement: AGREED }, 'A text that confirms it is on its way. Other texts start after it.'],
   ['not confirmed', { is_on: true, agreement: { ...AGREED, confirmation: 'failed' } }, 'The text that confirms it did not arrive. Please check the number with them.'],
   ['another number', { agreement: { ...AGREED, ended_by: 'new_number', ended_at: '2026-12-29T17:00:00Z' } }, 'Their number changed on Tuesday 29 December. They agreed for the old one only, so they have to agree again.'],
   ['a STOP', { stopped_at: '2026-12-30T02:00:00Z', agreement: { ...AGREED, ended_by: 'stop', ended_at: '2026-12-30T02:00:00Z' } }, 'This number replied STOP on Tuesday 29 December. To get texts again, they text START from that phone to the school’s number, and sign a form that day or later.'],

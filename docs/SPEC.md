@@ -1208,7 +1208,7 @@ Each one asks who is calling before it does anything. What is not listed cannot 
 | `save_recitation`, `delete_recitation`, `save_grade`, `delete_grade` | Teachers for their own classes, and admins |
 | `juz_heard`, `who_comes` | Everyone who is signed in. They answer about the students whom the caller can read anyway. |
 | `report_absence`, `take_back_absence` | A parent of the child |
-| `decide_absence`, `low_grades`, `early_warnings`, `class_progress`, `text_status`, `record_text_agreement`, `end_text_agreement` | Admins |
+| `decide_absence`, `low_grades`, `early_warnings`, `class_progress`, `text_status`, `record_text_agreement`, `end_text_agreement`, `confirm_again` | Admins |
 | `my_announcements`, `read_announcement` | Everyone who is signed in, as a parent |
 | `register_push_token`, `remove_push_token` | Everyone who is signed in, for their own phone |
 | `server_time` | Everyone who is signed in |
@@ -1411,9 +1411,11 @@ The US rule is 8 to 9 in the evening, for selling by phone. It does not cover th
 `send-messages` sends the app's messages as before. What it could not deliver it hands over, in the same run, to a second queue, `texts`. `send-texts` runs every minute and empties it. The two are apart, so a fault in one does not hold up the other.
 
 - **Right before a text goes, the database is asked everything again:** both switches, the hour, the agreement, the number, the list of STOPs, whether the parent is still linked to the child, and whether it is still true. An absence is texted only while the student is marked absent, and a correction only while they are not.
+- **A child who leaves the school today** and is still marked absent today: their parent does get the text, as they get the app's message. It is meant that way. The child was absent, and nobody should have to wonder where they are. Whoever does not want it corrects the attendance. From the next day on there is no attendance for them, so there are no texts.
 - **Nobody is told twice.** There is one row for each message. Several senders at once never take the same one.
 - **An answer that got lost.** Twilio has no way of saying "this is the same text again". So a text that was tried before is first looked for in Twilio's own list, by its number and its words. Only if it is not there, it is sent. If the list cannot be read either, it waits. Twilio also reports what becomes of each text (`text-replies`), and that settles it as well.
 - After a fault it is tried again ten minutes later, five times in all. A number that cannot get texts is not tried again.
+- **A text to confirm has longer,** because nothing else goes to that parent before it, and it does not get old: its five tries are spread over about nine hours of a day, after 10 minutes, 30 minutes, 2 hours and 6 hours. Then it gives up, or at once for a number that cannot get texts. From then on the parent's page says that it could not be sent and that they get no other texts, and an admin can press "Send it again". The sender first looks in Twilio's list then too. It is not tried by itself for days, because a number that is wrong stays wrong, and somebody has to ask the parent.
 - The sender's log holds numbers and error codes, never a name, a phone number or a word of a text. A phone number is never in the address (URL) of a request to our own server, because Supabase logs those.
 
 ### Off, in two places
@@ -1447,7 +1449,7 @@ To switch it off: `update private.texting set is_on = false;`. Nothing goes out 
 | What | Deleted |
 |---|---|
 | An agreement, with the number, the day, the way and the wording | With the account |
-| A text in the queue: for whom, about which message, when, Twilio's number for it and what became of it. Not its words, which are in `messages`. | Like messages, after 30 days (section 5). One that confirms and still waits stays. |
+| A text in the queue: for whom, about which message, when, Twilio's number for it and what became of it. Not its words, which are in `messages`. | Like messages, after 30 days (section 5). One that confirms and has not gone out stays as long as the agreement holds. |
 | A number that replied STOP, with the time | Not by itself. It is what keeps the promise never to text it. Whoever has the phone can take it off with START. |
 
 ### Choices that are not Muaz's yet
@@ -2121,7 +2123,7 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0022_texting.sql` is for section 23. It changes nothing for anyone until texting is switched on.
 
 - `text_wordings` holds the words that parents sign, `text_agreements` who agreed to them, `text_stops` the numbers that replied STOP, and `texts` the queue. `private.texting` is the switch. `profiles.sms_agreed_at` is gone: a date alone does not say how somebody agreed, or to what.
-- `record_text_agreement`, `end_text_agreement` and `text_status` are for an admin's screen.
+- `record_text_agreement`, `end_text_agreement`, `confirm_again` and `text_status` are for an admin's screen.
 - `hand_over_to_texts` takes what `send-messages` could not deliver. `claim_due_texts` gives the texts that may go out at this moment, and `text_accepted`, `text_refused` and `text_outcome` note what became of them. `text_reply` is for STOP and START.
 - Triggers end an agreement when the number changes, and put aside every text that waits when an agreement ends.
 - `forget_old_messages` deletes old texts too.

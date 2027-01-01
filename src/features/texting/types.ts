@@ -8,8 +8,8 @@ export type AgreementRow = { agreed_on: Day; how: How; wording: string };
 
 export type Agreement = AgreementRow & {
   id: string;
-  /** How it goes with the text that confirms it. */
-  confirmation: 'waiting' | 'sent' | 'failed';
+  /** How it goes with the text that confirms it. "not_sent" has given up, and "failed" went out and did not arrive. */
+  confirmation: 'waiting' | 'sent' | 'not_sent' | 'failed';
   /** Null while it holds. Otherwise why it ended: a STOP, an admin who took it back, or another number. */
   ended_by: 'stop' | 'school' | 'new_number' | null;
   ended_at: string | null;

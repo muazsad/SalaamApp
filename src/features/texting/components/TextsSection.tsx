@@ -19,7 +19,7 @@ import { newId } from '@/lib/newId';
 import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
-import { endAgreement, recordAgreement } from '../api';
+import { confirmAgain, endAgreement, recordAgreement } from '../api';
 import { useTexts } from '../hooks';
 import { notDone } from '../problems';
 import type { Agreement, How, Texts, Wording } from '../types';
@@ -60,6 +60,7 @@ function Loaded({ person, today, timeZone, open, button, texts, ...form }: Props
         <>
           <AppText>{agreedText(agreement, today)}</AppText>
           <AppText>{confirmationText(agreement, is_on)}</AppText>
+          {is_on && agreement.confirmation === 'not_sent' && <TryAgain agreement={agreement} />}
           <TakeBack agreement={agreement} name={person.full_name} />
         </>
       ) : (
@@ -145,6 +146,21 @@ function AgreementForm({ person, today, wordings, onEdited, onSaving, onClose, o
           onClose={() => setChoosing(false)}
         />
       )}
+    </>
+  );
+}
+
+/** Nothing else is texted before the text that confirms, so one that gave up must not stay that way. */
+function TryAgain({ agreement }: { agreement: Agreement }) {
+  const again = useSave(confirmAgain);
+  return (
+    <>
+      {again.error && (
+        <AppText accessibilityRole="alert" weight="medium">
+          {notDone(again.error)}
+        </AppText>
+      )}
+      <Button label={again.isPending ? 'Saving' : 'Send it again'} disabled={again.isPending} onPress={() => again.mutate([agreement.id])} />
     </>
   );
 }

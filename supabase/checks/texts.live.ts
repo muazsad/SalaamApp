@@ -5,7 +5,7 @@
 // Texts go between 8 am and 8 pm, and these checks run at any hour. So the school is put where it is noon now.
 import { createClient } from '@supabase/supabase-js';
 
-import { recordAgreement } from '@/features/texting/api';
+import { confirmAgain, getTexts, recordAgreement } from '@/features/texting/api';
 import { schoolToday } from '@/lib/dates';
 import type { Database } from '@/types/database';
 
@@ -283,6 +283,47 @@ describe('an agreement', () => {
     await run();
     await run();
     expect(await textsTo(5)).toEqual([expect.stringMatching(/signed up/), expect.stringMatching(/is absent today/)]);
+  });
+});
+
+describe('a text to confirm that cannot be sent', () => {
+  const seen = async () => (await getTexts(person(5))).agreement?.confirmation;
+  /** Twilio fails for hours, until the sender gives up. */
+  const giveUp = async (behaviour: Behaviour) => {
+    switchOn();
+    await signIn('admin@example.com');
+    await recordAgreement(NEW, person(5), number(5), { agreed_on: today, how: 'later_form', wording: 'Made-up 1' });
+    await behave(behaviour);
+    for (let tries = 0; tries < 6; tries++) {
+      expect(await seen()).toBe('waiting');
+      later(7 * 60); // longer than any wait
+      if ((await seen()) === 'not_sent') break;
+      await run();
+    }
+    expect(await seen()).toBe('not_sent');
+    expect((await queue())[0].attempts).toBe(5);
+  };
+
+  test('says so after five tries, and an admin has it sent again', async () => {
+    await giveUp({ mode: 'busy' });
+    await behave({ mode: 'normal' });
+    await run();
+    expect(await texts()).toEqual([]); // not by itself
+    await confirmAgain(NEW);
+    await confirmAgain(NEW); // pressed twice
+    await run();
+    expect(await textsTo(5)).toHaveLength(1);
+    expect(await seen()).toBe('sent');
+  });
+
+  test('sent again, a parent who had it all along gets no second one', async () => {
+    await giveUp({ mode: 'take_then_hang_up', list: 'busy' }); // it went out the first time, and Twilio cannot say so
+    expect(await textsTo(5)).toHaveLength(1);
+    await behave({ mode: 'normal', list: 'normal' });
+    await confirmAgain(NEW);
+    await run();
+    expect(await textsTo(5)).toHaveLength(1);
+    expect(await seen()).toBe('sent');
   });
 });
 

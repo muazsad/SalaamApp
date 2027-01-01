@@ -43,5 +43,8 @@ export async function getTexts(personId: string): Promise<Texts> {
 export const recordAgreement = (id: string, personId: string, phone: string, { agreed_on, how, wording }: AgreementRow): Promise<void> =>
   done(supabase.rpc('record_text_agreement', { p_id: id, p_profile_id: personId, p_phone: phone, p_agreed_on: agreed_on, p_how: how, p_wording: wording }));
 
+/** For a text to confirm that could not be sent. While it is still tried, this changes nothing. */
+export const confirmAgain = (id: string): Promise<void> => done(supabase.rpc('confirm_again', { p_id: id }));
+
 /** Every text that still waits goes with it. */
 export const endAgreement = (id: string): Promise<void> => done(supabase.rpc('end_text_agreement', { p_id: id }));

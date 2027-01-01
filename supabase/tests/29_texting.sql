@@ -2,7 +2,7 @@
 -- Each thing that can stop a text is tried by itself, with everything else in order.
 begin;
 \ir helpers.psql
-select plan(154);
+select plan(169);
 
 -- Nothing of the made-up school is in the way.
 delete from public.messages;
@@ -160,6 +160,7 @@ select is(pg_temp.answer(who, command), '42501', who || what)
 from unnest('{mother,teacher_a,former_admin}'::text[]) as who, (values
   ($$ select public.record_text_agreement(gen_random_uuid(), pg_temp.id('father'), '+14135550152', private.school_today(), 'enrollment_form', 'Test 1') $$, ' cannot record one'),
   ($$ select public.end_text_agreement('cccccccc-0000-4000-8000-000000000001') $$, ' cannot end one'),
+  ($$ select public.confirm_again('cccccccc-0000-4000-8000-000000000001') $$, ' cannot have it confirmed again'),
   ($$ select * from public.text_status(pg_temp.id('mother')) $$, ' cannot see one')
 ) as tried (command, what);
 select pg_temp.sign_in('mother');
@@ -218,6 +219,8 @@ select is(pg_temp.after(change), '{}', what) from (values
   ($$ delete from public.messages where kind = 'absence' $$, 'not when the message is gone'),
   ($$ update public.text_agreements set confirmed_at = null $$, 'never before the text that confirms')
 ) as stops (change, what);
+select is(pg_temp.after($$ update public.students set left_on = private.school_today() where id = pg_temp.id('yusuf') $$), array['absence to +14135550151'],
+  'a child who left today and is still marked absent was absent today');
 select is(pg_temp.would_claim('12:00', 1), '{}', 'an absence is not news any more the day after');
 select is(pg_temp.would_claim('21:00'), '{}', 'and never goes out at night');
 
@@ -364,8 +367,55 @@ select is(pg_temp.would_claim(), array['confirmation to +14135550151'], 'after a
 select public.text_refused((pg_temp.text()).id, 'twilio_21614', true);
 select is(pg_temp.would_claim(), '{}', 'but not when the number cannot get texts');
 select pg_temp.sign_in('admin');
-select is((select confirmation from public.text_status(pg_temp.id('mother'))), 'failed', 'which an admin sees');
+select is((select confirmation from public.text_status(pg_temp.id('mother'))), 'not_sent', 'which an admin sees');
 select pg_temp.be_owner();
+-- Five tries that all fail, with the clock that the sender has.
+update public.texts set attempts = 0, send_after = pg_temp.at('08:00'), last_error = null;
+create function pg_temp.tries() returns text[] language plpgsql as $$
+declare found text[] := '{}'; moment timestamptz := pg_temp.at('08:00');
+begin
+  while moment <= pg_temp.at('19:50') loop
+    if exists (select from public.claim_due_texts(10, moment)) then
+      found := found || to_char(moment at time zone 'America/New_York', 'HH24:MI');
+      perform public.text_refused((pg_temp.text()).id, 'no_answer', false);
+    end if;
+    moment := moment + interval '10 minutes';
+  end loop;
+  return found;
+end $$;
+select is(pg_temp.tries(), '{08:00,08:10,08:40,10:40,16:40}'::text[], 'a text to confirm is tried five times over most of a school day');
+create function pg_temp.seen(send_after timestamptz, attempts integer) returns text language plpgsql as $$
+declare found text;
+begin
+  update public.texts set send_after = seen.send_after, attempts = seen.attempts;
+  perform pg_temp.sign_in('admin');
+  select confirmation into found from public.text_status(pg_temp.id('mother'));
+  perform pg_temp.be_owner();
+  return found;
+end $$;
+select is(pg_temp.seen(now() - interval '1 minute', 4), 'waiting', 'while it is still tried, an admin sees that it is on its way');
+select is(pg_temp.seen(now() + interval '1 minute', 5), 'waiting', 'also during the last try');
+select is(pg_temp.seen(now() - interval '1 minute', 5), 'not_sent', 'and after it, that it did not go out');
+select pg_temp.sign_in('admin');
+select public.confirm_again('cccccccc-0000-4000-8000-000000000007');
+select is((select confirmation from public.text_status(pg_temp.id('mother'))), 'waiting', 'an admin can have it tried again');
+select pg_temp.be_owner();
+select is((pg_temp.text()).attempts, 1::smallint, 'which counts as a second try, so the sender looks for the first one before');
+select is(pg_temp.would_claim(), array['confirmation to +14135550151'], 'and it goes');
+create function pg_temp.again(change text) returns smallint language plpgsql as $$
+declare n smallint;
+begin
+  execute 'update public.texts set attempts = 3, send_after = now() - interval ''1 minute''';
+  execute change;
+  perform pg_temp.sign_in('admin');
+  perform public.confirm_again('cccccccc-0000-4000-8000-000000000007');
+  perform pg_temp.be_owner();
+  return (pg_temp.text()).attempts;
+end $$;
+select is(pg_temp.again('select 1'), 3::smallint, 'pressing it while it is still tried changes nothing');
+select is(pg_temp.again($$ update public.texts set attempts = 5; update public.text_agreements set confirmed_at = now() $$), 5::smallint, 'nor once the parent has it');
+select is(pg_temp.again($$ update public.texts set attempts = 5; update public.text_agreements set confirmed_at = null, ended_at = now(), ended_by = 'school' $$), 5::smallint, 'nor when the agreement has ended');
+update public.text_agreements set ended_at = null, ended_by = null;
 select public.text_refused((pg_temp.text()).id, 'opted_out', true);
 select is((select ended_by from public.text_agreements), 'stop', 'an opt-out that only Twilio knew of is a STOP');
 select is((select count(*) from public.text_stops where phone = '+14135550151' and started_at is null), 1::bigint, 'and is on the list');
@@ -415,6 +465,7 @@ begin
   return (select count(*) from public.texts);
 end $$;
 select is(pg_temp.old('attempts = 0'), 1::bigint, 'a text to confirm that still waits is never too old');
+select is(pg_temp.old('attempts = 5'), 1::bigint, 'nor one that gave up, because it can be tried again');
 select is(pg_temp.old('sent_at = now()'), 0::bigint, 'one that went out goes after 30 days');
 insert into public.texts (agreement_id, kind, student_id, day) select id, 'absence', pg_temp.id('yusuf'), private.school_today() - 1 from public.text_agreements;
 select is(pg_temp.old('attempts = 0'), 1::bigint, 'what may still be texted stays');

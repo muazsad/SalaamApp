@@ -30,6 +30,7 @@ select results_eq($$
 $$, $$ values
   ('check_session()' collate "C"),
   ('class_progress()'),
+  ('confirm_again(uuid)'),
   ('decide_absence(uuid,report_status,report_status)'),
   ('delete_grade(uuid,uuid)'),
   ('delete_recitation(uuid,uuid,jsonb)'),

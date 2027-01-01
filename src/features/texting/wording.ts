@@ -23,8 +23,9 @@ export const agreedText = ({ agreed_on, how, wording }: Agreement, today: Day): 
 /** How it goes with the text that confirms the agreement. */
 export function confirmationText({ confirmation }: Agreement, isOn: boolean): string {
   if (confirmation === 'sent') return 'They got a text that confirms it.';
+  if (confirmation === 'not_sent') return 'The text that confirms it could not be sent, so they get no other texts. Please check the number with them, and then try again.';
   if (confirmation === 'failed') return 'The text that confirms it did not arrive. Please check the number with them.';
-  return isOn ? 'A text that confirms it is on its way.' : 'They get a text that confirms it once the school starts texting.';
+  return isOn ? 'A text that confirms it is on its way. Other texts start after it.' : 'They get a text that confirms it once the school starts texting.';
 }
 
 /** Why somebody who agreed gets no texts any more. */

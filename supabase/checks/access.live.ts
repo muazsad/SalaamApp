@@ -336,6 +336,7 @@ const portion = { start_surah: 4, start_ayah: 75, end_surah: 4, end_ayah: 76, li
 type Case = { send: () => Row; /** What the wrong people get. */ answer: 'refused' | 'nothing' | 'the time' };
 const FUNCTIONS: Record<string, Case> = {
   class_progress: { send: () => ({}), answer: 'refused' },
+  confirm_again: { send: () => ({ p_id: AGREEMENT }), answer: 'refused' },
   decide_absence: { send: () => ({ p_id: REPORT, p_from: 'waiting', p_to: 'excused' }), answer: 'refused' },
   delete_grade: { send: () => ({ p_student_id: CHILD, p_grade_id: sql(`select id from public.grades where student_id = '${CHILD}' limit 1`) }), answer: 'refused' },
   delete_recitation: { send: () => ({ p_student_id: CHILD, p_recitation_id: RECITATION() }), answer: 'refused' },
