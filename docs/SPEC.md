@@ -1503,6 +1503,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0011_daily_summary.sql` is for section 16. `class_progress` says for each class what is still to be entered today, and answers only an admin.
 
+`0012_claim_limit.sql` keeps one sender from taking more messages than it asks for.
+
 ---
 
 ## Appendix B: Quran index script
