@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
 import { monthBefore, monthOf, monthText, nextMonth, weeksOf } from '@/components/month';
 import { Sheet } from '@/components/Sheet';
-import { useStacked } from '@/components/useStacked';
 import { dayText, type Day } from '@/lib/dates';
 import { colors, spacing, touch } from '@/theme';
 
@@ -28,7 +27,7 @@ const FITS = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
 /** A calendar, for a day that may be months away. For the days around today, a DaySheet is quicker. */
 export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: Props) {
   const [month, setMonth] = useState(() => monthOf(chosen ?? opensOn));
-  const narrow = useStacked();
+  const narrow = (useWindowDimensions().width - 2 * spacing.l) / WEEKDAYS.length < touch.target;
   return (
     <Sheet title={title} onClose={onClose}>
       <View style={styles.top}>

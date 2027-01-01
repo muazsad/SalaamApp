@@ -435,7 +435,7 @@ Green, yellow and red are only ever used for results.
 - **Icons** are our own, drawn with the same round line as the thread. The account is a word, not an icon.
 - **The app icon** is a string of three beads in white on `thread`, two filled and the next one hollow, like a lesson that goes on tomorrow. The opening screen shows the same string in `thread` on white. `assets/images/icon.svg` is the drawing.
 - No gradients, glows, emoji or decorative Arabic text.
-- Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening. In the calendar, where seven days share a line, a day on a phone of 320 points is 45 wide.
+- Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening. In the calendar, where seven days share a line, a day on a phone of 320 points is 45 wide. On a phone under 376 points the calendar uses the whole width for that.
 - A word always goes with a colour, so nothing depends on seeing colour.
 - Text follows the phone's text size setting. Titles and names grow by as many points as the body text does, not by as many times. Screens scroll rather than cut text off. With large text, what stood side by side goes under each other, and beads on a thread take fewer to a line. What stays in view around a list, such as the title and the button of a sheet, then scrolls along with it.
 - The field that is being typed in always stays above the keyboard, on a screen and in a sheet.
