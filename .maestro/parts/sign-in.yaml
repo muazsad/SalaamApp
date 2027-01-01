@@ -1,0 +1,21 @@
+# Signs in as EMAIL with a code from the local test inbox, from wherever the browser was before.
+url: http://localhost:8090
+---
+- launchApp:
+    clearState: true
+- runScript: empty-inbox.js
+- extendedWaitUntil:
+    visible: Send me a code
+    timeout: 30000
+- tapOn:
+    id: Email
+- inputText: ${EMAIL}
+- tapOn: Send me a code
+- runScript: read-code.js
+- tapOn:
+    id: 6-digit code
+- inputText: ${output.code}
+- tapOn:
+    text: Sign in # the button, and not the title
+    below:
+      id: 6-digit code

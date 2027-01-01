@@ -61,6 +61,7 @@
     "grades:test": "jest --config supabase/checks/jest.config.js grades",
     "people:test": "jest --config supabase/checks/jest.config.js people",
     "messages:test": "node --experimental-strip-types --test supabase/checks/sender-key.mjs && jest --config supabase/checks/jest.config.js messages",
+    "app:test": "node --no-warnings --experimental-strip-types scripts/app-test.mjs",
     "test-site:sql": "node --no-warnings --experimental-strip-types scripts/test-site-sql.mjs",
     "test-site:test": "node --experimental-strip-types --test supabase/checks/test-site.mjs",
     "test-site:build": "node scripts/build-test-site.mjs",
