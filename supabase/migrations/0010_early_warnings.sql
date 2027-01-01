@@ -26,12 +26,16 @@ create policy "admins write" on public.school_breaks for all to authenticated
 -- When a student who had left comes back, the days in between do not count either. The app cannot read or
 -- change this: it follows from `left_on`.
 
-create table private.times_away (
+create table public.times_away (
   student_id uuid not null references public.students on delete cascade,
   left_on    date not null,
   back_on    date not null,                         -- the first day back
   primary key (student_id, left_on)
 );
+
+alter table public.times_away enable row level security;
+revoke all on public.times_away from public, anon, authenticated;
+grant  all on public.times_away to service_role;
 
 create function private.remember_time_away() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -39,7 +43,7 @@ declare
   today constant date := private.school_today();
 begin
   if old.left_on < today and (new.left_on is null or new.left_on > today) then
-    insert into private.times_away (student_id, left_on, back_on) values (new.id, old.left_on, today)
+    insert into public.times_away (student_id, left_on, back_on) values (new.id, old.left_on, today)
     on conflict (student_id, left_on) do update set back_on = excluded.back_on;
   end if;
   return null;
@@ -53,14 +57,13 @@ create trigger remember_time_away
 -- Out of these school days, latest first, the ones on which the student was at the school.
 create function private.days_of(p_student_id uuid, p_days date[]) returns date[]
 language sql stable set search_path = '' as $$
-  select case when exists (select from private.times_away a where a.student_id = p_student_id) then array(
+  select case when exists (select from public.times_away a where a.student_id = p_student_id) then array(
     select d from unnest(p_days) as d
-    where not exists (select from private.times_away a where a.student_id = p_student_id and d >= a.left_on and d < a.back_on)
+    where not exists (select from public.times_away a where a.student_id = p_student_id and d >= a.left_on and d < a.back_on)
     order by d desc
   ) else p_days end;
 $$;
 
-revoke all on private.times_away from public, anon, authenticated;
 revoke execute on function private.remember_time_away(), private.days_of(uuid, date[]) from public, anon, authenticated;
 
 -- The warnings -------------------------------------------------------------------

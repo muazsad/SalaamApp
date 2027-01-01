@@ -197,23 +197,23 @@ select is(pg_temp.told('dawud'), 'nothing', 'has no warnings any more after leav
 
 -- And comes back. The days away are left out, like a break.
 create function pg_temp.away(from_day integer, back_day integer) returns void language sql security definer as $$
-  delete from private.times_away where student_id = pg_temp.id('dawud');
-  insert into private.times_away values (pg_temp.id('dawud'), private.school_today() - from_day, private.school_today() - back_day);
+  delete from public.times_away where student_id = pg_temp.id('dawud');
+  insert into public.times_away values (pg_temp.id('dawud'), private.school_today() - from_day, private.school_today() - back_day);
 $$;
 delete from public.finished_juz where student_id = pg_temp.id('dawud');
 update public.students set left_on = null where id = pg_temp.id('dawud');
-select is((select count(*) from private.times_away), 0::bigint, 'leaving and coming back on one day is no time away');
+select is((select count(*) from public.times_away), 0::bigint, 'leaving and coming back on one day is no time away');
 select pg_temp.heard('dawud', 'sabaq', 40);
 update public.students set left_on = private.school_today() - 36 where id = pg_temp.id('dawud');
 select pg_temp.sign_in('admin');
 update public.students set left_on = null where id = pg_temp.id('dawud');
 select is(pg_temp.told('dawud'), 'nothing', 'a student who comes back has no warning at once');
-select is((select (left_on, back_on) = (private.school_today() - 36, private.school_today()) from private.times_away), true, 'the time away ends today');
+select is((select (left_on, back_on) = (private.school_today() - 36, private.school_today()) from public.times_away), true, 'the time away ends today');
 select pg_temp.away(36, 3);
 select is(pg_temp.told('dawud'), 'nothing', 'three school days before leaving and three after are six');
 select pg_temp.away(36, 4);
 select is(pg_temp.told('dawud'), 'sabaq 7', 'and the seventh counts');
-insert into private.times_away values (pg_temp.id('yusuf'), private.school_today() - 60, private.school_today());
+insert into public.times_away values (pg_temp.id('yusuf'), private.school_today() - 60, private.school_today());
 select is(pg_temp.told('dawud'), 'sabaq 7', 'another student''s time away changes nothing');
 select pg_temp.heard('dawud', 'sabaq', 1);
 insert into public.finished_juz (student_id, juz, finished_on) values (pg_temp.id('dawud'), 5, private.school_today() - 50);
@@ -221,7 +221,7 @@ select pg_temp.away(40, 12);
 select is(pg_temp.told('dawud'), 'nothing', 'the same for a juz: 9 and 12 are 21');
 select pg_temp.away(40, 13);
 select is(pg_temp.told('dawud'), 'juz 5', 'and the 22nd counts');
-select is(pg_temp.try_as(name, 'select * from private.times_away'), '42501', name || ' cannot read the times away')
+select is(pg_temp.try_as(name, 'select * from public.times_away'), '42501', name || ' cannot read the times away')
 from unnest(array['admin', 'mother']) as name;
 select pg_temp.be_owner();
 
