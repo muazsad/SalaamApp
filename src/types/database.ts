@@ -243,14 +243,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "attempts": number,"body": string,"day": string,"id": number,"kind": Database["public"]['Enums']["message_kind"],"last_error": string | null,"profile_id": string,"send_after": string,"sent_at": string | null,"student_id": string,"title": string
+                    "after_correction": boolean,"attempts": number,"body": string,"day": string,"id": number,"kind": Database["public"]['Enums']["message_kind"],"last_error": string | null,"profile_id": string,"send_after": string,"sent_at": string | null,"student_id": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"body": string,"day": string,"id"?: never,"kind": Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id": string,"send_after"?: string,"sent_at"?: string | null,"student_id": string,"title": string
+                    "after_correction"?: boolean,"attempts"?: number,"body": string,"day": string,"id"?: never,"kind": Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id": string,"send_after"?: string,"sent_at"?: string | null,"student_id": string,"title": string
                   }
                   Update: {
-                    "attempts"?: number,"body"?: string,"day"?: string,"id"?: never,"kind"?: Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id"?: string,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string,"title"?: string
+                    "after_correction"?: boolean,"attempts"?: number,"body"?: string,"day"?: string,"id"?: never,"kind"?: Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id"?: string,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -529,7 +529,8 @@ isOneToOne: false
           Functions: {
             "claim_due_messages":
 { Args: { "p_limit"?: number }; Returns: {
-              "attempts": number,
+              "after_correction": boolean,
+"attempts": number,
 "body": string,
 "day": string,
 "id": number,

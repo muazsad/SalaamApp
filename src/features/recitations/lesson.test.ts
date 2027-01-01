@@ -142,6 +142,7 @@ describe('the class list', () => {
     [{ state: 'told' }, 'Absent. Parents told'],
     [{ state: 'not_reached' }, 'Absent. Not reached, please call'],
     [{ state: 'nobody' }, 'Absent. No parent to alert'],
+    [{ state: 'reported' }, 'Absent. Reported by a parent'],
     [null, 'Absent'],
   ] as const)('an absent row says how the alert went: %j', (alert, text) => {
     expect(awayText(student('A', { attendance: 'absent', alert }))).toBe(text);

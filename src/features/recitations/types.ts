@@ -21,7 +21,7 @@ export type Recitation = Portion & {
 };
 
 /** How telling the parents about an absence went. */
-export type AbsenceAlert = { state: 'waiting'; at: string } | { state: 'told' | 'not_reached' | 'nobody' };
+export type AbsenceAlert = { state: 'waiting'; at: string } | { state: 'told' | 'reported' | 'not_reached' | 'nobody' };
 
 /** One time that a juz was heard, in a dhor or a juz test. */
 export type Heard = { recitation_id: string; juz: number; day: Day };

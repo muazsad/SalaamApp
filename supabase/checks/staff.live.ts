@@ -204,7 +204,11 @@ test('a reported absence starts the attendance, and an admin decides about it', 
   await expect(absences.decideAbsence(id, 'waiting', 'excused')).rejects.toThrow(NotAllowed);
   await attendance.saveAttendance(today, { assumedPresent: [], assumedAway: [{ id: DAWUD, status: 'absent' }], marked: [] });
   expect(await alertsFor(DAWUD)).toEqual(['absence', 'absence_review']);
-
+  const alerts = async () => [
+    (await students.getStudents([CLASS_1], today, NEW_YORK)).find((one) => one.id === DAWUD)?.alert,
+    (await lessons.getClassDay({ classId: CLASS_1, day: today, today, timeZone: NEW_YORK }, DAWUD))[0].alert,
+  ];
+  expect(await alerts()).toEqual([{ state: 'reported' }, { state: 'reported' }]); // nobody has to call
   await signIn('admin@example.com');
   const all = await absences.getSchoolReports(today);
   expect(all.find((one) => one.id === id)).toMatchObject({ student_id: DAWUD, status: 'waiting', reported_by: expect.stringMatching(/Example/) });
