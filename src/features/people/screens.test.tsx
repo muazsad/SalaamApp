@@ -29,6 +29,7 @@ const EMPTY: Everyone = {
   settings: { school_name: 'Made-up School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 },
   classes: [],
   students: [],
+  courses: [],
   people: [ME],
 };
 let school: Everyone;
@@ -62,6 +63,11 @@ beforeEach(() => {
   });
   server.saveStudent.mockImplementation(async (student) => {
     school = { ...school, students: [...school.students.filter(({ id }) => id !== student.id), { left_on: null, ...student }] };
+  });
+  server.saveCourse.mockImplementation(async (id, name, { add, remove }) => {
+    const before = school.courses.find((one) => one.id === id)?.student_ids ?? [];
+    const student_ids = [...before.filter((one) => !remove.includes(one)), ...add];
+    school = { ...school, courses: [...school.courses.filter((one) => one.id !== id), { id, name, student_ids }] };
   });
   server.addPerson.mockImplementation(async ({ details, staff, child_ids }) => {
     const id = `person-${school.people.length}`;
@@ -297,6 +303,56 @@ test('a class name that is taken is not saved, and leaving asks first', async ()
   await tap('Back');
   await tap('Leave');
   await find('Class B, No teacher yet. 0 students');
+});
+
+test('a school class is added for a whole class at once, and changed for one student', async () => {
+  school = {
+    ...SMALL,
+    students: [...SMALL.students, { id: 'musa', full_name: 'Musa Example', class_id: 'a', left_on: null }, { id: 'layla', full_name: 'Layla Example', class_id: 'b', left_on: null }, { id: 'gone', full_name: 'Gone Example', class_id: 'a', left_on: '2026-12-01' }],
+  };
+  await open('/staff/manage');
+  await tap('School classes, Math, English and so on');
+  await sees('There are no school classes yet.');
+  await tap('Add a school class');
+  expect(await find('Enter the name of the school class')).toBeDisabled();
+  await type('Name of the school class', ' Math ');
+  await sees('None chosen yet.');
+  await tap('Choose the students');
+  await tap('Add all of Class A');
+  await tap('Layla Example');
+  await tap('Done');
+  await sees('3 students');
+  await tap('Save the school class');
+  await tap('Math, 3 students');
+  expect(server.saveCourse).toHaveBeenLastCalledWith(expect.any(String), 'Math', { add: ['yusuf', 'musa', 'layla'], remove: [] });
+
+  await tap('Change the students');
+  await tap('Musa Example');
+  await find('Add all of Class A'); // not all of them any more
+  await tap('Take out all of Class B');
+  await tap('Done');
+  await tap('Back');
+  await tap('Keep editing');
+  await tap('Save the school class');
+  await find('Math, 1 student');
+  expect(server.saveCourse).toHaveBeenLastCalledWith(school.courses[0].id, 'Math', { add: [], remove: ['musa', 'layla'] });
+  await tap('Back');
+  await find('School classes, Math');
+});
+
+test('a school class with a name that is taken is not saved, and one that is gone says so', async () => {
+  school = { ...SMALL, courses: [{ id: 'math', name: 'Math', student_ids: ['yusuf'] }] };
+  await open('/staff/manage/school-classes/math');
+  await sees('1 student');
+  server.saveCourse.mockRejectedValueOnce(new Refused('name_taken'));
+  await type('Name of the school class', 'English');
+  await tap('Save the school class');
+  await sees('There is already a class with this name.');
+  expect(server.saveCourse).toHaveBeenCalledWith('math', 'English', { add: [], remove: [] });
+  await tap('Back');
+  await tap('Leave');
+  await open('/staff/manage/school-classes/nothing');
+  await sees('This school class is not there any more.');
 });
 
 test('a load that fails offers to try again, and what is gone says so', async () => {

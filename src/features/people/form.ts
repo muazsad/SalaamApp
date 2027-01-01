@@ -82,9 +82,13 @@ export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): bo
 export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>
   people.filter(({ id, staff }) => staff !== null && (staff.is_active || chosen.includes(id)));
 
-/** The children a parent can be given: everyone at the school now, and whoever is already linked. */
-export const childrenToChoose = (students: readonly ManagedStudent[], chosen: readonly string[], today: string): ManagedStudent[] =>
+/** The students a parent or a school class can be given: everyone at the school now, and whoever is already chosen. */
+export const studentsToChoose = (students: readonly ManagedStudent[], chosen: readonly string[], today: string): ManagedStudent[] =>
   students.filter((student) => !hasLeft(student, today) || chosen.includes(student.id));
+
+/** Everyone in a group is added at once, or taken out when all of them were chosen already. */
+export const withAll = (chosen: readonly string[], group: readonly string[]): string[] =>
+  group.every((id) => chosen.includes(id)) ? chosen.filter((id) => !group.includes(id)) : [...new Set([...chosen, ...group])];
 
 export const hasLeft = ({ left_on }: ManagedStudent, today: string): boolean => left_on !== null && left_on <= today;
 

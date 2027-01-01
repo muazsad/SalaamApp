@@ -9,6 +9,9 @@ export type { Details, NewPerson, Staff } from '../../../supabase/functions/_sha
 
 export type ManagedClass = { id: string; name: string };
 
+/** What the students take at the online school, such as math. "School class" on the screens, because a class is a Quran class. */
+export type Course = { id: string; name: string; student_ids: string[] };
+
 export type ManagedStudent = { id: string; full_name: string; class_id: string; left_on: Day | null };
 
 export type Person = Details & {
@@ -37,5 +40,6 @@ export type Everyone = {
   settings: Settings;
   classes: ManagedClass[];
   students: ManagedStudent[];
+  courses: Course[];
   people: Person[];
 };

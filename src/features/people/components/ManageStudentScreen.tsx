@@ -218,7 +218,7 @@ function DeleteStudent({ name, deleting, problem, onDelete }: DeleteProps) {
       {asking === 'first' && (
         <Question
           title={`Delete ${name} for good?`}
-          message="This deletes every lesson, juz, test and day of attendance, for teachers and parents too. For a student who has left the school, use Mark as left instead."
+          message="This deletes every lesson, juz, test, grade and day of attendance, for teachers and parents too. For a student who has left the school, use Mark as left instead."
           yes="Delete for good"
           no="Keep the student"
           onYes={() => setAsking('second')}

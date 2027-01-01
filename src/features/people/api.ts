@@ -12,7 +12,7 @@ import type { Details, Everyone, NewPerson, Settings, Staff } from './types';
 const byName = (a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name);
 
 export async function getEveryone(): Promise<Everyone> {
-  const [me, settings, classes, students, people] = await Promise.all([
+  const [me, settings, classes, students, courses, people] = await Promise.all([
     getUserId(),
     supabase
       .from('school_settings')
@@ -20,6 +20,7 @@ export async function getEveryone(): Promise<Everyone> {
       .single(),
     supabase.from('classes').select('id, name'),
     supabase.from('students').select('id, full_name, class_id, left_on'),
+    supabase.from('courses').select('id, name, course_students(student_id)'),
     supabase
       .from('profiles')
       .select('id, full_name, email, phone, staff(display_name, is_admin, is_active, class_teachers(class_id)), guardians(student_id), push_tokens(profile_id)'),
@@ -30,6 +31,9 @@ export async function getEveryone(): Promise<Everyone> {
     settings: rows(settings),
     classes: rows(classes).sort((a, b) => a.name.localeCompare(b.name)),
     students: rows(students).sort(byName),
+    courses: rows(courses)
+      .map(({ course_students, ...course }) => ({ ...course, student_ids: course_students.map(({ student_id }) => student_id) }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     people: rows(people)
       .map(({ staff, guardians, push_tokens, ...person }) => ({
         ...person,
@@ -64,7 +68,7 @@ type Answer = { data: unknown[] | null; error: (Error & { code?: string }) | nul
 function check({ error }: Pick<Answer, 'error'>): void {
   if (!error) return;
   if (error.code === LAST_ADMIN) throw new Refused('last_admin');
-  if (error.code === '23505') throw new Refused('name_taken'); // only class names have to differ
+  if (error.code === '23505') throw new Refused('name_taken'); // only the names of classes and of school classes have to differ
   if (error.code === '23503') throw new Refused('not_found'); // it names something that was deleted meanwhile
   throw error;
 }
@@ -75,7 +79,7 @@ function checkChanged({ data, error }: Answer): void {
   if (data?.length === 0) throw new Refused('not_found');
 }
 
-/** Which classes a teacher has, which teachers a class has, or which children a parent has. */
+/** Which classes a teacher has, which teachers a class has, which children a parent has, or who takes a school class. */
 export type Links = { add: string[]; remove: string[] };
 
 /** The class first and its teachers after. Saving again repeats both without harm. */
@@ -85,6 +89,15 @@ export async function saveClass(id: string, name: string, teachers: Links): Prom
     check(await supabase.from('class_teachers').upsert(teachers.add.map((teacher_id) => ({ class_id: id, teacher_id })), { ignoreDuplicates: true }));
   }
   if (teachers.remove.length > 0) check(await supabase.from('class_teachers').delete().eq('class_id', id).in('teacher_id', teachers.remove));
+}
+
+/** The same for a school class and the students who take it. Someone who is taken out keeps the grades. */
+export async function saveCourse(id: string, name: string, students: Links): Promise<void> {
+  check(await supabase.from('courses').upsert({ id, name }));
+  if (students.add.length > 0) {
+    check(await supabase.from('course_students').upsert(students.add.map((student_id) => ({ course_id: id, student_id })), { ignoreDuplicates: true }));
+  }
+  if (students.remove.length > 0) check(await supabase.from('course_students').delete().eq('course_id', id).in('student_id', students.remove));
 }
 
 /** Also makes a teacher of someone who was not one yet. */

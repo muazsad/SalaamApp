@@ -1,4 +1,4 @@
-import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, zonesToChoose, childrenToChoose } from './form';
+import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose } from './form';
 import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
@@ -49,6 +49,8 @@ test('only what was added or taken away is sent', () => {
   expect(linksToSave(['a', 'b'], ['b', 'c'])).toEqual({ add: ['c'], remove: ['a'] });
   expect(toggled(['a'], 'b')).toEqual(['a', 'b']);
   expect(toggled(['a', 'b'], 'a')).toEqual(['b']);
+  expect(withAll(['a', 'c'], ['a', 'b'])).toEqual(['a', 'c', 'b']); // some were missing
+  expect(withAll(['a', 'c', 'b'], ['a', 'b'])).toEqual(['c']); // all were there
 });
 
 test('a form is changed only when what it would save is', () => {
@@ -68,8 +70,8 @@ test('a student who has left can stay linked, but not be chosen anew', () => {
   const student = (id: string, left_on: string | null): ManagedStudent => ({ id, full_name: id, class_id: 'a', left_on });
   const students = [student('here', null), student('gone', '2026-12-30'), student('leaving', '2026-12-31')];
   expect(students.map((one) => hasLeft(one, '2026-12-30'))).toEqual([false, true, false]);
-  expect(childrenToChoose(students, [], '2026-12-30').map(({ id }) => id)).toEqual(['here', 'leaving']);
-  expect(childrenToChoose(students, ['gone'], '2026-12-30')).toHaveLength(3);
+  expect(studentsToChoose(students, [], '2026-12-30').map(({ id }) => id)).toEqual(['here', 'leaving']);
+  expect(studentsToChoose(students, ['gone'], '2026-12-30')).toHaveLength(3);
 });
 
 describe('school settings', () => {

@@ -28,7 +28,7 @@ export function ManageScreen() {
   );
 }
 
-function Menu({ everyone: { settings, classes, students, people } }: { everyone: Everyone }) {
+function Menu({ everyone: { settings, classes, students, courses, people } }: { everyone: Everyone }) {
   const router = useRouter();
   const today = useToday(settings.time_zone);
   const here = students.filter((student) => !hasLeft(student, today));
@@ -37,6 +37,7 @@ function Menu({ everyone: { settings, classes, students, people } }: { everyone:
     { name: 'Students', line: count(here.length, 'student'), href: '/staff/manage/students' },
     { name: 'People', line: `${count(people.length, 'person', 'people')}, ${on.length} with messages on`, href: '/staff/manage/people' },
     { name: 'Classes', line: count(classes.length, 'class', 'classes'), href: '/staff/manage/classes' },
+    { name: 'School classes', line: courses.map(({ name }) => name).join(', ') || 'Math, English and so on', href: '/staff/manage/school-classes' },
     { name: 'School', line: settings.school_name, href: '/staff/manage/school' },
   ];
   return (
