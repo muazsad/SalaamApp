@@ -741,7 +741,7 @@ The students go to an outside online school, GCVS, for math, English, science an
 |---|---|
 | School class | A name, such as Math. Every student who takes math takes the same one. |
 | Who takes it | Any number of students, from any class. |
-| Grade | One for each student, school class and day, with up to three numbers: the **grade** from 0 to 100 with at most one decimal, **percent complete** from 0 to 100, and the number of pieces of **missing work**. At least one of them. |
+| Grade | One for each student, school class and day, with up to three numbers, and at least one of them: the **grade**, from 0 to 100 with at most one decimal; **percent complete**, a whole number from 0 to 100; and **missing work**, a whole number of pieces from 0 to 999. |
 
 - **Old grades are kept.** A new day is a new grade, and the ones before it never change. That is how a trend shows.
 - **Today's grade can be corrected or deleted,** because a typing mistake is not a trend. Nobody can change or delete one from an earlier day.
@@ -761,15 +761,14 @@ The students go to an outside online school, GCVS, for math, English, science an
 
 What holds for a lesson holds here:
 
-- If saving fails, everything stays on the screen with "Not saved" and Retry. However often a save is sent, it counts once.
-- While nothing is entered, the form follows what someone else saves meanwhile. What was entered always stays.
-- Two people who enter different numbers for the same class both keep theirs. If someone else has just entered another number in the same box, Save does not replace it: the app says what it is now, and the next press of Save replaces it.
+- If saving fails, everything stays on the screen with "Not saved" and Retry. Each press of Save has a number of its own, which Retry sends again, so a save that arrives twice counts once. It never undoes a newer grade, and never brings back a deleted one.
+- While nothing is entered, the form shows what someone else saves meanwhile. What was entered always stays.
+- The last save wins. It replaces today's numbers with the ones that were entered, and a number that was left empty stays as it was.
 - Leaving with something entered asks first.
 
 ### Setting up school classes (admins)
 
 - Manage has a page "School classes": add one, rename one, and choose the students who take it, one by one or a whole class at once.
-- A student's page under Manage has the same choice the other way round, so that a new student does not have to be added in six places.
 - A school class cannot be deleted. Take its students out, and it shows nowhere but here.
 
 ### What parents see
@@ -787,12 +786,13 @@ A third tab, "Grades", for the chosen child: each school class with the last gra
 | | Parent | Teacher | Admin |
 |---|---|---|---|
 | Read the grades of | Own children | Own class | Everyone |
+| See who takes a school class | Own children | Own class | Everyone |
 | Read the names of school classes | Those of their own children | All | All |
 | Enter a grade, and correct or delete today's | No | Own class | Everyone |
 | Add and rename school classes, and choose who takes them | No | No | Yes |
 | Ask who is under 70 | No | No | Yes |
 
-A teacher whose child is in another class sees that child's grades as any parent would, and cannot change them. Grades are only written through `save_grade` and `delete_grade`: nobody can write to the table itself, so nobody can backdate a grade, change an old one, or enter one in another person's name.
+A teacher whose child is in another class sees that child's grades as any parent would, and cannot change them. Grades are only written through `save_grade` and `delete_grade`: nobody can write to the table itself, so nobody can backdate a grade, change an old one, or enter one in another person's name. `save_grade` also refuses a school class that the student does not take now, whoever asks.
 
 ### Choices that are not Muaz's yet
 
@@ -800,7 +800,8 @@ Each is the simplest one. Nothing else is built on them.
 
 - The limit of 70 is fixed, not a school setting.
 - An admin sees low grades in the app. No notification goes to a phone.
-- Left out from the website: the weekly table of all students, expected pace, "no update for 10 days", the fastest drops, and alerts about missing work.
+- Left out from the website: the weekly table of all students, a note on a grade, the dates and the GCVS code of a school class, expected pace, "no update for 10 days", the fastest drops, and alerts about missing work.
+- Who takes a school class is chosen on the page of that school class only. A new student is added there, once for each.
 - A wrong grade that is only noticed a day later stays in the list. The right one is entered as a new grade.
 
 ---
