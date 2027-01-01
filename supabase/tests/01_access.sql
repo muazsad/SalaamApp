@@ -28,7 +28,8 @@ select results_eq($$
     and has_function_privilege('authenticated', p.oid, 'execute')
   order by 1
 $$, $$ values
-  ('delete_grade(uuid,uuid)' collate "C"),
+  ('class_progress()' collate "C"),
+  ('delete_grade(uuid,uuid)'),
   ('delete_recitation(uuid,uuid,jsonb)'),
   ('early_warnings()'),
   ('juz_heard(uuid,date,uuid)'),
@@ -37,7 +38,7 @@ $$, $$ values
   ('save_grade(uuid,uuid,jsonb,uuid)'),
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
   ('server_time()')
-$$, 'signed in: only these nine functions can be called from the app');
+$$, 'signed in: only these ten functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c

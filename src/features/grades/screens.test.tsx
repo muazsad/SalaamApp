@@ -7,6 +7,8 @@ import * as auth from '@/features/auth/api';
 import * as lessons from '@/features/recitations/api';
 import { NotYourStudent } from '@/features/recitations/problems';
 import * as students from '@/features/students/api';
+import * as summary from '@/features/summary/api';
+import * as warnings from '@/features/warnings/api';
 import { queryClient } from '@/lib/query';
 
 import * as api from './api';
@@ -16,6 +18,8 @@ import type { Course, Grade, Numbers } from './types';
 jest.mock('@/features/auth/api');
 jest.mock('@/features/recitations/api');
 jest.mock('@/features/students/api');
+jest.mock('@/features/summary/api');
+jest.mock('@/features/warnings/api');
 jest.mock('./api');
 
 const TODAY = '2026-12-30';
@@ -72,6 +76,8 @@ beforeEach(() => {
   jest.mocked(lessons.getClassDay).mockResolvedValue([]);
   jest.mocked(students.getSchool).mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] });
   jest.mocked(students.getStudents).mockResolvedValue([{ id: 'yusuf', full_name: 'Yusuf Example', class_id: 'class-1', current_juz: 5, attendance: null, alert: null }]);
+  jest.mocked(summary.getToday).mockResolvedValue({ classes: [], school_break: null });
+  jest.mocked(warnings.getWarnings).mockResolvedValue([]);
   jest.mocked(students.getDetails).mockResolvedValue({ setup: null, finished: [], tests: [], booked: null, sabaqs: [], attendance: [] });
   jest.mocked(students.getWeek).mockResolvedValue({ lessons: [], attendance: [] });
   server.getCourses.mockImplementation(async (id) => (id === 'yusuf' ? courses() : []));
@@ -353,11 +359,11 @@ test('the student page says so when there are no school classes, and when the gr
 describe('grades under 70', () => {
   const asAdmin = () => jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Salma Example', email: null, staffName: 'Ustadha Salma', isAdmin: true, isParent: false });
 
-  test('an admin sees them above the students, and a better grade takes one away', async () => {
+  test('an admin sees them in the summary, and a better grade takes one away', async () => {
     asAdmin();
     put('Math', { grade: 65 }, '2026-12-29');
     put('Science', { grade: 69.5 }, '2026-12-29');
-    await open('/staff/students');
+    await open('/staff/summary');
     await sees('Grades under 70');
     await tap('Yusuf Example, Math 65, Science 69.5');
     await tap(/^Math, last grade 65/);
@@ -380,24 +386,24 @@ describe('grades under 70', () => {
     expect(server.getLowGrades).not.toHaveBeenCalled();
   });
 
-  test('with many of them the list of students stays near', async () => {
+  test('with many of them only the first ones show', async () => {
     asAdmin();
     const many = ['Aisha', 'Dawud', 'Hafsa', 'Musa', 'Ruqayya', 'Sumayya'].map((name) => ({ id: name, full_name: `${name} Example`, class_id: 'class-1', current_juz: 5, attendance: null, alert: null }));
     jest.mocked(students.getStudents).mockResolvedValue(many);
     server.getLowGrades.mockResolvedValue([...many, { id: 'left' }].map(({ id }) => ({ student_id: id, course_id: 'math', course: 'Math', grade: 60, day: TODAY })));
-    await open('/staff/students');
+    await open('/staff/summary');
     await find('Ruqayya Example, Math 60');
     expect(screen.queryByRole('button', { name: 'Sumayya Example, Math 60' })).toBeNull();
     await tap('Show all 6');
     await find('Sumayya Example, Math 60');
   });
 
-  test('when they do not load, an admin is told, and the students still show', async () => {
+  test('when they do not load, an admin is told, and the rest of the summary still shows', async () => {
     asAdmin();
     server.getLowGrades.mockRejectedValueOnce(NO_CONNECTION).mockRejectedValueOnce(NO_CONNECTION);
     put('Math', { grade: 65 }, '2026-12-29');
-    await open('/staff/students');
-    await find(/^Yusuf Example/);
+    await open('/staff/summary');
+    await sees('Attendance and lessons are entered for every class.');
     expect(await screen.findByText(/^Could not load the grades under 70\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
     await tap('Try again');
     await find('Yusuf Example, Math 65');

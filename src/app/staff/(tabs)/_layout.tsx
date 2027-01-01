@@ -8,7 +8,11 @@ const TABS = [
   { name: 'record', href: '/staff/record', label: 'Record' },
   { name: 'students', href: '/staff/students', label: 'Students' },
 ] as const;
-const ADMIN_TABS = [...TABS, { name: 'manage', href: '/staff/manage', label: 'Manage' }] as const;
+const ADMIN_TABS = [
+  ...TABS,
+  { name: 'summary', href: '/staff/summary', label: 'Summary' },
+  { name: 'manage', href: '/staff/manage', label: 'Manage' },
+] as const;
 
 /** The screens with the bar at the bottom. Forms and a student's own page open over them. */
 export default function StaffTabs() {

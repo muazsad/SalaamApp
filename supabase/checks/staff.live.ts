@@ -9,6 +9,7 @@ import { paceStarts } from '@/features/recitations/pace';
 import * as students from '@/features/students/api';
 import { NotYourStudent } from '@/features/recitations/problems';
 import type { SetupToSave } from '@/features/students/setup';
+import { getToday } from '@/features/summary/api';
 import { getWarnings } from '@/features/warnings/api';
 import type { Setup } from '@/features/students/types';
 import { now } from '@/lib/clock';
@@ -237,6 +238,31 @@ test('only an admin is told who is falling behind, and the next lesson or a brea
   for (const email of ['kareem@example.com', 'parent01@example.com']) {
     await signIn(email);
     await expect(getWarnings()).rejects.toMatchObject({ code: '42501' });
+  }
+});
+
+test('only an admin is told what is still to enter, and on a day off nobody has anything to', async () => {
+  const [{ school_days }] = await asServer<{ school_days: number[] }[]>('/rest/v1/school_settings');
+  const open = (days: number[]) => asServer('/rest/v1/school_settings?id=eq.true', 'PATCH', { school_days: days });
+  await open([1, 2, 3, 4, 5, 6, 7]);
+  try {
+    await signIn('kareem@example.com');
+    await expect(getToday(today)).rejects.toMatchObject({ code: '42501' });
+    await attendance.saveAttendance(today, { assumedPresent: inClass1.slice(1), marked: [{ id: YUSUF, status: 'absent' }] });
+    await signIn('admin@example.com');
+    const { classes, school_break } = await getToday(today);
+    expect(school_break).toBeNull();
+    expect(classes.map(({ class: name, teachers, no_attendance }) => [name, teachers, no_attendance])).toEqual([['Class 1', ['Ustadh Kareem'], 0], ['Class 2', ['Ustadha Maryam'], 10]]);
+    expect(classes[0].no_lesson).toHaveLength(13); // not Yusuf, who is absent, and not Aisha, who has no set-up
+    expect(classes[1].no_lesson).toHaveLength(9); // not Noor
+
+    await asServer('/rest/v1/school_breaks', 'POST', { name: 'Two days off', starts_on: addDays(today, -1), ends_on: today });
+    expect(await getToday(today)).toEqual({ classes: [], school_break: 'Two days off' });
+    await signIn('parent01@example.com');
+    await expect(getToday(today)).rejects.toMatchObject({ code: '42501' });
+  } finally {
+    await open(school_days);
+    await asServer('/rest/v1/school_breaks?name=eq.Two days off', 'DELETE');
   }
 });
 

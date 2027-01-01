@@ -1,10 +1,11 @@
-// The early warnings above the list of students, in the real routes, with the server made up.
+// The early warnings in the admin's summary, in the real routes, with the server made up.
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import '../../../jest.app';
 
 import * as auth from '@/features/auth/api';
 import * as grades from '@/features/grades/api';
 import * as students from '@/features/students/api';
+import * as summary from '@/features/summary/api';
 import { queryClient } from '@/lib/query';
 
 import * as api from './api';
@@ -14,6 +15,7 @@ jest.mock('@/features/auth/api');
 jest.mock('@/features/grades/api');
 jest.mock('@/features/recitations/api');
 jest.mock('@/features/students/api');
+jest.mock('@/features/summary/api');
 jest.mock('./api');
 
 const server = jest.mocked(api);
@@ -21,7 +23,8 @@ const FINE: Omit<Warning, 'student_id'> = { last_sabaq: '2026-12-29', no_sabaq: 
 
 const find = (name: string | RegExp, role = 'button') => waitFor(() => screen.getAllByRole(role, { name }).at(-1)!);
 const tap = async (name: string | RegExp) => fireEvent.press(await find(name));
-const open = () => renderRouter('./src/app', { initialUrl: '/staff/students' });
+const open = (address = '/staff/summary') => renderRouter('./src/app', { initialUrl: address });
+const DONE = 'Attendance and lessons are entered for every class.';
 const signedInAs = (isAdmin: boolean) => jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Salma Example', email: null, staffName: 'Ustadha Salma', isAdmin, isParent: false });
 
 beforeEach(() => {
@@ -32,6 +35,7 @@ beforeEach(() => {
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
   jest.mocked(auth.getUserId).mockResolvedValue('me');
   signedInAs(true);
+  jest.mocked(summary.getToday).mockResolvedValue({ classes: [], school_break: null });
   jest.mocked(grades.getLowGrades).mockResolvedValue([]);
   jest.mocked(grades.getCourses).mockResolvedValue([]);
   jest.mocked(students.getSchool).mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] });
@@ -58,29 +62,31 @@ test('an admin sees who is falling behind and why, and a tap opens the student',
   ]);
   await tap(/^Musa Example, No new sabaq/);
   await find('Musa Example', 'header');
+  await tap('Back');
+  await find('Summary', 'header');
 });
 
 test('without any warnings nothing shows about them', async () => {
   server.getWarnings.mockResolvedValue([]);
   await open();
-  await find(/^Yusuf Example/);
+  await screen.findByText(DONE);
   await waitFor(() => expect(server.getWarnings).toHaveBeenCalled());
   expect(screen.queryByText('Early warnings')).toBeNull();
 });
 
 test('a teacher sees nothing of it, and the app does not ask', async () => {
   signedInAs(false);
-  await open();
+  await open('/staff/students');
   await find(/^Musa Example/);
   expect(screen.queryByText(/warning|school days/i)).toBeNull();
   expect(server.getWarnings).not.toHaveBeenCalled();
 });
 
-test('when they do not load, an admin is told, and the students still show', async () => {
+test('when they do not load, an admin is told, and the rest of the summary still shows', async () => {
   const lost = new Error('no connection');
   server.getWarnings.mockRejectedValueOnce(lost).mockRejectedValueOnce(lost);
   await open();
-  await find(/^Yusuf Example/);
+  await screen.findByText(DONE);
   expect(await screen.findByText(/^Could not load the early warnings\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
   await tap('Try again');
   await find(/^Musa Example, No new sabaq/);
