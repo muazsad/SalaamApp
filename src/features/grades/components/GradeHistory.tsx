@@ -11,14 +11,19 @@ import { colors, spacing } from '@/theme';
 import type { Grade } from '../types';
 import { progressText } from '../wording';
 
-const AT_FIRST = 6;
+type Props = {
+  grades: readonly Grade[];
+  today: Day;
+  /** How many show before "Show all". */
+  atFirst?: number;
+};
 
 /** Grades under each other, the newest first, each with a bar so that the trend shows. */
-export function GradeHistory({ grades, today }: { grades: readonly Grade[]; today: Day }) {
+export function GradeHistory({ grades, today, atFirst = 6 }: Props) {
   const [all, setAll] = useState(false);
   return (
     <>
-      {grades.slice(0, all ? undefined : AT_FIRST).map(({ id, day, grade, ...rest }) => {
+      {grades.slice(0, all ? undefined : atFirst).map(({ id, day, grade, ...rest }) => {
         const date = fullDate(day, today);
         const progress = progressText(rest);
         return (
@@ -40,7 +45,7 @@ export function GradeHistory({ grades, today }: { grades: readonly Grade[]; toda
           </View>
         );
       })}
-      {!all && grades.length > AT_FIRST && <TextLink label={`Show all ${grades.length}`} onPress={() => setAll(true)} />}
+      {!all && grades.length > atFirst && <TextLink label={`Show all ${grades.length}`} onPress={() => setAll(true)} />}
     </>
   );
 }

@@ -14,6 +14,7 @@ export default function ParentLayout() {
         tabs={[
           { name: 'record', href: '/parent/record', label: 'Daily record' },
           { name: 'progress', href: '/parent/progress', label: 'Progress' },
+          { name: 'grades', href: '/parent/grades', label: 'Grades' },
         ]}
       />
     </ChosenChild>
