@@ -29,7 +29,7 @@ export function JuzTests({ tests, booked, today, words }: Props) {
         <View>
           {tests.map((test, n) => {
             const word = RESULT_WORDS[test.result][words];
-            const when = [fullDate(test.day, today), mistakesText(test.mistakes ?? null)].filter(Boolean).join(', ');
+            const when = [fullDate(test.day, today), words === 'teachers' && mistakesText(test.mistakes ?? null)].filter(Boolean).join(', ');
             return (
               <ResultLine
                 key={test.id}
