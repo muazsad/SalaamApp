@@ -24,7 +24,7 @@ const ROUTER_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, backgr
 export function AppStack() {
   useFollowUser();
   const access = useAccess();
-  const signOut = useSignOut();
+  const { signOut, isPending } = useSignOut();
 
   if (access.status === 'no_database') {
     return (
@@ -44,7 +44,7 @@ export function AppStack() {
     return (
       <Screen>
         <ErrorState message="Could not load your account. Check the connection and try again." onRetry={access.retry} />
-        <TextLink label="Sign out" onPress={() => signOut.mutate()} />
+        <TextLink label={isPending ? 'Signing out' : 'Sign out'} disabled={isPending} onPress={signOut} />
       </Screen>
     );
   }
