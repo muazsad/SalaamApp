@@ -1469,7 +1469,7 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0010_early_warnings.sql` is for section 15.
 
 - `school_breaks` holds the breaks. Everyone who is signed in may read them, and only admins change them.
-- `private.times_away` holds when a student who came back had been away. A trigger fills it from `left_on`.
+- `times_away` holds when a student who came back had been away. A trigger fills it from `left_on`, and the app can neither read nor change it.
 - `early_warnings` says which students have a warning, one row for each, and answers only an admin.
 
 ---

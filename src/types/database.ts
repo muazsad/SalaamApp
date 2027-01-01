@@ -429,6 +429,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"times_away": {
+                  Row: {
+                    "back_on": string,"left_on": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "back_on": string,"left_on": string,"student_id": string
+                  }
+                  Update: {
+                    "back_on"?: string,"left_on"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "times_away_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
