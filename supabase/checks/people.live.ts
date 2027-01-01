@@ -525,15 +525,17 @@ test('an admin adds a break once, changes only what was changed on the page, and
   await signIn('admin@example.com');
   const now = async () => (await people.getEveryone()).breaks.find(({ id }) => id === NEW_BREAK);
   const row = { name: 'New break', starts_on: '2027-03-01', ends_on: '2027-03-05' };
-  await people.addBreak(NEW_BREAK, row);
+  await people.addBreak(NEW_BREAK, row, {});
   await people.changeBreak(NEW_BREAK, { ends_on: '2027-03-06' }); // someone else, before Retry
-  await people.addBreak(NEW_BREAK, row); // Retry, after an answer got lost
+  await people.addBreak(NEW_BREAK, row, {}); // Retry, after an answer got lost
   expect(await now()).toEqual({ id: NEW_BREAK, ...row, ends_on: '2027-03-06' });
+  await people.addBreak(NEW_BREAK, { ...row, name: 'Corrected' }, { name: 'Corrected' }); // and with a correction
+  expect(await now()).toEqual({ id: NEW_BREAK, name: 'Corrected', starts_on: '2027-03-01', ends_on: '2027-03-06' });
   await people.changeBreak(NEW_BREAK, { name: 'New name' }); // from a page that is older than the new last day
   expect(await now()).toEqual({ id: NEW_BREAK, name: 'New name', starts_on: '2027-03-01', ends_on: '2027-03-06' });
   await people.changeBreak(NEW_BREAK, {});
   await expect(people.changeBreak(NEW_BREAK, { starts_on: '2027-03-07' })).rejects.toMatchObject({ problem: 'invalid' });
-  await expect(people.addBreak(newId(), { ...row, ends_on: '2029-03-05' })).rejects.toMatchObject({ problem: 'invalid' });
+  await expect(people.addBreak(newId(), { ...row, ends_on: '2029-03-05' }, {})).rejects.toMatchObject({ problem: 'invalid' });
   await people.deleteBreak(NEW_BREAK);
   expect(await now()).toBeUndefined();
   await expect(people.changeBreak(NEW_BREAK, { name: 'New name' })).rejects.toMatchObject({ problem: 'not_found' });

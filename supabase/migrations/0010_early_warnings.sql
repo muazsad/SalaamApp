@@ -22,6 +22,37 @@ create policy "everyone reads" on public.school_breaks for select to authenticat
 create policy "admins write" on public.school_breaks for all to authenticated
   using ((select private.is_admin())) with check ((select private.is_admin()));
 
+-- Students who were away -----------------------------------------------------------
+-- When a student who had left comes back, the days in between do not count either. The app cannot read or
+-- change this: it follows from `left_on`.
+
+create table private.times_away (
+  student_id uuid not null references public.students on delete cascade,
+  left_on    date not null,
+  back_on    date not null,                         -- the first day back
+  primary key (student_id, left_on)
+);
+
+create function private.remember_time_away() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  today constant date := private.school_today();
+begin
+  if old.left_on < today and (new.left_on is null or new.left_on > today) then
+    insert into private.times_away (student_id, left_on, back_on) values (new.id, old.left_on, today)
+    on conflict (student_id, left_on) do update set back_on = excluded.back_on;
+  end if;
+  return null;
+end;
+$$;
+
+create trigger remember_time_away
+  after update of left_on on public.students
+  for each row execute function private.remember_time_away();
+
+revoke all on private.times_away from public, anon, authenticated;
+revoke execute on function private.remember_time_away() from public, anon, authenticated;
+
 -- The warnings -------------------------------------------------------------------
 -- One row for each student with at least one. What is fine is null, or an empty list.
 --
@@ -67,7 +98,12 @@ begin
                select from public.next_portions n
                where n.student_id = s.id and n.kind = 'juz_test' and n.due_on >= today
              ) as has_test,
-             (select count(*) from public.finished_juz f where f.student_id = s.id) = 30 as has_all
+             (select count(*) from public.finished_juz f where f.student_id = s.id) = 30 as has_all,
+             case when exists (select from private.times_away a where a.student_id = s.id) then array(
+               select d from unnest(school_days) as d
+               where not exists (select from private.times_away a where a.student_id = s.id and d >= a.left_on and d < a.back_on)
+               order by d desc
+             ) else school_days end as days
       from public.students s
       left join lateral (
         select r.day from public.recitations r
@@ -79,8 +115,8 @@ begin
     ), found as (
       select k.id, k.full_name, k.sabaq_day,
              -- So many school days lie after it when it was before the last so many of them.
-             case when not k.has_test and not k.has_all and k.sabaq_since < school_days[sabaq_limit]
-                  then (select count(*)::integer from unnest(school_days) as d where d > k.sabaq_since) end as sabaq_days,
+             case when not k.has_test and not k.has_all and k.sabaq_since < k.days[sabaq_limit]
+                  then (select count(*)::integer from unnest(k.days) as d where d > k.sabaq_since) end as sabaq_days,
              case when k.has_test then '{}' else array(
                select f.juz
                from public.finished_juz f
@@ -90,7 +126,7 @@ begin
                  order by r.day desc
                  limit 1
                ) as heard on true
-               where f.student_id = k.id and greatest(heard.day, f.finished_on) < school_days[juz_limit + 1]
+               where f.student_id = k.id and greatest(heard.day, f.finished_on) < k.days[juz_limit + 1]
                order by f.juz
              ) end as juz,
              array(
