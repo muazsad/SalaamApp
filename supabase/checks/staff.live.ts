@@ -149,7 +149,7 @@ test('a parent who asks the staff screens for data gets no class and only their 
 
 test('signed out, nothing is sent and nothing is saved', async () => {
   await signOut();
-  await expect(students.getSchool()).rejects.toThrow();
+  await expect(students.getSchool()).rejects.toThrow('Nobody is signed in.');
   await expect(students.getStudents([CLASS_1], today, NEW_YORK)).rejects.toMatchObject({ code: '42501' });
   await expect(attendance.saveAttendance(today, { assumedPresent: [YUSUF], assumedAway: [], marked: [] })).rejects.toMatchObject({ code: '42501' });
 });

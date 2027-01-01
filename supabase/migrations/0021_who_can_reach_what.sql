@@ -17,11 +17,11 @@ begin
   end if;
   if exists (
     select from auth.sessions
-    where id::text = claims ->> 'session_id' and user_id::text = claims ->> 'sub' and (not_after is null or not_after > now())
+    where id = (claims ->> 'session_id')::uuid and user_id = (claims ->> 'sub')::uuid and (not_after is null or not_after > now())
   ) then
     return;
   end if;
-  if exists (select from auth.users where id::text = claims ->> 'sub') then
+  if exists (select from auth.users where id = (claims ->> 'sub')::uuid) then
     raise exception 'This session has ended.' using errcode = 'PT401';   -- the API answers with 401
   end if;
   perform set_config('request.jwt.claims', '{"role": "authenticated"}', true);
@@ -95,15 +95,13 @@ revoke execute on function private.keep_login(), private.no_own_password() from 
 create function private.forget_old_sign_ins() returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
+  here constant text[] := array(select id::text from auth.users) || '00000000-0000-0000-0000-000000000000'::text;  -- the last is the server itself
   gone integer;
 begin
-  delete from auth.audit_log_entries a
-  where a.created_at < now() - interval '30 days'
-     or exists (
-       select from unnest(array[a.payload ->> 'actor_id', a.payload -> 'traits' ->> 'user_id']) as about (id)
-       where about.id <> '00000000-0000-0000-0000-000000000000'          -- the server itself
-         and not exists (select from auth.users u where u.id::text = about.id)
-     );
+  delete from auth.audit_log_entries
+  where created_at < now() - interval '30 days'
+     or payload ->> 'actor_id' <> all (here)
+     or payload -> 'traits' ->> 'user_id' <> all (here);
   get diagnostics gone = row_count;
   return gone;
 end;

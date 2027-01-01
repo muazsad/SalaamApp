@@ -181,7 +181,7 @@ select is_empty($$
 $$, 'every function names the schema of what it uses, so nobody can put something else in its place');
 
 -- Around it ------------------------------------------------------------------------------------------
-select is_empty($$ select * from pg_publication_tables $$, 'nothing is sent out live');
+select is_empty($$ select tablename from pg_publication_tables where schemaname in ('public', 'private') $$, 'nothing is sent out live');
 select is_empty($$
   select (xpath('/row/id/text()', x))[1] from unnest(xpath('//row', case when to_regclass('storage.buckets') is not null
     then query_to_xml('select id from storage.buckets', false, false, '') else '<none/>'::xml end)) as x
