@@ -1,4 +1,4 @@
-import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { isAuthRefreshDiscardedError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 import { setClock } from '@/lib/clock';
 import { callFunction, hasDatabase, supabase } from '@/lib/supabase';
@@ -84,10 +84,12 @@ const askMe = (userId: string) =>
 export async function getMe(userId: string): Promise<Me | null> {
   let [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
   // A phone whose clock is behind does not notice that its session ran out, and never renews it. When
-  // it cannot be renewed, the server has ended it.
+  // it cannot be renewed, the server has ended it. "Discarded" is not that: someone signed in or out meanwhile, or
+  // another tab renewed it first.
   if (status === 401) {
     const renewed = await supabase.auth.refreshSession();
-    if (renewed.error && !isAuthRetryableFetchError(renewed.error)) throw new SessionEnded();
+    const hasEnded = renewed.error && !isAuthRetryableFetchError(renewed.error) && !isAuthRefreshDiscardedError(renewed.error);
+    if (hasEnded) throw new SessionEnded();
     if (renewed.data.session) [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
   }
   if (error) throw error;

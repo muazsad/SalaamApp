@@ -456,6 +456,21 @@ describe('signing out while a request about the phone is on its way', () => {
     expect(localStorage.getItem('phone-saved')).toBe(ADDRESS);
   });
 
+  test('hearing late that the session had ended does not sign out the next person', async () => {
+    await open(PARENT, '/account');
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    const { promise, resolve } = later();
+    jest.mocked(auth.getMe).mockImplementationOnce(async () => (await promise, Promise.reject(new SessionEnded())));
+    await act(async () => void queryClient.refetchQueries({ queryKey: ['me'] }));
+    await press('Sign out');
+    await lands('/sign-in');
+    await act(async () => tellApp('user-2'));
+    await waitFor(() => expect(onServer).toEqual([ADDRESS]));
+    await act(async () => resolve());
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('phone-saved')).toBe(ADDRESS);
+  });
+
   test('an answer that comes when the next person is there leaves their phone alone', async () => {
     await open(PARENT, '/account');
     await waitFor(() => expect(onServer).toEqual([ADDRESS]));

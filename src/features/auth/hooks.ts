@@ -12,6 +12,9 @@ const USER = ['user'] as const;
 const SIGN_OUT = ['sign-out'] as const;
 const ONE_MINUTE = 60 * 1000;
 
+/** Whoever is signed in now. What takes a while uses it to see that the next person is not there yet. */
+const userNow = (client: QueryClient) => client.getQueryData<string | null>(USER);
+
 /** Keeps the app in step with who is signed in. Used once, by the root layout. */
 export function useFollowUser(): void {
   const client = useQueryClient();
@@ -35,11 +38,11 @@ export function useUserId() {
 }
 
 /** When the server has ended the session, nothing stays on the phone, and the sign-in opens. */
-async function getMe(userId: string): Promise<Me | null> {
+async function getMe(client: QueryClient, userId: string): Promise<Me | null> {
   try {
     return await api.getMe(userId);
   } catch (error) {
-    if (error instanceof SessionEnded) {
+    if (error instanceof SessionEnded && userNow(client) === userId) {
       // Without whileLeaving: nothing has to be held back, because the server takes no phone from a session that has ended.
       forgetThisPhone(userId);
       await api.signOut();
@@ -50,10 +53,11 @@ async function getMe(userId: string): Promise<Me | null> {
 
 /** The signed-in person. It is checked again every minute, so a teacher made inactive is let out. */
 export function useMe() {
+  const client = useQueryClient();
   const userId = useUserId().data ?? null;
   return useQuery({
     queryKey: ['me', userId],
-    queryFn: () => (userId === null ? null : getMe(userId)),
+    queryFn: () => (userId === null ? null : getMe(client, userId)),
     enabled: userId !== null,
     refetchInterval: ONE_MINUTE,
   });
@@ -102,8 +106,6 @@ export function useRememberView(view: View): void {
 export const useSendCode = () => useMutation({ mutationFn: api.sendCode });
 export const useSignInWithCode = () => useMutation({ mutationFn: api.signInWithCode });
 export const useSignInWithPassword = () => useMutation({ mutationFn: api.signInWithPassword });
-/** Whoever is signed in now. What takes a while uses it to see that the next person is not there yet. */
-const userNow = (client: QueryClient) => client.getQueryData<string | null>(USER);
 
 /** Messages stop on this phone first: that can only be done while the person is still signed in. */
 export function useSignOut() {
