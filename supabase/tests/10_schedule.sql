@@ -5,8 +5,9 @@ select plan(16);
 
 -- The schedule ----------------------------------------------------------------------
 select results_eq($$ select jobname::text, schedule, active from cron.job order by 1 $$,
-  $$ values ('forget-old-runs', '0 8 * * *', true), ('send-messages', '* * * * *', true) $$,
-  'the sender runs every minute');
+  $$ values ('forget-old-messages', '23 * * * *', true), ('forget-old-runs', '0 8 * * *', true),
+  ('forget-old-sign-ins', '37 * * * *', true), ('send-messages', '* * * * *', true) $$,
+  'the sender runs every minute, and the two clean-ups every hour');
 
 -- Runs what the schedule runs. What it asks for only leaves when this file ends, and it is rolled back.
 create function pg_temp.tick() returns void language plpgsql as $$
@@ -36,16 +37,16 @@ select pg_temp.sign_in('teacher_a');
 insert into public.attendance (student_id, day, status) values (pg_temp.id('yusuf'), private.school_today(), 'absent')
   on conflict (student_id, day) do update set status = 'absent';
 select throws_ok($$ select * from public.push_tickets $$, '42501', null, 'a teacher cannot read tickets');
-select throws_ok($$ insert into public.push_tickets (id, token, profile_id) values ('x', 'x', pg_temp.id('teacher_a')) $$,
+select throws_ok($$ insert into public.push_tickets (id, phone_id, profile_id) values ('x', gen_random_uuid(), pg_temp.id('teacher_a')) $$,
   '42501', null, 'a teacher cannot write one');
 
 select pg_temp.be_server();
-insert into public.push_tickets (id, token, profile_id, message_id)
-select 'ticket of ' || p.name, 'phone of ' || p.name, m.profile_id, m.id
+insert into public.push_tickets (id, phone_id, profile_id, message_id)
+select 'ticket of ' || p.name, gen_random_uuid(), m.profile_id, m.id
 from (values ('mother'), ('father')) as p(name)
 join public.messages m on m.profile_id = pg_temp.id(p.name) and m.student_id = pg_temp.id('yusuf') and m.kind = 'absence';
 select is((select count(*) from public.push_tickets where id like 'ticket of %'), 2::bigint, 'the server can write tickets');
-select throws_ok($$ insert into public.push_tickets (id, token) values ('nobody', 'phone') $$, '23502', null,
+select throws_ok($$ insert into public.push_tickets (id, phone_id) values ('nobody', gen_random_uuid()) $$, '23502', null,
   'a ticket always says whose phone it is');
 
 select pg_temp.be_owner();

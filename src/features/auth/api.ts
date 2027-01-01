@@ -1,9 +1,9 @@
-import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { isAuthRefreshDiscardedError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 import { setClock } from '@/lib/clock';
 import { callFunction, hasDatabase, supabase } from '@/lib/supabase';
 
-import { type Me, sendCodeProblem, SignInError, signInProblem } from './rules';
+import { type Me, sendCodeProblem, SessionEnded, SignInError, signInProblem } from './rules';
 
 export const isConnectedToDatabase = () => hasDatabase;
 
@@ -25,11 +25,19 @@ export async function signInWithPassword(input: { email: string; password: strin
   if (error) throw new SignInError(signInProblem(error));
 }
 
-/** Signs out on this phone only. The person's other phones stay signed in. */
+/**
+ * Signs out on this phone only. The person's other phones stay signed in. This is over as soon as the phone has
+ * forgotten the session, and then the next person can sign in. The server hears of it after that, which can take long
+ * on a bad connection. An error only means that it did not hear, and there is nothing to do about that.
+ */
 export async function signOut(): Promise<void> {
-  // The phone forgets the session before it tells the server, so this works without a connection.
-  // An error only means that the server did not hear of it, and there is nothing to do about that.
-  await supabase.auth.signOut({ scope: 'local' });
+  let stop = () => {};
+  const forgotten = new Promise<void>((resolve) => {
+    const { data } = supabase.auth.onAuthStateChange((event) => event === 'SIGNED_OUT' && resolve());
+    stop = () => data.subscription.unsubscribe();
+  });
+  await Promise.race([forgotten, supabase.auth.signOut({ scope: 'local' }).catch(() => {})]);
+  stop();
 }
 
 /** Deletes the login and the personal details of the person who is signed in. The students' records stay. */
@@ -70,14 +78,19 @@ const askMe = (userId: string) =>
     .maybeSingle();
 
 /**
- * Null when the login exists but the school has removed the person. The app asks this first, and again
- * every minute, so the time comes along with it.
+ * Null when the school has removed the person. The app asks this first, and again every minute, so the
+ * time comes along with it.
  */
 export async function getMe(userId: string): Promise<Me | null> {
   let [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
-  // A phone whose clock is behind does not notice that its session ran out, and never renews it.
-  if (status === 401 && (await supabase.auth.refreshSession()).data.session) {
-    [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
+  // A phone whose clock is behind does not notice that its session ran out, and never renews it. When
+  // it cannot be renewed, the server has ended it. "Discarded" is not that: someone signed in or out meanwhile, or
+  // another tab renewed it first.
+  if (status === 401) {
+    const renewed = await supabase.auth.refreshSession();
+    const hasEnded = renewed.error && !isAuthRetryableFetchError(renewed.error) && !isAuthRefreshDiscardedError(renewed.error);
+    if (hasEnded) throw new SessionEnded();
+    if (renewed.data.session) [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
   }
   if (error) throw error;
   if (!data) return null;

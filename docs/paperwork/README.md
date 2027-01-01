@@ -27,7 +27,7 @@ This repository is public. Fill in the blanks in the school's own copy, and neve
 ## Decisions for the school, or a lawyer (decide)
 
 1. **Which student privacy rules apply** (A8 in the spec). See the next section. Ask a lawyer.
-2. **How long to keep things:** a student's records after they leave, parents' accounts, sent messages, and consent forms. The spec sets no time for any of these.
+2. **How long to keep things:** a student's records after they leave, parents' accounts, and consent forms. The spec sets no time for any of these. For sent messages it suggests 30 days, and the app is set to that (A11 and section 5 of the spec). Confirm it or choose another number.
 3. **Whether the policy's promises are right for the school,** above all: the companies it uses must agree to protect the information as well as the policy says, and parents may ask about mistake counts.
 4. **The people who build the app** will be able to see real records in the live database. Decide who, and put it in a written agreement.
 5. **Religion on the store forms.** Lesson records at an Islamic school can show a family's religion. Ask a lawyer how to answer both stores.
@@ -71,7 +71,7 @@ The drafts promise these, or a reviewer will look for them. The spec does not ha
 2. **Send a confirmation text** when a parent is added. Twilio requires one for any repeating texts. (Phase 8)
 3. **After STOP, two things are needed to start again:** a new date in the app, and START from the parent's phone, because [Twilio blocks the number](https://www.twilio.com/docs/api/errors/21610) until then. (Phase 8)
 4. **Turn down Twilio's storage.** It keeps message text for [up to 13 months unless you change it](https://help.twilio.com/articles/4410585868443-Data-Retention-and-Deletion-in-Twilio-Products). (Phase 8)
-5. **Clear old messages and push tickets.** `messages` keeps every message for good, and `push_tickets` keeps a phone's token even after its owner deletes their account. (Phase 5)
+5. **Clear old messages and push tickets.** Done: section 5 of the spec, "What is kept, and for how long".
 6. **A web page to ask for account deletion.** Google wants a link that works without the app. (Phase 7)
 
 ## What could not be checked

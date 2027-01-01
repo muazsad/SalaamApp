@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from './api';
 
 const KEY = ['child', 'announcements'] as const; // under "child", so that pulling the daily record down loads them again
+const ONE_MINUTE = 60 * 1000;
 
-export const useAnnouncements = () => useQuery({ queryKey: KEY, queryFn: api.getAnnouncements });
+// Every minute, so that a new one is on the screen before the message about it comes, two minutes after it was posted.
+export const useAnnouncements = () => useQuery({ queryKey: KEY, queryFn: api.getAnnouncements, refetchInterval: ONE_MINUTE });
 
 export function useMarkRead() {
   const client = useQueryClient();

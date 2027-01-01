@@ -15,8 +15,8 @@ export const getsMessages = ({ isParent, isAdmin }: Me): boolean => isParent || 
 /** Why the app wants to send messages, in one sentence. */
 export const whyMessages = ({ isParent }: Me): string =>
   isParent
-    ? "The app can tell you when your child is absent, and send you each day's record."
-    : 'The app can tell you when a student is marked absent, so that a mistake is corrected before parents hear of it.';
+    ? "The app can tell you when your child is absent, what the school decides about an absence you report and when there is an announcement, and send you each day's record."
+    : 'The app can tell you when a parent reports an absence, and when a student is marked absent, so that a mistake is corrected before parents hear of it.';
 
 // Opening the right place ---------------------------------------------------------
 
@@ -24,16 +24,20 @@ const day = z.iso.date();
 const Opened = z.discriminatedUnion('open', [
   z.object({ open: z.literal('day'), message: z.number(), child: z.uuid(), day }),
   z.object({ open: z.literal('attendance'), message: z.number() }),
+  z.object({ open: z.literal('reports'), message: z.number() }),
+  z.object({ open: z.literal('announcements'), message: z.number() }),
 ]);
+
+/** A new announcement is on top of the daily record. */
+const PLACES = { attendance: '/staff/students', reports: '/staff/summary', announcements: '/parent/record' } as const;
 
 /** Where a tap on a message leads, or null when the message says nothing that we know. */
 export function placeFor(data: unknown): Href | null {
   const opened = Opened.safeParse(data);
   if (!opened.success) return null;
   const { message, ...rest } = opened.data;
-  return rest.open === 'day'
-    ? { pathname: '/parent/record', params: { child: rest.child, day: rest.day, message } }
-    : { pathname: '/staff/students', params: { message } };
+  if (rest.open === 'day') return { pathname: '/parent/record', params: { child: rest.child, day: rest.day, message } };
+  return { pathname: PLACES[rest.open], params: { message } };
 }
 
 export type OpenedDay = { child: string; day: Day };

@@ -170,6 +170,26 @@ test('the student page says how often the student was late', async () => {
   await sees('Tuesday 29 December, arrived at 8:25 am');
 });
 
+test('a student page that was still loading during a save loads again when it is opened', async () => {
+  const before = details.yusuf;
+  let arrives = () => {};
+  server.getDetails.mockImplementationOnce(() => new Promise((resolve) => (arrives = () => resolve(before))));
+  await tap('Students', 'tab');
+  await tap('Yusuf Example, Juz 5');
+  await waitFor(() => expect(server.getDetails).toHaveBeenCalledTimes(1));
+  await tap('Back');
+  await tap('Record', 'tab');
+  await tap('Take attendance');
+  await tap('Save attendance');
+  await sees('Class 1: 10 of 10 here');
+  details.yusuf = { ...KNOWN, attendance: [{ day: TODAY, status: 'present', arrived_at: null }, ...KNOWN.attendance] };
+  await act(async () => arrives()); // what was true before the save
+
+  await tap('Students', 'tab');
+  await tap('Yusuf Example, Juz 5');
+  await sees('Of 2 days: 2 on time');
+});
+
 test('a student who comes later stands apart, and is not saved as present', async () => {
   roll = roll.map((row) => (row.id === 'musa' ? { ...row, comes: 'later', starts_at: '11:00:00' } : row.id === 'yusuf' ? { ...row, comes: 'not_today' } : row));
   await act(() => queryClient.invalidateQueries());

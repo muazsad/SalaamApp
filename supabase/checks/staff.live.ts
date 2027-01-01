@@ -149,7 +149,7 @@ test('a parent who asks the staff screens for data gets no class and only their 
 
 test('signed out, nothing is sent and nothing is saved', async () => {
   await signOut();
-  await expect(students.getSchool()).rejects.toThrow();
+  await expect(students.getSchool()).rejects.toThrow('Nobody is signed in.');
   await expect(students.getStudents([CLASS_1], today, NEW_YORK)).rejects.toMatchObject({ code: '42501' });
   await expect(attendance.saveAttendance(today, { assumedPresent: [YUSUF], assumedAway: [], marked: [] })).rejects.toMatchObject({ code: '42501' });
 });
@@ -203,7 +203,7 @@ test('a reported absence starts the attendance, and an admin decides about it', 
   expect(await absences.getSchoolReports(today)).not.toHaveLength(0); // those of their own class
   await expect(absences.decideAbsence(id, 'waiting', 'excused')).rejects.toThrow(NotAllowed);
   await attendance.saveAttendance(today, { assumedPresent: [], assumedAway: [{ id: DAWUD, status: 'absent' }], marked: [] });
-  expect(await alertsFor(DAWUD)).toEqual(['absence', 'absence_review']);
+  expect(await alertsFor(DAWUD)).toEqual(['absence', 'absence_report', 'absence_review']);
   const alerts = async () => [
     (await students.getStudents([CLASS_1], today, NEW_YORK)).find((one) => one.id === DAWUD)?.alert,
     (await lessons.getClassDay({ classId: CLASS_1, day: today, today, timeZone: NEW_YORK }, DAWUD))[0].alert,
@@ -216,7 +216,7 @@ test('a reported absence starts the attendance, and an admin decides about it', 
   await absences.decideAbsence(id, 'waiting', 'excused'); // its answer got lost
   await expect(absences.decideAbsence(id, 'waiting', 'not_excused')).rejects.toThrow(AlreadyDecided);
   expect((await attendanceOn(today)).get(DAWUD)?.status).toBe('excused');
-  expect(await alertsFor(DAWUD)).toEqual([]);
+  expect(await alertsFor(DAWUD)).toEqual(['absence_decision']);
   await absences.decideAbsence(id, 'excused', 'not_excused');
   expect(await reported()).toEqual([null, false]);
   await asServer(`/rest/v1/absence_reports?id=eq.${id}`, 'DELETE');

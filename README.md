@@ -109,7 +109,15 @@ npm run grades:test
 npm run messages:test
 ```
 
-The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
+```sh
+npm run access:test
+```
+
+```sh
+npm run speed:test
+```
+
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. `access:test` tries every table and every function as another parent, another teacher, someone made inactive, unlinked or removed, someone whose session has ended and a visitor, and compares the whole database before and after. `messages:test` uses the same port as the page of `npm run phone`, so stop that first. `speed:test` adds a made-up school with a class of 60 and a whole year, and checks how much work each screen gives the database. Run it last, because the others expect the small school: `npx supabase db reset` goes back to it. GitHub runs all of them on every pull request.
 
 ## Test the whole app
 
@@ -130,6 +138,7 @@ Production needs the same sign-in settings as `supabase/config.jsonc`, in the Su
 - Turn off "Allow new users to sign up".
 - Put `supabase/templates/code.html` in both the "Magic link" and the "Confirm sign up" email templates.
 - Connect an email service (SMTP). The built-in one sends two emails an hour.
+- Turn off what the app does not use: under Realtime, "Allow public access". Make no storage buckets.
 
 Send the Edge Functions to it.
 
@@ -146,7 +155,7 @@ Messages need three things more. Until all are there, nothing is sent:
   ```
 
 - Turn on enhanced push security in the Expo account. Make an access token there, and save it as the secret `EXPO_ACCESS_TOKEN` in the Supabase dashboard, under Edge Functions.
-- Make a secret key named `cron` in the dashboard, under API Keys. Then save the project's address (`https://….supabase.co`) and that key in Vault, under the names `project_url` and `cron_key`. The schedule in the database starts by itself once both are there.
+- Make a secret key named `cron` in the dashboard, under API Keys. Then save the project's address (`https://….supabase.co`) and that key in Vault, under the names `project_url` and `cron_key`. The schedule in the database starts by itself once both are there. If `send-messages: clean_up: late` shows up in the function's log later on, old messages are not being deleted any more: look at the job `forget-old-messages` under Integrations, Cron.
 
 The app on a phone also needs a development or store build with the school's own Expo project (`eas init` writes its id into `app.json`), and the push keys of Apple and Google, which `eas credentials` sets up.
 

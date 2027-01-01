@@ -127,25 +127,27 @@ describe('everyone who is not an active admin is refused, whatever they send', (
 
   /** The same through the database, past the functions. */
   async function tryTheDatabase(self: string) {
-    const isRefused = expect.objectContaining({ message: expect.any(String) });
+    // The database says no to what would add a row. What would change or delete one finds no row that it may touch.
+    const isRefused = expect.objectContaining({ code: '42501' });
+    const findsNothing = expect.objectContaining({ problem: 'not_found' });
     const none = { add: [], remove: [] };
     await expect(people.makeTeacher(self, { display_name: 'New admin', is_admin: true, is_active: true }, { is_admin: true }, none)).rejects.toEqual(isRefused);
-    await expect(people.changeStaff(self, { is_admin: true }, none)).rejects.toEqual(isRefused);
+    await expect(people.changeStaff(self, { is_admin: true }, none)).rejects.toEqual(findsNothing);
     await expect(people.saveClass(newId(), 'New class', none)).rejects.toEqual(isRefused);
     await expect(people.saveClass(CLASS_1, 'New name', none)).rejects.toEqual(isRefused);
     await expect(people.saveCourse(newId(), 'New course', none)).rejects.toEqual(isRefused);
     await expect(people.saveCourse(MATH, 'New name', none)).rejects.toEqual(isRefused);
     const [{ id: breakId }] = await asServer<{ id: string }[]>('/rest/v1/school_breaks');
     await expect(people.addBreak(NEW_BREAK, { name: 'New break', starts_on: today, ends_on: today })).rejects.toEqual(isRefused);
-    await expect(people.changeBreak(breakId, { name: 'New name' })).rejects.toEqual(isRefused);
-    await expect(people.deleteBreak(breakId)).rejects.toEqual(isRefused);
+    await expect(people.changeBreak(breakId, { name: 'New name' })).rejects.toEqual(findsNothing);
+    await expect(people.deleteBreak(breakId)).rejects.toEqual(findsNothing);
     await expect(people.saveChildren(self, { add: [student(5)], remove: [] })).rejects.toEqual(isRefused);
-    await people.saveChildren(HANA, { add: [], remove: [student(2)] }).catch(() => {}); // either refused or without effect
+    await people.saveChildren(HANA, { add: [], remove: [student(2)] }); // finds nothing either, and does not say so
     await expect(people.addStudent(newId(), { full_name: 'Someone New', class_id: CLASS_1, schedule_id: null })).rejects.toEqual(isRefused);
-    await expect(people.changeStudent(YUSUF, { full_name: 'Someone New', class_id: CLASS_2 })).rejects.toEqual(isRefused);
-    await expect(people.setLeft(YUSUF, today)).rejects.toEqual(isRefused);
-    await expect(people.deleteStudent(YUSUF)).rejects.toEqual(isRefused);
-    await expect(people.saveSettings({ school_name: 'New', time_zone: 'UTC', school_days: [], daily_message_at: '01:00', absence_alert_minutes: 2, study_days_per_year: 1 })).rejects.toEqual(isRefused);
+    await expect(people.changeStudent(YUSUF, { full_name: 'Someone New', class_id: CLASS_2 })).rejects.toEqual(findsNothing);
+    await expect(people.setLeft(YUSUF, today)).rejects.toEqual(findsNothing);
+    await expect(people.deleteStudent(YUSUF)).rejects.toEqual(findsNothing);
+    await expect(people.saveSettings({ school_name: 'New', time_zone: NEW_YORK, school_days: [], daily_message_at: '01:00', absence_alert_minutes: 2, study_days_per_year: 1 })).rejects.toEqual(findsNothing);
     // The names and emails of others cannot even be written to directly.
     expect((await supabase.from('profiles').update({ full_name: 'Someone New' }).eq('id', self)).error?.code).toBe('42501');
   }
@@ -170,9 +172,10 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await asServer(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: false });
     for (const body of bodies(id)) expect(await send('manage-people', { body }, token)).toEqual({ status: 403, body: '{"problem":"not_admin"}' });
     await tryTheDatabase(id);
-    const seen = await people.getEveryone();
-    expect(seen.people.map((one) => one.id)).toEqual([id]); // only themselves
-    expect([seen.classes, seen.students, seen.courses]).toEqual([[], [], []]);
+    await expect(people.getEveryone()).rejects.toMatchObject({ code: 'PGRST116' }); // there is no school for them any more
+    const ids = async (table: 'profiles' | 'classes' | 'students' | 'courses') => (await supabase.from(table).select('id')).data?.map((row) => row.id);
+    expect(await ids('profiles')).toEqual([id]); // only themselves
+    expect(await Promise.all([ids('classes'), ids('students'), ids('courses')])).toEqual([[], [], []]);
   });
 
   test('someone signed out, and someone with a made-up token', async () => {
@@ -192,7 +195,7 @@ describe('everyone who is not an active admin is refused, whatever they send', (
         expect(answer.body).not.toContain('Example');
       }
     }
-    await expect(people.getEveryone()).rejects.toThrow();
+    await expect(people.getEveryone()).rejects.toThrow('Nobody is signed in.');
   });
 
   test('an admin who sends nonsense', async () => {

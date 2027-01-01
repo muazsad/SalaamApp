@@ -4,11 +4,12 @@ import type { Day } from '@/lib/dates';
 
 import * as api from './api';
 
-// Under the child's own key and under "students", so that whatever loads those again loads the reports as well.
-export const useReports = (childId: string, today: Day) =>
-  useQuery({ queryKey: ['child', childId, 'reports', today], queryFn: () => api.getReports(childId, today) });
-
 const ONE_MINUTE = 60 * 1000;
+
+// Under the child's own key and under "students", so that whatever loads those again loads the reports as well.
+// Every minute, so that a decision is on the screen before the message about it comes, two minutes after it.
+export const useReports = (childId: string, today: Day) =>
+  useQuery({ queryKey: ['child', childId, 'reports', today], queryFn: () => api.getReports(childId, today), refetchInterval: ONE_MINUTE });
 
 /** Only for an admin. A new report shows by itself. */
 export const useSchoolReports = (today: Day) =>

@@ -7,6 +7,9 @@ const EVERYONE = ['everyone'] as const;
 
 export const useEveryone = () => useQuery({ queryKey: EVERYONE, queryFn: api.getEveryone });
 
+/** How loading the school goes, for a part of a screen that already loads it. By itself it never loads the school a second time. */
+export const useEveryoneLoading = () => useQuery({ queryKey: EVERYONE, queryFn: api.getEveryone, enabled: false });
+
 /**
  * Saves something about the school. Nearly every screen shows a name, a class or a setting, so all of
  * them load again. It waits for the open ones, so that no screen shows what was there before.

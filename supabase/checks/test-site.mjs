@@ -92,6 +92,8 @@ describe('on the test site', () => {
     reset();
     assert.equal(everything(), was);
     assert.equal(sql(`select count(*) from public.classes`), '2');
+    // A page that was open all night has to sign in again.
+    assert.equal((await change(admin, 'GET', '/rest/v1/students?select=id')).status, 401);
     assert.equal((await signIn('admin@example.com')).status, 200);
   });
 
@@ -121,11 +123,11 @@ describe('on the test site', () => {
 
   test('it happens every night, and nothing is ever sent', () => {
     const jobs = () => sql(`select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job`);
-    assert.equal(jobs(), 'forget-old-runs 0 8 * * *, reset-test-site 0 8 * * *');
+    assert.equal(jobs(), 'forget-old-messages 23 * * * *, forget-old-runs 0 8 * * *, forget-old-sign-ins 37 * * * *, reset-test-site 0 8 * * *');
     // A later migration could bring the sender's schedule back. The next reset takes it out.
     sql(`select cron.schedule('send-messages', '* * * * *', 'select 1')`);
     reset();
-    assert.equal(jobs(), 'forget-old-runs 0 8 * * *, reset-test-site 0 8 * * *');
+    assert.equal(jobs(), 'forget-old-messages 23 * * * *, forget-old-runs 0 8 * * *, forget-old-sign-ins 37 * * * *, reset-test-site 0 8 * * *');
   });
 
   test('nobody can change or remove a login that everyone uses', async () => {
@@ -170,7 +172,7 @@ describe('on the test site', () => {
   });
 
   test('an admin cannot take away what the shared logins need', async () => {
-    const admin = tokens['Try as admin'];
+    const admin = await fresh('admin@example.com');
     for (const [method, path, body] of [
       ['PATCH', `/rest/v1/staff?profile_id=eq.${TEACHER}`, { is_active: false }],
       ['PATCH', `/rest/v1/staff?profile_id=eq.${ADMIN}`, { is_admin: false }],
@@ -188,12 +190,12 @@ describe('on the test site', () => {
   });
 
   test('an admin cannot save a time zone that does not exist, which would leave every page blank', async () => {
-    const { status } = await change(tokens['Try as admin'], 'PATCH', '/rest/v1/school_settings?id=eq.true', { time_zone: 'Mars/Olympus_Mons' });
+    const { status } = await change(await fresh('admin@example.com'), 'PATCH', '/rest/v1/school_settings?id=eq.true', { time_zone: 'Mars/Olympus_Mons' });
     assert.equal(status, 400);
   });
 
   test('an admin can still change everything else', async () => {
-    const admin = tokens['Try as admin'];
+    const admin = await fresh('admin@example.com');
     // How the app saves someone who is on the staff already.
     const saved = await change(admin, 'POST', '/rest/v1/staff?on_conflict=profile_id', { profile_id: TEACHER, display_name: 'Ustadh Kareem', is_admin: false, is_active: true }, undefined, 'resolution=merge-duplicates');
     assert.ok([200, 201].includes(saved.status), saved.text);
@@ -223,8 +225,8 @@ describe('on the test site', () => {
   });
 
   test('nobody can start the reset or look behind it over the internet', async () => {
-    for (const { label } of LOGINS) {
-      assert.equal((await change(tokens[label], 'POST', '/rest/v1/rpc/reset', {})).status, 404);
+    for (const { email } of LOGINS) {
+      assert.equal((await change(await fresh(email), 'POST', '/rest/v1/rpc/reset', {})).status, 404);
     }
     for (const role of ['anon', 'authenticated', 'service_role']) {
       refuses(() => sql(`set role ${role}; select test_site.reset()`), /permission denied for schema test_site/);

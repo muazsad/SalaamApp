@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -35,7 +35,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Mushaf | Every student may use a different print from a different publisher. Nothing may depend on one publisher's page layout. |
 | What is recorded | Sabaq: how many lines. Sabaq para: how many pages and which ones. Dhor: which juz and how much of it. The teacher can also count mistakes, but never has to. |
 | What parents see | The result and the teacher's note. Never the number of mistakes. |
-| Messages | One message a day with the day's record, and an alert when a student is absent. Past days are in the app. No signature. |
+| Messages | One message a day with the day's record, and an alert when a student is absent. Admins hear when a parent reports an absence, and that parent when it is decided. Parents hear when there is a new announcement for them. The reason of an absence is never in a message, and neither is the text of an announcement. Past days are in the app. No signature. |
 | Internet | The classroom Wi-Fi is reliable, so there is no offline mode. |
 | School | Salaam Institute only. The app will not serve other schools. |
 | Database | A new, empty one. Nothing is copied from the website. |
@@ -49,7 +49,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Daily summary | One screen for admins: today's problems, and which classes still have attendance or lessons to enter. Section 16. |
 | Fuller attendance | Schedules, such as Quran only, for students who come on fewer days or start later. The time a late student arrived, and how often someone was late. Section 17. |
 | Reporting an absence | A parent reports it in the app, with a reason. An admin decides whether it is excused. Section 18. |
-| Announcements | An admin writes to all parents, or to those of chosen classes. Parents read it in the app. Section 19. |
+| Announcements | An admin writes to all parents, or to those of chosen classes. Parents get a message that there is one, and read it in the app. Section 19. |
 
 ### Assumed until someone confirms
 
@@ -67,6 +67,7 @@ Build with these. The last column shows what changes if one is wrong.
 | A8 | The school is in Massachusetts, so the Supabase region is US East and the time zone is `America/New_York`. The school still has to check which student privacy rules apply to it. | Moving region later means moving the whole database. |
 | A9 | The app is called "ControlPad", because it will grow beyond Hifdh. | The name and icon can change at any time. **Choose the bundle ID in Phase 0** (for example `org.yourschool.controlpad`), because it is permanent once the app is in a store. |
 | A10 | Sabaq lines marked Fail do not count toward the student's total or pace. | One rule in `features/recitations`. |
+| A11 | Messages are kept for 30 days and then deleted (section 5). The records in the app stay. | One number in the school settings, `keep_messages_days`. No code. |
 
 ---
 
@@ -388,15 +389,105 @@ Give each note its own line, starting with the teacher's display name. Tapping t
 - Recording a recitation never cancels an absence. A slip on the wrong row must not tell a parent that an absent child is at school.
 - A phone can be off or have notifications disabled. This alert does not replace the school's own way of reaching parents about a missing child, and staff see when it was not delivered.
 
+### Reported absences
+
+Section 18 is about the reports themselves. Two messages belong to them. **Neither ever says the reason,** in its title, in its text or in what travels with it, because it can be read on a locked phone. It only says that the app has more.
+
+**To the admins, when a parent reports an absence.**
+
+```
+Title   Absence reported for Yusuf
+Body    Open the app to see the days and to answer.
+```
+
+- It goes to every active admin about two minutes after the report, whatever day the report is for. Reports that are due at the same moment are one notification, with all the names: "3 absences reported".
+- An admin who reports an absence of their own child is not told about it. The other admins are.
+- A report that is taken back or answered before the notice goes out takes the notice with it. One that is corrected to other days adds no second notice: the first says nothing that has changed.
+- A tap opens the summary, where the reports are on top.
+
+**To the parent who reported it, when an admin has decided.**
+
+```
+Title   Yusuf: absence excused
+Body    Monday 4 January to Friday 8 January.
+
+Title   Yusuf: absence not excused
+Body    Monday 4 January. If you have a question, please contact the school.
+```
+
+- It goes out two minutes after the decision, so that an admin can undo a slip. It names the days, because a parent can have reported more than one absence, and never says "today", because a phone can be off until tomorrow.
+- **When the decision is changed,** the parent hears the new one, again after two minutes. If the first has not gone out yet, only the new one does. On the phone the new one takes the place of the old one. The last message is always the decision that stands, also when the decision changes back and forth, or changes while a message is on its way.
+- Only the parent who reported it hears. The other parent sees the decision in the app. An admin who decides about a report of their own hears nothing.
+- When the report is taken back, a message that has not gone out goes with it.
+- A tap opens the child's daily record, where the reports are. When the absence is over, it opens on its last day.
+
+### Announcements
+
+Section 19 is about the announcements themselves. **The message never holds the text,** not even the first words, because it can be read on a locked phone, and an admin may have written why somebody is away. It only says that there is one.
+
+```
+Title   New announcement
+Body    Open the app to read it.
+```
+
+- It goes to every parent who can read that announcement in the app: those with a child who is at the school now, in one of its classes, or in any class when it is for everyone. A parent of several children gets one message, not one for each child. Announcements that are due at the same moment are one message too: "2 new announcements".
+- It goes out two minutes after the announcement is posted, so that an admin can undo a slip.
+- **Right before it goes out, the sender asks the database once more** whom it is still for. A parent who cannot read the announcement any more, or has read it already, gets nothing. Neither does anyone when it is more than two weeks old, because then it is not new in the app either.
+- **A correction of the text sends nothing again.** When it is corrected before the message goes out, that one message opens the corrected text.
+- **When it is corrected to other classes,** the parents who can read it only since then get a message, again after two minutes. Nobody gets a second one, and those who cannot read it any more get none if theirs has not gone out yet.
+- **When it is deleted,** every message that has not gone out goes with it. One that is on a phone already cannot be taken back. It says nothing about what was in it, and a tap opens the app, where the announcement is gone.
+- An admin who is a parent is not told about what they posted themselves.
+- A tap opens the daily record, where the new announcement is on top.
+
 ### How delivery works
 
-The database rules in Appendix A already queue absence alerts and stop duplicates. `send-messages` runs every minute and does three things:
+The database rules in Appendix A already queue absence alerts and stop duplicates. Migration 0017 does the same for reported absences, and 0018 for announcements. `send-messages` runs every minute and does three things:
 
 1. **Queue the daily record.** On a school day, once the school's local time has reached the message time, write one message per child and parent. Skip students with nothing recorded, and wait until a student's records have not changed for 15 minutes, so a teacher who is still typing at 5:00 pm does not send half a day. The unique rule on `messages` makes this safe to repeat.
-2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
-3. **Clean up.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone. If none of a parent's phones got the message, set `last_error` to `not_delivered`, so that staff see "Not reached, please call".
+2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification, and their `absence_report` messages into another, because they open different screens. Combine a parent's `announcement` messages into one as well. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
+3. **Settle.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone. If none of a parent's phones got the message, set `last_error` to `not_delivered`, so that staff see "Not reached, please call".
+
+Right before each request to Expo, look at the list of phones once more. Someone may have signed out or deleted their account since the run began, or someone else may have signed in on the phone.
 
 Ask for notification permission after the first sign-in, with one sentence on why. If the answer is no, the app still works and the account screen says that messages are off.
+
+### What is kept, and for how long
+
+A message repeats what the app shows anyway, with a child's name and a teacher's notes in it. So it is deleted when nobody needs the copy any more.
+
+| What | Deleted | Why then |
+|---|---|---|
+| A message that was sent, that was given up after five tries, or that was put aside | 30 days after the last thing that happened to it | A parent or an admin can ask "was I told?" for about a month, also after a school break. The absence, the lesson and the announcement themselves are in the app and stay. |
+| A message that can still be sent or tried again | Never | It still has to arrive. |
+| A push ticket | As soon as Expo says what became of it, and after a day at the latest. When the sender does not run, after two days. | Expo forgets its answer after 24 hours, so an older ticket is good for nothing. |
+| A phone's address (its push token) | When its owner signs out, turns messages off or deletes their account, when an admin removes them, and when Expo says that the app is gone | It is of no use after that. |
+
+- **The 30 days are a suggestion,** and not Muaz's decision yet (A11). The one place to change it is `keep_messages_days` in the school settings, from 7 to 365 days. It is not on a screen: `update public.school_settings set keep_messages_days = 60;`
+- **Nothing that still matters goes, however short the time is set.** The queue also keeps people from being told twice. So a message about today stays, and so does one about an announcement that is still new in the app (two weeks). Whether an alert arrived shows on the day itself only, so nothing on a screen changes.
+- Who has read an announcement, lessons, grades, attendance and reports are not touched.
+- **The database does it by itself,** every hour and at most 1,000 messages and 1,000 tickets at a time. A night that was missed is made up for in the hours after. It skips whatever someone else is working on, so it never holds up the sender, and two at once do no harm.
+- **When it stops, somebody notices.** If it has not finished for a day, each run of the sender answers with an error that names `clean_up`, and writes it in its log.
+
+**A phone's address is in one place in the database,** the list of phones (`push_tokens`). A ticket names the phone by a number that means nothing by itself. No message holds an address, and nobody can read one in the app, not even an admin. When the account goes, its phones, messages and tickets go in the same step. On the phone itself the app then forgets the address, takes the messages that were already shown off the lock screen, and asks the phone to make the address useless. Signing out clears the lock screen too. When an admin has removed someone, the app does this the next time it is open. If their login has run out by then, which takes about an hour, the address stays in the app on that one phone until the next person signs in there. It is on no list any more.
+
+All the places where an address or the text of a message can be:
+
+| Place | What is there |
+|---|---|
+| `push_tokens` | The address |
+| `messages` | The text |
+| `push_tickets`, and the log of the schedule in the database | Neither |
+| The sender's log and its answers | Neither: numbers and error codes only |
+| Supabase's log of requests | Neither. It holds the address (URL) of each request, so the app and the sender never put a phone's address in one. |
+| The phone | Both: the app keeps the address, and the phone shows the messages |
+
+**What we cannot reach:**
+
+- **A message that is already on its way.** The sender looks at the list of phones right before each request. What it hands over in that same moment can still arrive.
+- **Expo.** It says that it keeps the content of a message only until it has handed it over, and its answer for 24 hours. It does not say how long it keeps an address.
+- **Apple and Google.** For a phone that is off they hold a message for up to four weeks.
+- **Supabase.** It keeps its logs for a day on the free plan and 7 days on Pro, and daily backups for 7 days on Pro. The free plan has no backups.
+- **The phone's own system,** and what someone has copied or photographed.
 
 ### Texting (Phase 8)
 
@@ -514,16 +605,16 @@ Appendix A is the first migration. In short:
 | `announcements`, `announcement_reads` | What the school told parents, and who has read it (section 19) |
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
 | `courses`, `course_students`, `grades` | School classes, who takes them, and every grade (section 14) |
-| `messages`, `push_tokens`, `push_tickets` | The message queue and parents' phones |
+| `messages`, `push_tokens`, `push_tickets` | The message queue, and the phones of parents and admins. Old messages go by themselves (section 5). |
 | `school_settings` | One row: name, time zone, school days, message time |
 
 Three points that are easy to undo by accident:
 
 - **Mistakes have their own table.** Row rules in Postgres hide whole rows, not columns. If `mistakes` moved into `recitations`, every parent's phone could read it, even with nothing on screen.
 - **Recitations are saved through `save_recitation` and deleted through `delete_recitation`.** The first writes the record, the mistakes, attendance and what is next in one step, with the caller's own rights. The second deletes the record and puts what is next back.
-- **Absence alerts are queued by a database trigger,** so they always match what was saved.
+- **Absence alerts are queued by a database trigger,** so they always match what was saved. So are the messages about reported absences and about announcements.
 
-Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless at this size.
+Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless: each rule looks a student up in a list that is made once (section 20).
 
 ### Edge Functions
 
@@ -678,6 +769,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - A teacher sees and records only their own class. They cannot move students or make themselves admin. They cannot record anything in the name of another teacher.
 - A teacher who is also a parent cannot see mistakes or change records for their own child in another class.
 - A teacher made inactive loses access at once.
+- The wrong people of section 21 get nothing out of any table or function, and change nothing. A table or function that is not on the list there fails the tests.
 - Someone signed out can read nothing.
 - Saving twice corrects the record and does not duplicate it. Leaving `p_next` empty keeps the old next portion.
 - These are refused: a future date, a dhor without quarters, a fifth quarter, and a last page before the first page.
@@ -687,9 +779,15 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - Saving without a mistake count stores no count, and removes an earlier one.
 - Two senders running at once never pick up the same message.
 - A phone moves to whoever signed in on it last.
+- Old messages and tickets go after their time, and none a minute earlier. What can still be sent, what is about today and what is about a new announcement stays. Two runs at once, or one beside a sender, wait for nobody.
+- Once someone's account is gone, their phone's address is nowhere in the database and in no log, also when two people used the phone, and when it happens while a message is being sent.
 - Deleting a teacher's or parent's login keeps the students' records.
 - School grades: everything under "Who may do what" in section 14, also for someone who asks the database without the app.
+- The access rules as a whole: everyone reads every table and tries every way to write, and gets what the plain rule says. Each table about students is in that test.
+- Speed: how much work each screen gives the database with a class of 60 and a year of lessons (section 20).
 - Early warnings: each warning on the day before it is due and on the day itself, with a break, a day off and a booked test in between. Nobody but an active admin gets an answer.
+- Reported absences: a notice for every active admin but the one who reported it, and one for the reporting parent about the decision that stands. None holds the reason. Sending a report or a decision twice adds none.
+- Announcements: one message for every parent who can read it in the app, and for nobody else, however many children they have. None holds the text. Posting it twice, correcting it or a lost answer adds none. A parent who is unlinked, or whose child changes class or leaves, gets none that has not gone out yet.
 
 **Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The right day on a phone whose own date is wrong. The daily message on the day the clocks change.
 
@@ -967,6 +1065,7 @@ Without schedules, both screens are as before.
 - A student who is marked as present or late stays so, whatever the report says, and the admin sees that.
 - A decision can be changed in the same place. Attendance that is excused already stays, and can be corrected as always.
 - When two admins decide at once, the first decision counts, and the second admin is told.
+- Every admin gets a message about a new report, and the parent who reported it gets one about the decision, without the reason (section 5).
 
 ### A teacher
 
@@ -979,7 +1078,10 @@ Without schedules, both screens are as before.
 
 ### Choices that are not Muaz's yet
 
-- Nobody gets a message about a report or a decision. An admin sees it on the summary, a parent under the daily record.
+- Both messages go out at any hour, also at night. A phone's own settings can keep it quiet.
+- The message to the parent says "excused" or "not excused", also on a locked phone. It could say only that the school has answered.
+- An admin who was told about a report is not told when the parent takes it back, or when another admin answers it. It is simply gone from the summary, or answered there.
+- The other parent of the child gets no message about the decision.
 - The reason is read by the admins, the teachers of the class and both parents, because a teacher has to know why a student is away. It can say something about a child's health, so nobody else can read it, and it is deleted together with the student.
 - Days that have gone by cannot be reported. Parents can write to the school about those.
 - An admin gives no reason for "Not excused".
@@ -992,6 +1094,7 @@ Without schedules, both screens are as before.
 
 - Manage has a page "Announcements", with the latest on top. An admin adds one, changes one and deletes one. It is plain text of at most 1,000 letters, for everyone or for chosen classes. Who it is for has to be chosen each time, so that nothing goes to everyone by mistake.
 - It is there as soon as it is saved. A correction shows the new text, and does not make it new again for whoever has read it.
+- Parents get a message that there is a new one two minutes after it is posted (section 5). Deleting it within that time means that nobody hears of it.
 
 ### A parent
 
@@ -1002,10 +1105,170 @@ Without schedules, both screens are as before.
 
 ### Choices that are not Muaz's yet
 
-- Nothing goes out: no message on the phone, no text and no email. Parents see an announcement when they open the app.
+- The message only says that there is a new announcement. It could show the text, but then whoever picks up the phone can read it.
+- It goes out at any hour, also at night. A phone's own settings can keep it quiet.
+- A correction never sends a second message, also when it changes a date. Then it is safer to delete the announcement and to write a new one.
+- A parent who is added later, or whose child moves to another class, sees the announcements in the app and gets no message about those that were there before.
+- Nothing goes out as a text or an email.
 - It cannot be written ahead for a later day.
 - Teachers do not see announcements, unless they have a child at the school. Then they get what other parents get.
 - An admin does not see who has read one. The database knows it, to show the button once.
+
+---
+
+## 20. Speed
+
+The app stays quick for a class of 60, at the end of a school year. Nothing on the screens changes for it.
+
+### The school it is measured with
+
+`supabase/speed/big-school.sql` makes it, next to the small made-up school: one class of 60 and five of 20, 30 students who have left, 250 parents, and 200 school days of lessons, attendance, grades, reports, announcements and messages. That is about 120,000 lessons and 60,000 messages. Everyone in it is made up, and it is only ever loaded into the local database: `node scripts/big-school.mjs`.
+
+### Targets
+
+| What | Target |
+|---|---|
+| Opening a screen, from the app's first question to the server until the content is there | 2 seconds |
+| A tap, or a letter in a search box | 0.2 seconds |
+| The database's own work for one screen | 50 thousandths of a second on our computer |
+| 40 parents who open the app in the same moment, with half a processor for the database | 2 seconds, and no errors |
+| A minute of the sender in which nothing is new | 20 thousandths of a second |
+
+- **The phone and the connection** are slow ones on purpose: an answer takes 150 thousandths of a second to come back, 1.6 megabits arrive in a second, and the phone's processor is four times slower than our computer. That is what Google's Lighthouse uses for a phone. It is about what the slowest quarter of 4G connections get, and the Wi-Fi at the school is better.
+- **2 seconds** leaves room for the three or four questions that the app asks one after the other when it opens: who is this, which school, which class. After that the lists are there already, and load again behind what is on the screen.
+- **The database's own work** has the strictest target, because everyone shares it. At five o'clock a message goes out, and many parents open the app at once.
+
+### How it is kept
+
+- `npm run speed:test` asks for everything that each screen loads, as a teacher, an admin and a parent, and counts the pages that the database looks at. Time differs from one computer to the next, and pages do not. GitHub runs it on every pull request.
+- It also fails when a list reaches 1,000 rows, because the server cuts off the rest without a word.
+- A page under Manage loads the school once, not again for each part of the page. Every screen still loads again each time it is opened, so that it never shows what was there before a save.
+
+### Choices that are not Muaz's yet
+
+- The targets themselves.
+- A list draws everyone at once. With 60 students, or 250 parents, that stays within the targets.
+
+---
+
+## 21. Who can reach what
+
+The repository is public and so is the app's key, so anyone can talk to the server without the app. Every rule below is therefore in the database, and the app only repeats it. In January 2027 every table and function was tried as the wrong person. What was found and closed is at the end of this section.
+
+### The wrong people
+
+| Who | Gets |
+|---|---|
+| A visitor who is not signed in | Nothing but the sign-in |
+| A parent, for another family's child | Nothing |
+| A teacher, for a student of another class | Nothing. For their own child there, what any parent gets. |
+| A teacher or an admin who was made inactive | Nothing from that moment on, also on a phone that is still signed in. They see their own name and email. |
+| A parent who was unlinked from a child | Nothing about that child from that moment on |
+| Someone whose login was removed | Nothing from that moment on |
+| Someone whose session has ended, because an admin corrected the email or because they signed out everywhere | Nothing from that moment on. They have to sign in again. |
+
+### Tables
+
+"Own" is a parent's own child, and for a teacher the students of their own classes. Nobody who is signed out can use any of them. Everything else needs the server's own key.
+
+| Table | Who reads | Who writes without a function |
+|---|---|---|
+| `students`, `course_students` | Own, and admins | Admins |
+| `student_setup`, `finished_juz`, `next_portions`, `recitations` | Own, and admins | Teachers for their own classes, and admins |
+| `attendance` | Own, and admins | The same, but nobody deletes it |
+| `recitation_mistakes` | Teachers for their own classes, and admins. Never a parent. | The same |
+| `grades`, `absence_reports` | Own, and admins | Nobody |
+| `messages` | Teachers for their own classes, and admins. Nobody reads those about announcements. | Nobody |
+| `profiles` | Your own, and admins | Nobody |
+| `guardians` | Your own links, and admins | Admins |
+| `push_tokens` | Whether you have a phone on the list, and for admins whether someone has. Nobody reads an address. | Nobody |
+| `classes`, `class_teachers` | Staff | Admins |
+| `courses` | Staff, and the parents of a student who takes it | Admins, who never delete one |
+| `staff` | Everyone who belongs to the school, and your own row | Admins |
+| `schedules`, `school_breaks` | Everyone who belongs to the school | Admins |
+| `school_settings` | Everyone who belongs to the school | Admins change it. Nobody adds or deletes it. |
+| `announcements` | Admins | Admins |
+| `announcement_reads`, `push_tickets`, `times_away`, `earlier_days` | Nobody | Nobody |
+| `private.saves`, `private.clean_up` | Nobody | Nobody, also not the server's key |
+
+"Belongs to the school" means active staff, or a parent with a child here. There are no views and no storage buckets, and nothing is published live (Supabase Realtime).
+
+### Functions in the database
+
+Each one asks who is calling before it does anything. What is not listed cannot be called from the app.
+
+| Function | Who |
+|---|---|
+| `save_recitation`, `delete_recitation`, `save_grade`, `delete_grade` | Teachers for their own classes, and admins |
+| `juz_heard`, `who_comes` | Everyone who is signed in. They answer about the students whom the caller can read anyway. |
+| `report_absence`, `take_back_absence` | A parent of the child |
+| `decide_absence`, `low_grades`, `early_warnings`, `class_progress` | Admins |
+| `my_announcements`, `read_announcement` | Everyone who is signed in, as a parent |
+| `register_push_token`, `remove_push_token` | Everyone who is signed in, for their own phone |
+| `server_time` | Everyone who is signed in |
+| `claim_due_messages`, `announcements_to_send`, `clean_up_is_late` | The server's own key |
+| `check_session` | The server calls it before each request. It gives no answer. |
+
+### Edge Functions and scheduled jobs
+
+| What | Who |
+|---|---|
+| `manage-people` | Active admins, with a session that has not ended |
+| `delete-my-account` | Everyone who is signed in, with a session that has not ended, for their own account only |
+| `send-messages` | Only the secret key named `cron` |
+| The jobs `send-messages`, `forget-old-messages`, `forget-old-sign-ins` and `forget-old-runs` | The database itself |
+
+### Sessions
+
+The pass that a phone shows with each request stays good for an hour, also when its session has ended on the server. So the database looks the session up before each request (`check_session`).
+
+- **The session has ended:** the request is refused with 401. The app then notices that it cannot renew the session, and shows the sign-in.
+- **The login is gone:** the request goes on as nobody's. The app finds no person, shows that there is nothing here, and clears what was left on the phone (section 5).
+
+### Logins
+
+- **Only the school decides what a login signs in with.** Its email and its phone number have to be the ones in `profiles`, which only `manage-people` changes. Supabase would otherwise let people change their own, and then the school's list is wrong, or someone holds a number that is not theirs.
+- **Nobody gives a login a password of their own.** Everyone signs in with a code. A password that somebody sets on a phone that is not theirs would go on working long after. The store reviewers get theirs when the login is made.
+- **A corrected email takes the phones off the list too.** Otherwise whoever had the wrong address went on getting the messages.
+
+### What is not in a log
+
+Broken requests used to be in the database's log with the words that were in them. An email that is in use already was there as well. The database now writes nothing in its log about requests that come through the API. The answer still says what was wrong, and `send-messages` and `manage-people` write their own codes, so a fault can still be found. To see everything for a while, for example to find a fault: `alter role authenticator set log_min_messages = 'warning';`, and back to `'fatal'` afterwards. It counts for new connections.
+
+Supabase also notes in the database who signed in and when, with their email (`auth.audit_log_entries`). Every hour, what is older than 30 days goes, and everything about a login that is gone.
+
+### When something is added
+
+- A new table or function is closed to everyone but the server until a migration opens it. Before migration 0021 it was the other way round.
+- `supabase/tests/28_who_may_do_what.sql` holds the whole list above, and `npm run access:test` tries everything that it finds in the database. Both fail on a table, function, job or rule that is not on their lists.
+
+### What was found in January 2027
+
+| Missing rule | How serious | Now |
+|---|---|---|
+| A request was accepted for up to an hour after its session had ended. So whoever had signed in with a mistyped address could go on reading that child's records after the correction. | Serious | Refused at once |
+| That person's phone stayed on the list, and went on getting messages with the child's name. | Serious | It goes together with the address |
+| People could change what their own login signs in with, and could claim any phone number without showing that it is theirs. | Medium | Refused |
+| People could give their login a password, even a weak one. | Medium | Refused |
+| One person could put any number of phones on the list, which would have slowed down the alerts for everyone. | Medium | The latest ten stay |
+| The database's log repeated the words of broken requests, and emails. | Medium | Nothing is written |
+| The list of sign-ins kept the emails of people who had been removed. | Low | They go within the hour |
+| A login that belongs to nobody at the school any more could read the names of the staff, the school's settings, breaks and schedules. | Low | Refused |
+| A new table or function was open until someone closed it. | Low, nothing was open | Closed until someone opens it |
+
+Everything else held: no wrong person could read, add, change or delete anything about a child, in any table or with any function.
+
+### What stays as it is
+
+- **A stranger can find out whether an email has an account** by asking the server without the app. Supabase answers differently, and has no setting for it (section 4). `npm run auth:test` explains it.
+- **Parents can see who of the staff is an admin,** because they read names and that in the same row.
+- **A parent reads what the other parent wrote as the reason of an absence** (section 18).
+- **Someone with the phone in their hands** and its lock open sees what its owner sees.
+
+### Choices that are not Muaz's yet
+
+- A sign-in code has 6 digits. Supabase accepts up to 360 guesses an hour from one place. Someone who goes on guessing all day for one person's email has a chance of about 1 in 100 each day, while that person gets a new code by email every hour. With 8 digits it is about 1 in 10,000. **Suggested: 8 digits before the pilot.** It is one setting, and the sign-in screen has to expect 8.
+- Sign-ins are kept for 30 days, like messages.
 
 ---
 
@@ -1639,6 +1902,34 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0016_announcements.sql` is for section 19. Only admins can use the table `announcements`. Parents ask with `my_announcements`, which gives an admin who is a parent no more than any other parent, and `read_announcement` notes what they have read.
 
+`0017_report_notices.sql` is for the messages about reported absences in section 5. A trigger on `absence_reports` queues them in `messages`, under two new kinds: `absence_report` for the admins, and `absence_decision` for the parent. They belong to a report and not to a day, so they have a `report_id` and no `day`, and go when the report goes. There is one of each kind for each person and report. A new decision is written over the old one and is sent again. It also replaces `report_absence` and `decide_absence`, which now refuse a broken report in their own words: the database's own error repeated the reason, and wrote it to its log.
+
+`0018_announcement_notices.sql` is for the messages about announcements in section 5. A trigger on `announcements` queues them in `messages`, under the new kind `announcement`. They belong to an announcement, and not to a student or a day, so they have an `announcement_id` and neither a `student_id` nor a `day`, and go when the announcement goes. There is one for each person and announcement. `announcements_to_send` tells the sender which of the messages it has picked up should still go out. Nobody can read these messages in the app, also not an admin, because they would show who has read what.
+
+`0019_big_classes.sql` is for section 20. Nobody can read or change more or less than before.
+
+- The access rules look a student up in `taught_students` or `own_children`, which are asked once, instead of calling a function for every row.
+- Three indexes: the messages of a day, the lessons of a day, and the messages that are still to be sent.
+- `juz_heard` leaves out the second time of a juz that the app never uses, and `early_warnings` works out the school days of a student once.
+
+`0020_old_messages.sql` is for "What is kept, and for how long" in section 5.
+
+- `forget_old_messages` deletes old messages and tickets, and pg_cron runs it every hour. `messages.changed_at` is the time of the last change, which a trigger writes. `school_settings.keep_messages_days` says how long they stay.
+- `clean_up_is_late` tells the sender whether that has stopped. `private.clean_up` has one row, with the last time it finished.
+- `push_tickets` loses the phone's address and gets `phone_id`, the new number of a phone in `push_tokens`.
+- `remove_push_token` takes a phone off the list, if it is the caller's own. Deleting it directly put the address in Supabase's log. In the app nobody can read an address any more.
+- The sender of this version needs the migration, and the one before it does not work with it. Deploy it right after.
+
+`0021_who_can_reach_what.sql` is for section 21.
+
+- `check_session` runs before every request of the API, and refuses a session that has ended.
+- Two triggers on the logins (`auth.users`): the email and the phone number follow `profiles`, a new email takes the person's phones off the list, and nobody gives a login a password of their own.
+- `forget_old_sign_ins` clears Supabase's list of sign-ins, and pg_cron runs it every hour.
+- Who belongs to nobody at the school reads nothing but their own name and email (`private.belongs`).
+- Of one person, the latest ten phones stay.
+- The database writes nothing in its log about requests of the API.
+- New tables and functions are closed until a migration opens them.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1718,6 +2009,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Added section 15, early warnings and school breaks. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added section 16, the admin's daily summary. The early warnings and the grades under 70 are there. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
+| Added section 20, speed, with targets. | Asked for by Muaz on 31 December 2026: 60 students in a class and a full year of lessons. The targets are not his yet. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
 ---
@@ -1726,6 +2018,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 
 Checked on 30 December 2026.
 
+- Speed: [Lighthouse's settings for a phone](https://github.com/GoogleChrome/lighthouse/blob/main/docs/throttling.md), [Supabase on quick access rules](https://supabase.com/docs/guides/troubleshooting/rls-performance-and-best-practices-Z5Jjwv) (both on 1 January 2027)
 - Expo: [SDK 58](https://expo.dev/changelog/sdk-58), [Using Supabase](https://docs.expo.dev/guides/using-supabase/), [Sending notifications](https://docs.expo.dev/push-notifications/sending-notifications/), [Skills](https://docs.expo.dev/skills/)
 - Supabase: [Row level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless), [Rate limits](https://supabase.com/docs/guides/auth/rate-limits), [Securing Edge Functions](https://supabase.com/docs/guides/functions/auth), [Scheduling functions](https://supabase.com/docs/guides/functions/schedule-functions), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Pricing](https://supabase.com/pricing), [Skills](https://supabase.com/blog/supabase-agent-skills)
 - Stores: [Apple unlisted apps](https://developer.apple.com/support/unlisted-app-distribution), [Apple enrolment](https://developer.apple.com/support/enrollment/), [Apple fee waiver](https://developer.apple.com/support/fee-waiver), [Apple account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app), [Google Play testing rule](https://support.google.com/googleplay/android-developer/answer/14151465)

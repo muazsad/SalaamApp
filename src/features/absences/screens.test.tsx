@@ -1,5 +1,5 @@
 // A parent reports an absence and an admin answers, in the real routes, with the server made up.
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import '../../../jest.app';
 
 import * as announcements from '@/features/announcements/api';
@@ -157,6 +157,16 @@ describe('a parent', () => {
     await sees('Not taken back. The school has decided already. Please ask the school.');
     await sees('Excused.');
     expect(screen.queryByRole('button', { name: 'Take it back' })).toBeNull();
+  });
+
+  test('sees the decision within a minute, without leaving the page', async () => {
+    reports = [report()];
+    await open();
+    await sees('The school has not answered yet.');
+    reports = [report({ status: 'not_excused' })];
+    await act(async () => jest.advanceTimersByTimeAsync(60_000));
+    await sees('Not excused.');
+    await gone('The school has not answered yet.');
   });
 
   test('a child who has left the school cannot be reported', async () => {

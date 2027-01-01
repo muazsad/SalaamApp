@@ -112,9 +112,9 @@ We text you only if you agreed to it. The texting terms, at [SCHOOL TO FILL IN: 
 
 - **Students' records:** while the student is at the school, and [SCHOOL TO FILL IN: how long after they leave].
 - **Accounts:** until you delete yours or ask us to, or until [SCHOOL TO FILL IN: how long after your last child leaves].
-- **Messages we sent you:** [SCHOOL TO FILL IN: how long].
+- **Messages we sent you:** 30 days, and then they are deleted. [SCHOOL TO FILL IN: confirm 30 days, or the number you set in the app]
 - **Your agreement to receive texts:** as long as we text you, and [SCHOOL TO FILL IN: how long after you stop], so we can show that you agreed.
-- **Push tokens:** until you delete your account or remove the app. We find removed apps the next time we try to send to them.
+- **Push tokens:** until you sign out, turn notifications off, delete your account or remove the app. We find removed apps the next time we try to send to them. If you sign out without a working internet connection, or on a very slow one, your phone stays on the list, and can still get messages, until someone next signs in to the app on it.
 
 Deleted information can stay in backups for a short time, [SCHOOL TO FILL IN: 7 days on the planned Supabase plan], and then it is gone. The companies above may keep technical logs for longer under their own rules.
 

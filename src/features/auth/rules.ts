@@ -49,6 +49,9 @@ export class SignInError extends Error {
   }
 }
 
+/** The server ended the session, for example because an admin corrected the email. The person has to sign in again. */
+export class SessionEnded extends Error {}
+
 type ServerError = { status?: number; code?: string };
 
 /** Why a code or a password did not sign the person in. */

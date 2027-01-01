@@ -1,9 +1,9 @@
 -- A parent corrects a report at the very moment that an admin decides about it. What is excused must be what the
--- admin saw. As in 07_two_senders, this opens two more connections, saves made-up rows, and removes them again.
+-- admin saw. And an admin changes the decision while the sender picks up the message about it: the new one still goes out. As in 07_two_senders, this opens two more connections, saves made-up rows, and removes them again.
 begin;
 set local client_min_messages = warning;
 create extension if not exists dblink with schema extensions;
-select plan(9);
+select plan(17);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as $$ select md5('report and decision ' || name)::uuid $$;
 create function pg_temp.connect(name text) returns text language sql as $$
@@ -64,7 +64,35 @@ select is(dblink_is_busy('parent'), 1, 'which waits for the decision');
 select dblink_exec('admin', 'commit');
 select is((select count(*) from dblink_get_result('parent', false) as t(nothing text)), 0::bigint, 'then it is refused');
 select matches(dblink_error_message('parent'), 'The school has decided already', 'because the school has decided');
+select count(*) from dblink_get_result('parent', false) as t(nothing text);   -- frees the connection
 select is(pg_temp.report(), '0 to 0, Fever, excused', 'and only the fever is excused');
+
+-- The sender is just picking up the message about it. It is due only inside the sender's own transaction, so that the
+-- real sender cannot take it first.
+select dblink_exec('parent', 'reset role');
+select dblink_exec('parent', 'begin');
+select dblink_exec('parent', format('update public.messages set send_after = ''2000-01-01'' where report_id = %L', pg_temp.id('report')));
+create function pg_temp.picks_up(how_many integer) returns text language sql as $$
+  select string_agg(t.title, ', ') from dblink('parent', format('select title from public.claim_due_messages(%s) where report_id = %L', how_many, pg_temp.id('report'))) as t(title text);
+$$;
+create function pg_temp.queued() returns text language sql as $$
+  select string_agg(format('%s, %s tries, due %s', title, attempts, case when send_after > now() then 'later' else 'now' end), '; ') from public.messages where report_id = pg_temp.id('report');
+$$;
+select is(pg_temp.picks_up(1), 'Report and decision: absence excused', 'the sender picks up "excused"');
+select is(dblink_send_query('admin', pg_temp.decides('excused', 'not_excused')), 1, 'while an admin changes it');
+select pg_sleep(0.5);
+select is(dblink_is_busy('admin'), 1, 'which waits until the sender has it');
+select dblink_exec('parent', 'commit');
+select is((select count(*) from dblink_get_result('admin') as t(nothing text)), 1::bigint, 'then it is saved');
+select is((select count(*) from dblink_get_result('admin') as t(nothing text)), 0::bigint, 'and the connection is free again');
+select is(pg_temp.queued(), 'Report and decision: absence not excused, 0 tries, due later', 'the new decision is queued, and waits two minutes');
+
+-- The other way round: the admin is just changing it, and the sender comes by.
+select dblink_exec('parent', format('update public.messages set send_after = ''2000-01-01'' where report_id = %L', pg_temp.id('report')));
+select dblink_exec('admin', 'begin');
+select is((select count(*) from dblink('admin', pg_temp.decides('not_excused', 'excused')) as t(nothing text)), 1::bigint, 'an admin is changing it back');
+select is(pg_temp.picks_up(1), null, 'the sender passes over the old message');
+select dblink_exec('admin', 'commit');
 
 select dblink_exec('admin', 'reset role');
 select pg_temp.clean_up();

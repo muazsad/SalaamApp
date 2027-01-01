@@ -6,12 +6,15 @@
 // The database's own clock cannot be moved, so `later()` makes the queue older instead.
 import { createClient } from '@supabase/supabase-js';
 
+import { decideAbsence, reportAbsence, takeBackAbsence } from '@/features/absences/api';
 import { saveAttendance } from '@/features/attendance/api';
 import type { AttendanceStatus } from '@/features/attendance/status';
+import { getAnnouncements, markRead } from '@/features/announcements/api';
+import { deleteMyAccount } from '@/features/auth/api';
 import { deletePhone, savePhone } from '@/features/messages/api';
-import { getEveryone } from '@/features/people/api';
+import { addAnnouncement, addPerson, changeAnnouncement, deleteAnnouncement, getEveryone, removePerson } from '@/features/people/api';
 import { getStudents } from '@/features/students/api';
-import { schoolToday } from '@/lib/dates';
+import { addDays, dayText, schoolToday } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 
@@ -38,6 +41,9 @@ const [MOTHER, FATHER, PARENT_3] = [person(1), person(2), person(3)];
 const [YUSUF, AISHA, IBRAHIM, IDRIS, SAFIYA] = [student(1), student(2), student(3), student(11), student(12)];
 const today = schoolToday('America/New_York');
 const WEDNESDAY = '2027-01-06';
+const REASON = 'Chickenpox'; // of every report that is made here
+const WORDS = 'Yusuf has chickenpox'; // in every announcement that is made here
+const announcement = (n: number) => `00000000-0000-4000-8000-0000000008${String(n).padStart(2, '0')}`;
 const at = (time: string) => new Date(time);
 
 // The stand-in ------------------------------------------------------------------
@@ -60,6 +66,16 @@ const titlesOn = async (phone: string) => (await received()).filter(({ to }) => 
 /** Straight into the database, for what no part of the app can do. */
 const sql = (command: string) =>
   runProgram('docker', ['exec', '-i', 'supabase_db_controlpad', 'psql', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'], command);
+/** The tables of the whole database that hold this text anywhere, the logins and the schedule's own among them. */
+const tablesWith = (text: string) =>
+  sql(`select string_agg(name, ', ' order by name) from (
+         select schemaname || '.' || tablename as name,
+                (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I t where t::text like %L', schemaname, tablename, '%${text}%'), false, true, '')))[1]::text::int as n
+         from pg_catalog.pg_tables where schemaname not in ('pg_catalog', 'information_schema', 'supabase_migrations')) found where n > 0`);
+/** What every part of the server has written in its log since these checks began. */
+const began = new Date().toISOString();
+const logs = () =>
+  ['kong', 'rest', 'auth', 'db', 'edge_runtime'].map((part) => runProgram('sh', ['-c', `docker logs --since ${began} supabase_${part}_controlpad 2>&1`])).join('\n');
 /** Makes everything in the queue this much older. */
 const later = (minutes: number) =>
   sql(`update public.messages set send_after = send_after - interval '${minutes} minutes' where send_after <> 'infinity';
@@ -106,6 +122,7 @@ beforeAll(async () => {
   globalThis.fetch = realFetch;
   [settings] = await asServer<Record<string, unknown>[]>('/rest/v1/school_settings');
   jest.spyOn(console, 'error').mockImplementation(() => {});
+  await asServer('/rest/v1/messages?id=gte.0', 'DELETE'); // about an absence and the announcements in the made-up school
 });
 afterAll(async () => {
   await stopWatching();
@@ -126,6 +143,8 @@ afterEach(async () => {
   // Back to the made-up school.
   await asServer(`/rest/v1/attendance?day=gte.${today}`, 'DELETE');
   await asServer(`/rest/v1/recitations?day=gte.${today}`, 'DELETE');
+  await asServer(`/rest/v1/absence_reports?reason=eq.${REASON}`, 'DELETE');
+  await asServer(`/rest/v1/announcements?text=like.${encodeURIComponent(WORDS)}*`, 'DELETE');
   await asServer('/rest/v1/messages?id=gte.0', 'DELETE');
   await asServer('/rest/v1/push_tickets?id=neq.none', 'DELETE');
   await asServer('/rest/v1/push_tokens?token=neq.none', 'DELETE');
@@ -137,15 +156,20 @@ afterEach(async () => {
   for (const message of messages) {
     expect(JSON.stringify({ ...message, data: { ...message.data, message: null }, collapseId: null, tag: null, at: null })).not.toContain(String(COUNT));
     const owner = owners.get(message.to);
-    if (owner === ADMIN) continue;
+    if (owner === ADMIN || owner === MARYAM) continue;
     const own = links.filter(({ profile_id }) => profile_id === owner).map(({ student_id }) => student_id);
     const others = students.filter(({ id }) => !own.includes(id)).flatMap(({ id, full_name }) => [id, full_name]);
     for (const other of others) expect(JSON.stringify(message)).not.toContain(other);
   }
+  // Nobody can read on a locked phone why a child was away, or what the school wrote.
+  expect(JSON.stringify(messages)).not.toContain(REASON);
+  expect(JSON.stringify(messages)).not.toContain(WORDS);
   // No name and no phone was written to the log.
   const log = JSON.stringify(jest.mocked(console.error).mock.calls);
   for (const { full_name } of students) expect(log).not.toContain(full_name);
   expect(log).not.toContain('PushToken');
+  expect(log).not.toContain(REASON);
+  expect(log).not.toContain(WORDS);
 });
 
 const PHONES = { admin: phone('admin'), mother: phone('mother'), father: phone('father'), tablet: phone('father-tablet'), kareem: phone('kareem'), parent3: phone('parent3') };
@@ -156,6 +180,8 @@ const owned: [string, string][] = [
   [PHONES.tablet, FATHER],
   [PHONES.kareem, KAREEM],
   [PHONES.parent3, PARENT_3],
+  [phone('second-admin'), MARYAM], // while she is an admin
+  [phone('leaver'), MOTHER], // of someone with the same child, whose account is gone by the time this is looked at
 ];
 
 describe('an absence today', () => {
@@ -553,6 +579,457 @@ describe('when something breaks', () => {
   });
 });
 
+describe('a reported absence', () => {
+  const ADMIN_2 = MARYAM; // for these tests only
+  const PHONE_2 = phone('second-admin');
+  const report = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`;
+  const as = async (who: 'parent01' | 'parent02' | 'kareem' | 'admin' | 'maryam', act: () => Promise<unknown>) => {
+    await signIn(`${who}@example.com`);
+    await act();
+  };
+  /** Yusuf's mother reports it, for days that count from today. */
+  const reports = (n = 1, first = 0, last = first, child = YUSUF) =>
+    as('parent01', () => reportAbsence(report(n), child, { first_day: addDays(today, first), last_day: addDays(today, last), reason: REASON }));
+  const decides = (seen: 'waiting' | 'excused' | 'not_excused', to: 'excused' | 'not_excused', n = 1) => as('admin', () => decideAbsence(report(n), seen, to));
+  const [EXCUSED, NOT_EXCUSED] = ['Yusuf Example: absence excused', 'Yusuf Example: absence not excused'];
+  const REPORTED = 'Absence reported for Yusuf Example';
+
+  beforeEach(async () => {
+    sql(`update public.staff set is_admin = true where profile_id = '${ADMIN_2}'`);
+    await Promise.all([give(ADMIN, 'admin'), give(ADMIN_2, 'second-admin'), give(MOTHER, 'mother'), give(FATHER, 'father')]);
+  });
+  afterEach(() => void sql(`update public.staff set is_admin = false where profile_id = '${ADMIN_2}'`));
+
+  test('every admin hears after two minutes, and a tap leads to the summary', async () => {
+    await reports();
+    later(1.9);
+    await run();
+    expect(await received()).toEqual([]);
+    later(0.2);
+    await Promise.all([run(), run(), run(), run(), run()]); // five senders at once
+    const notices = await received();
+    expect(notices.map(({ to }) => to).sort()).toEqual([PHONES.admin, PHONE_2].sort());
+    for (const notice of notices) {
+      expect(notice).toMatchObject({ title: REPORTED, body: 'Open the app to see the days and to answer.', priority: 'high' });
+      expect(notice.data).toEqual({ message: expect.any(Number), open: 'reports' });
+    }
+  });
+
+  test('reports that come close together are one notice, apart from the students who were marked', async () => {
+    await reports(1);
+    await reports(2, 20, 25); // weeks ahead
+    await reports(3, 0, 0, SAFIYA);
+    await as('kareem', () => mark(IBRAHIM, 'absent'));
+    later(2);
+    await run();
+    expect((await received()).filter(({ to }) => to === PHONES.admin).map(({ title, body, data }) => [title, body, data.open]).sort()).toEqual([
+      ['3 absences reported', 'Safiya Example and Yusuf Example. Open the app to see the days and to answer.', 'reports'],
+      ['Ibrahim Example is marked absent', 'If this is wrong, please correct it before parents are told.', 'attendance'],
+    ]);
+  });
+
+  test('sent again after a lost answer it is one report and one notice, and a correction adds none', async () => {
+    await reports();
+    await reports();
+    later(2);
+    await run();
+    await reports(1, 1, 2);
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.admin)).toEqual([REPORTED]);
+  });
+
+  test('taken back or answered in time, no admin is told', async () => {
+    await reports(1);
+    await as('parent02', () => takeBackAbsence(report(1))); // the other parent may
+    await reports(2, 3);
+    await decides('waiting', 'not_excused', 2);
+    later(60);
+    await run();
+    expect((await received()).map(({ to }) => to)).toEqual([PHONES.mother]);
+  });
+
+  test('someone who stops being an admin before it goes out is not told', async () => {
+    await reports();
+    sql(`update public.staff set is_active = false where profile_id = '${ADMIN_2}'`);
+    try {
+      later(2);
+      await run();
+      expect((await received()).map(({ to }) => to)).toEqual([PHONES.admin]);
+    } finally {
+      sql(`update public.staff set is_active = true where profile_id = '${ADMIN_2}'`);
+    }
+  });
+
+  test('the parent who reported it hears the decision with its days, and nobody else does', async () => {
+    await reports(1, 3, 5);
+    await decides('waiting', 'excused');
+    await decides('waiting', 'excused'); // the first answer got lost
+    later(1.9);
+    await run();
+    expect(await received()).toEqual([]);
+    later(0.1);
+    await Promise.all([run(), run(), run(), run(), run()]);
+    const messages = await received();
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ to: PHONES.mother, title: EXCUSED, body: `${dayText(addDays(today, 3))} to ${dayText(addDays(today, 5))}.` });
+    expect(messages[0].data).toEqual({ message: expect.any(Number), open: 'day', child: YUSUF, day: today });
+  });
+
+  test('a decision about an absence that is over opens its last day, and is still told a day late', async () => {
+    await reports();
+    await decides('waiting', 'not_excused');
+    later(2);
+    await run(TOMORROW());
+    expect((await received())[0]).toMatchObject({ title: NOT_EXCUSED, body: `${dayText(today)}. If you have a question, please contact the school.`, data: { open: 'day', day: today } });
+  });
+
+  test('a changed decision takes the place of the old one, and the last one is the one that stands', async () => {
+    await reports();
+    await decides('waiting', 'not_excused');
+    await decides('not_excused', 'excused'); // a slip that was undone in time
+    later(2);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([EXCUSED]);
+    await decides('excused', 'not_excused');
+    await run();
+    expect(await titlesOn(PHONES.mother)).toHaveLength(1);
+    later(2);
+    await run();
+    later(60);
+    await run();
+    const messages = (await received()).filter(({ to }) => to === PHONES.mother);
+    expect(messages.map(({ title }) => title)).toEqual([EXCUSED, NOT_EXCUSED]);
+    expect(new Set(messages.map(({ collapseId }) => collapseId)).size).toBe(1); // on the phone the second replaces the first
+  });
+
+  /** Something that someone does while the messages are on their way to Expo. */
+  const meanwhile = (act: () => Promise<unknown>): PushService => {
+    const push = expoPush({ address: FAKE });
+    return {
+      ...push,
+      send: async (messages) => {
+        const outcomes = await push.send(messages);
+        await act();
+        return outcomes;
+      },
+    };
+  };
+
+  test('changed while the old decision is being sent, the new one still goes out, and the old one never again', async () => {
+    await reports();
+    await decides('waiting', 'excused');
+    later(2);
+    await run(undefined, meanwhile(() => decides('excused', 'not_excused')));
+    later(2);
+    await run();
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([EXCUSED, NOT_EXCUSED]);
+  });
+
+  test('changed after the push service failed, only the new decision is sent', async () => {
+    await reports();
+    await decides('waiting', 'excused');
+    later(2);
+    await behave({ mode: 'busy' });
+    await run();
+    await behave({ mode: 'normal' });
+    await decides('excused', 'not_excused');
+    later(60);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([NOT_EXCUSED]);
+  });
+
+  test('a phone that is off for a while is told when there is one again', async () => {
+    await asServer(`/rest/v1/push_tokens?profile_id=eq.${MOTHER}`, 'DELETE');
+    await reports();
+    await decides('waiting', 'excused');
+    later(2);
+    await run();
+    expect(await queue('&kind=eq.absence_decision')).toMatchObject([{ sent_at: null, last_error: 'no_phone' }]);
+    await give(MOTHER, 'mother');
+    later(10);
+    await run();
+    expect(await titlesOn(PHONES.mother)).toEqual([EXCUSED]);
+  });
+
+  test('taken back while its notice is being sent, an alert in the same request is still followed up', async () => {
+    await as('kareem', () => mark(IBRAHIM, 'absent'));
+    await give(PARENT_3, 'parent3');
+    later(58);
+    await reports();
+    later(2);
+    await behave({ receipts: { [PHONES.parent3]: 'DeviceNotRegistered' } });
+    await run(undefined, meanwhile(() => as('parent01', () => takeBackAbsence(report(1)))));
+    expect(await titlesOn(PHONES.admin)).toContain(REPORTED);
+    expect((await queue(`&profile_id=eq.${PARENT_3}`))[0].last_error).toBeNull();
+    later(16);
+    await run();
+    expect((await queue(`&profile_id=eq.${PARENT_3}`))[0].last_error).toBe('not_delivered'); // so staff call
+  });
+
+  test('the parent who reported it hears the decision, and not that the child is absent', async () => {
+    await reports();
+    await as('kareem', () => mark(YUSUF, 'absent'));
+    await decides('waiting', 'not_excused');
+    later(60);
+    await run();
+    expect([await titlesOn(PHONES.mother), await titlesOn(PHONES.father)]).toEqual([[NOT_EXCUSED], ['Yusuf Example is absent today']]);
+  });
+});
+
+describe('an announcement', () => {
+  const [CLASS_1, CLASS_2] = ['00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000202'];
+  const FIRST = announcement(1);
+  const ONE = 'New announcement';
+  const asAdmin = async (act: () => Promise<unknown>) => {
+    await signIn('admin@example.com');
+    await act();
+  };
+  /** For everyone, unless it says for which classes. */
+  const post = (n = 1, class_ids: string[] | null = null) => asAdmin(() => addAnnouncement(announcement(n), { text: `${WORDS} ${n}`, class_ids }));
+  const change = (changes: { text?: string; class_ids?: string[] | null }, n = 1) => asAdmin(() => changeAnnouncement(announcement(n), changes));
+  const gotIt = async () => (await received()).map(({ to }) => to).sort();
+  const MOTHERS = [PHONES.mother];
+  const CLASS_1S = [PHONES.mother, PHONES.father, PHONES.tablet].sort();
+  const ALL = [...CLASS_1S, PHONES.kareem].sort();
+
+  // The mother has Yusuf in class 1 and Safiya in class 2, the father only Yusuf, and Kareem has Idris in class 2.
+  beforeEach(() => Promise.all([give(ADMIN, 'admin'), give(MOTHER, 'mother'), give(FATHER, 'father', 'father-tablet'), give(KAREEM, 'kareem')]));
+
+  test('every parent hears once after two minutes, however many children they have, and a tap leads to it', async () => {
+    await post();
+    later(1.9);
+    await run();
+    expect(await received()).toEqual([]);
+    later(0.2);
+    await Promise.all([run(), run(), run(), run(), run()]); // five senders at once
+    expect(await gotIt()).toEqual(ALL);
+    for (const message of await received()) {
+      expect(message).toMatchObject({ title: ONE, body: 'Open the app to read it.', priority: 'high' });
+      expect(message.data).toEqual({ message: expect.any(Number), open: 'announcements' });
+    }
+    later(600);
+    await run();
+    expect(await received()).toHaveLength(ALL.length);
+  });
+
+  test('one for a class goes to its parents, and never to its teacher', async () => {
+    await post(1, [CLASS_1]); // Kareem teaches it
+    later(2);
+    await run();
+    expect(await gotIt()).toEqual(CLASS_1S);
+  });
+
+  test('three in a row are one message', async () => {
+    await post(1);
+    await post(2, [CLASS_2]);
+    await post(3);
+    later(2);
+    await run();
+    expect([await titlesOn(PHONES.mother), await titlesOn(PHONES.father), await titlesOn(PHONES.kareem)]).toEqual([['3 new announcements'], ['2 new announcements'], ['3 new announcements']]);
+    expect((await queue()).filter(({ profile_id }) => profile_id === MOTHER).every(({ sent_at }) => sent_at !== null)).toBe(true);
+  });
+
+  test('sent again after a lost answer, before and after it went out, it is one announcement and one message', async () => {
+    await asAdmin(() => Promise.all([1, 2, 3].map(() => addAnnouncement(FIRST, { text: `${WORDS} 1`, class_ids: null })))); // pressed three times
+    await post();
+    later(2);
+    await run();
+    await post();
+    await asAdmin(() => addAnnouncement(FIRST, { text: `${WORDS} 1`, class_ids: null }, { text: `${WORDS}, corrected` })); // what the form does after a failed try
+    later(600);
+    await run();
+    expect(await gotIt()).toEqual(ALL);
+  });
+
+  test('a corrected text sends nothing again, and the message opens the new one', async () => {
+    await post();
+    await change({ text: `${WORDS}, corrected` });
+    later(2);
+    await run();
+    await change({ text: `${WORDS}, once more` });
+    later(600);
+    await run();
+    expect(await gotIt()).toEqual(ALL);
+    await signIn('parent01@example.com');
+    expect((await getAnnouncements())[0]).toMatchObject({ id: FIRST, text: `${WORDS}, once more`, is_new: true });
+  });
+
+  test('changed to another class in time, only its parents hear', async () => {
+    await post(1, [CLASS_1]);
+    await change({ class_ids: [CLASS_2] });
+    later(2);
+    await run();
+    expect(await gotIt()).toEqual([...MOTHERS, PHONES.kareem].sort());
+  });
+
+  test('changed to everyone afterwards, only those hear who had not', async () => {
+    await post(1, [CLASS_2]);
+    later(2);
+    await run();
+    await change({ class_ids: null });
+    later(2);
+    await run();
+    later(600);
+    await run();
+    expect(await gotIt()).toEqual(ALL);
+  });
+
+  test('deleted in time, nobody hears', async () => {
+    await post();
+    await asAdmin(() => deleteAnnouncement(FIRST));
+    later(600);
+    await run();
+    expect(await received()).toEqual([]);
+    expect(await queue()).toEqual([]);
+  });
+
+  test('a parent who has read it in the app needs no message', async () => {
+    await post();
+    await signIn('parent01@example.com');
+    await markRead(FIRST);
+    later(2);
+    await run();
+    expect(await gotIt()).toEqual([PHONES.father, PHONES.tablet, PHONES.kareem].sort());
+    expect((await queue(`&profile_id=eq.${MOTHER}`))[0]).toMatchObject({ sent_at: null, send_after: 'infinity' });
+  });
+
+  test('a parent who was unlinked, or whose child left or changed class, gets nothing', async () => {
+    await post(1, [CLASS_1, CLASS_2]);
+    await change({ class_ids: [CLASS_1] });
+    sql(`delete from public.guardians where profile_id = '${FATHER}';
+         update public.students set left_on = private.school_today() where id = '${YUSUF}';`);
+    try {
+      later(2);
+      await run(); // the mother's other child is in class 2
+      expect(await received()).toEqual([]);
+    } finally {
+      sql(`insert into public.guardians values ('${FATHER}', '${YUSUF}');
+           update public.students set left_on = null where id = '${YUSUF}';`);
+    }
+  });
+
+  /** Does something at a moment of the sender's work: before it asks the database who still gets it, and after the answer, or while Expo has the messages. */
+  const when = (moment: 'asks' | 'sends', act: () => Promise<unknown>, afterwards?: () => Promise<unknown>) => {
+    const push = expoPush({ address: FAKE });
+    const once = async () => {
+      if (!done) await ((done = true), act());
+    };
+    let done = false;
+    const watched = new Proxy(server, {
+      get: (target, name) =>
+        name === 'rpc' && moment === 'asks'
+          ? async (what: 'claim_due_messages', args: { p_limit: number }) => {
+              if ((what as string) !== 'announcements_to_send') return target.rpc(what, args);
+              await once();
+              const answer = await target.rpc(what, args);
+              await afterwards?.();
+              return answer;
+            }
+          : Reflect.get(target, name),
+    });
+    return runSender({
+      server: watched,
+      now: new Date(),
+      push: {
+        ...push,
+        send: async (messages) => {
+          const outcomes = await push.send(messages);
+          if (moment === 'sends') await once();
+          return outcomes;
+        },
+      },
+    });
+  };
+  const clean = { done: expect.anything(), failed: [] };
+
+  test('deleted after the sender picked it up, but before it asks, nobody hears', async () => {
+    await post();
+    later(2);
+    expect(await when('asks', () => asAdmin(() => deleteAnnouncement(FIRST)))).toEqual(clean);
+    later(600);
+    await run();
+    expect(await received()).toEqual([]);
+  });
+
+  test('deleted while it is being sent, nothing breaks and nothing is sent again', async () => {
+    await post();
+    later(2);
+    expect(await when('sends', () => asAdmin(() => deleteAnnouncement(FIRST)))).toEqual(clean);
+    later(600);
+    await run();
+    expect(await gotIt()).toEqual(ALL);
+    expect(jest.mocked(console.error)).not.toHaveBeenCalled();
+  });
+
+  test('another class while it is being sent: the first parents are not told twice, and the others are told', async () => {
+    await post(1, [CLASS_1]);
+    later(2);
+    await when('sends', () => change({ class_ids: [CLASS_2] }));
+    later(2);
+    await run();
+    later(600);
+    await run();
+    expect(await gotIt()).toEqual(ALL); // the mother once, although she is in both
+  });
+
+  test('a class taken out just as the sender asks, and put back, is told in the end', async () => {
+    await post(1, [CLASS_1]);
+    later(2);
+    await when('asks', () => change({ class_ids: [CLASS_2] }));
+    expect(await gotIt()).toEqual(MOTHERS); // her other child
+    await change({ class_ids: [CLASS_1] });
+    later(2);
+    await run();
+    expect(await gotIt()).toEqual(CLASS_1S);
+  });
+
+  test('put back at once, before the sender has put the message aside, it is told all the same', async () => {
+    await post(1, [CLASS_1]);
+    later(2);
+    await when('asks', () => change({ class_ids: [CLASS_2] }), () => change({ class_ids: [CLASS_1] }));
+    later(2);
+    await run();
+    expect(await gotIt()).toEqual(CLASS_1S);
+  });
+
+  test('a push service that fails is tried again, for those who still need it', async () => {
+    await post();
+    later(2);
+    await behave({ mode: 'busy' });
+    await run();
+    await behave({ mode: 'normal' });
+    await signIn('parent01@example.com');
+    await markRead(FIRST);
+    later(10);
+    await run();
+    expect(await gotIt()).toEqual([PHONES.father, PHONES.tablet, PHONES.kareem].sort());
+  });
+
+  test('an absence alert goes before an announcement', async () => {
+    await post();
+    await signIn('kareem@example.com');
+    await mark(YUSUF, 'absent');
+    later(60);
+    await run();
+    const titles = (await received()).map(({ title }) => title);
+    expect(titles.lastIndexOf('Yusuf Example is absent today')).toBeLessThan(titles.indexOf(ONE));
+  });
+
+  test('nobody can see in the app who was told', async () => {
+    await post();
+    const seen = async () => (await supabase.from('messages').select('id')).data;
+    expect(await seen()).toEqual([]); // the admin
+    for (const who of ['parent01', 'kareem']) {
+      await signIn(`${who}@example.com`);
+      expect(await seen()).toEqual([]);
+      expect((await supabase.rpc('announcements_to_send', { p_ids: [1] })).error?.code).toBe('42501');
+    }
+  });
+});
+
 describe('the daily record', () => {
   const FIVE = at('2027-01-06T22:00:00Z');
   beforeEach(() => Promise.all([change(settings), give(MOTHER, 'mother'), give(FATHER, 'father'), give(KAREEM, 'kareem'), give(ADMIN, 'admin')]));
@@ -793,4 +1270,139 @@ describe('the Edge Function and its schedule', () => {
       if (had === '0') sql(`delete from vault.secrets where name in ('project_url', 'cron_key')`);
     }
   });
+});
+
+describe('what is kept', () => {
+  const LEAVER = phone('leaver');
+  let leaver: string;
+  const alerts = (how_many: number, profile_id: string) =>
+    sql(`insert into public.messages (profile_id, student_id, day, kind, title, body)
+         select '${profile_id}', '${YUSUF}', '2030-01-01'::date + n, 'daily_record', 'Made-up title', 'Made-up words' from generate_series(1, ${how_many}) n`);
+
+  beforeEach(async () => {
+    await signIn('admin@example.com');
+    leaver = await addPerson({ details: { full_name: 'Leaver New', email: 'new-leaver@example.com', phone: null }, staff: null, child_ids: [YUSUF] });
+  });
+  afterEach(async () => {
+    sql(`delete from auth.users where email = 'new-leaver@example.com'`);
+  });
+  const leave = async () => {
+    await signIn('new-leaver@example.com');
+    await deleteMyAccount();
+  };
+  const isRemoved = async () => {
+    await signIn('admin@example.com');
+    await removePerson(leaver);
+  };
+  /** Expo's service, with something that happens when the sender is at the first request: just before it, or just after. */
+  const atFirst = (moment: 'before' | 'after', act: () => Promise<unknown>): PushService => {
+    const push = expoPush({ address: FAKE });
+    let first = true;
+    return {
+      ...push,
+      send: async (messages) => {
+        const isFirst = first;
+        first = false;
+        if (isFirst && moment === 'before') await act();
+        const outcomes = await push.send(messages);
+        if (isFirst && moment === 'after') await act();
+        return outcomes;
+      },
+    };
+  };
+
+  test('a phone’s address is in one table only, also after messages went out to it', async () => {
+    await signIn('new-leaver@example.com');
+    await savePhone(LEAVER);
+    alerts(3, leaver);
+    await run();
+    expect(await titlesOn(LEAVER)).toHaveLength(3);
+    expect(await asServer('/rest/v1/push_tickets')).toHaveLength(3);
+    expect(tablesWith('PushToken')).toBe('public.push_tokens');
+    await deletePhone(LEAVER); // signs out: the tickets are still needed to see what became of the messages
+    expect(tablesWith('PushToken')).toBe('');
+    expect(await asServer('/rest/v1/push_tickets')).toHaveLength(3);
+  });
+
+  test.each([
+    ['who deletes their own account, and presses twice', async () => (await leave(), await deleteMyAccount())],
+    ['whom an admin removes, and presses twice', async () => (await isRemoved(), await removePerson(leaver))],
+  ])('nothing is left of someone %s', async (_, goes) => {
+    await give(MOTHER, 'leaver'); // the phone was someone else's first, and a ticket of theirs is still open
+    alerts(1, MOTHER);
+    await run();
+    await signIn('new-leaver@example.com');
+    await savePhone(LEAVER);
+    alerts(2, leaver);
+    await run();
+    alerts(2, KAREEM); // stays
+    sql(`insert into public.messages (profile_id, student_id, day, kind, title, body) values ('${leaver}', '${YUSUF}', '2031-01-01', 'daily_record', 'Still waiting', 'Still waiting')`);
+    expect(tablesWith('PushToken')).toBe('public.push_tokens');
+
+    await goes();
+    expect(tablesWith('PushToken')).toBe('');
+    expect(tablesWith('Still waiting')).toBe('');
+    expect(await queue(`&profile_id=eq.${leaver}`)).toEqual([]);
+    expect(await asServer<{ profile_id: string }[]>('/rest/v1/push_tickets?select=profile_id')).toEqual([{ profile_id: MOTHER }]);
+    // And the other person's message is still settled.
+    await behave({ receipts: { [LEAVER]: 'DeviceNotRegistered' } });
+    later(16);
+    expect(await run()).toMatchObject({ done: { settled: 1 }, failed: [] });
+    expect((await queue(`&profile_id=eq.${MOTHER}`))[0].last_error).toBe('not_delivered');
+  });
+
+  describe.each([
+    ['deletes their account', leave],
+    ['is removed by an admin', isRemoved],
+    ['signs out', async () => (await signIn('new-leaver@example.com'), await deletePhone(LEAVER))],
+    ['hands the phone to someone else', async () => (await signIn('maryam@example.com'), await savePhone(LEAVER))],
+  ])('someone who %s while a long run is under way', (_, goes) => {
+    test.each(['before', 'after'] as const)('gets nothing from the next request on (%s Expo has the first)', async (moment) => {
+      await Promise.all([give(leaver, 'leaver'), give(FATHER, 'father')]);
+      alerts(150, leaver);
+      alerts(150, FATHER);
+      expect((await run(undefined, atFirst(moment, goes))).failed).toEqual([]);
+      later(600);
+      await run();
+      expect(await titlesOn(LEAVER)).toHaveLength(100); // the request that was already on its way
+      expect(await titlesOn(PHONES.father)).toHaveLength(150); // nobody else misses anything
+      expect(jest.mocked(console.error)).not.toHaveBeenCalled();
+    });
+  });
+
+  test('five senders and the clean-up at once: everything arrives once, and only what is old goes', async () => {
+    await Promise.all([give(MOTHER, 'mother'), give(FATHER, 'father')]);
+    sql(`insert into public.messages (profile_id, student_id, day, kind, title, body, sent_at, attempts, changed_at)
+         select '${MOTHER}', '${YUSUF}', '2010-01-01'::date + n, 'daily_record', 'Old', 'Old', '2020-01-01', 1, '2020-01-01' from generate_series(1, 5000) n`);
+    alerts(400, MOTHER);
+    alerts(400, FATHER);
+    const job = `(select jobid from cron.job where jobname = 'forget-old-messages')`;
+    sql(`select cron.alter_job(${job}, schedule := '1 seconds')`);
+    try {
+      const results = await Promise.all([1, 2, 3, 4, 5].map(() => run()));
+      expect(results.flatMap(({ failed }) => failed)).toEqual([]);
+      for (let tries = 0; tries < 60 && sql(`select count(*) from public.messages where title = 'Old'`) !== '0'; tries++) await new Promise((resolve) => setTimeout(resolve, 250));
+    } finally {
+      sql(`select cron.alter_job(${job}, schedule := '23 * * * *')`);
+    }
+    expect(sql(`select count(*) from public.messages where title = 'Old'`)).toBe('0');
+    expect((await sends()).reduce((sum, { size }) => sum + size, 0)).toBe(800); // the stand-in remembers the last 500 itself
+    expect(sql(`select count(*) from public.messages where sent_at is not null`)).toBe('800');
+  }, 30_000);
+
+  test('a clean-up that stopped is in the sender’s answer and its log, and holds nothing up', async () => {
+    await give(MOTHER, 'mother');
+    alerts(1, MOTHER);
+    sql(`update private.clean_up set finished_at = now() - interval '25 hours'`);
+    expect(await run()).toEqual({ done: { queued: 0, sent: 1, settled: 0 }, failed: ['clean_up'] });
+    expect(jest.mocked(console.error).mock.calls).toEqual([['send-messages: clean_up:', 'late']]);
+    sql(`select private.forget_old_messages()`);
+    expect((await run()).failed).toEqual([]);
+  });
+});
+
+test('no part of the server wrote a phone’s address or the words of a message in its log', () => {
+  const written = logs();
+  expect(written).toContain('/rest/v1/rpc/remove_push_token'); // it is the right log
+  expect(['PushToken', 'is absent today', 'Made-up words'].filter((words) => written.includes(words))).toEqual([]);
 });
