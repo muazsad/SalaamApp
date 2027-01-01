@@ -1283,7 +1283,7 @@ Google's rule is for apps in which people can make an account. Here an admin mak
 
 ### How they are made
 
-- **The text is in one place:** the three documents in `docs/paperwork`. `npm run pages` makes the web pages out of them, in `docs/paperwork/pages`. Git ignores that folder, so a page is never older than its document, and there is no second text to correct.
+- **The text is in one place:** the three documents in `docs/paperwork`. `npm run pages` makes the web pages out of them, in `docs/paperwork/pages`. Git ignores that folder, so there is no second text to correct.
 - **Short, in plain words, and first for a phone.** The pages look like the app (section 6): white, a thread with beads, Markazi Text and Readex Pro. Their letters grow with the browser's text size.
 - **A page loads nothing from anywhere else.** No scripts, no cookies, no fonts from Google. Reading the privacy policy should not tell anyone about it.
 - **Every page says "Draft, not published"** at the top, and asks search engines to leave it alone. The script cannot make a page without that.
