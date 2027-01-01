@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { BackButton } from '@/components/BackButton';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Screen } from '@/components/Screen';
@@ -72,7 +72,7 @@ function NewPersonForm({ title, role, childId, everyone, today }: Props & Manage
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
-      <Card>
+      <Section>
         <DetailsFields draft={draft} onChange={change} problems={tried && 'problems' in read ? read.problems : {}} withPhone={!isTeacher} />
         {isTeacher ? (
           <TeachingFields draft={draft} onChange={change} classes={everyone.classes} />
@@ -87,7 +87,7 @@ function NewPersonForm({ title, role, childId, everyone, today }: Props & Manage
           problem={save.error && notSaved(save.error, { people: everyone.people, typed: sent ?? undefined })}
           onSave={send}
         />
-      </Card>
+      </Section>
       {guard.question}
     </Screen>
   );

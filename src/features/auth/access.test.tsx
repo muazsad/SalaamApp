@@ -1,7 +1,9 @@
 // Who can open what, in the real routes, with the server made up.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { DefaultTheme } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import NotFound from '@/app/+not-found';
 import Account from '@/app/account';
@@ -28,6 +30,7 @@ import * as students from '@/features/students/api';
 import * as summary from '@/features/summary/api';
 
 import { Refused } from '@/lib/supabase';
+import { colors } from '@/theme';
 
 import * as api from './api';
 import { AppStack } from './components/AppStack';
@@ -155,6 +158,23 @@ test.each([
   expect(await screen.findByText('There is nothing here for you yet')).toBeOnTheScreen();
   await press('Sign out');
   await lands('/sign-in');
+});
+
+test('a screen that is opening is white, not the gray of the router', async () => {
+  await open('/parent/record', PARENT);
+  await lands('/parent/record');
+  await fireEvent.press(await screen.findByRole('tab', { name: 'Progress' }));
+  await lands('/parent/progress');
+  const backgrounds: unknown[] = [];
+  type Drawn = { props: { style?: ViewStyle }; children: Drawn[] | null } | string;
+  const look = (drawn: Drawn) => {
+    if (typeof drawn === 'string') return;
+    backgrounds.push(StyleSheet.flatten(drawn.props.style)?.backgroundColor);
+    drawn.children?.forEach(look);
+  };
+  look(screen.toJSON() as unknown as Drawn);
+  expect(backgrounds).toContain(colors.paper);
+  expect(backgrounds).not.toContain(DefaultTheme.colors.background);
 });
 
 test('someone with no view can still delete their own account', async () => {

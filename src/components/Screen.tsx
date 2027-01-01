@@ -36,5 +36,5 @@ export function Screen({ children, onRefresh, refreshing = false, aboveTabs = fa
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.l, gap: spacing.l },
-  footer: { paddingHorizontal: spacing.l, paddingVertical: spacing.m, borderTopWidth: 1, borderColor: colors.rule },
+  footer: { paddingHorizontal: spacing.l, paddingVertical: spacing.m, borderTopWidth: 1, borderColor: colors.wash },
 });

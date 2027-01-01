@@ -13,9 +13,8 @@
     "android": {
       "package": "com.example.controlpad",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#00566F",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
@@ -34,16 +33,17 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F1F4F8",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160
         }
       ],
       "expo-sqlite",
       [
         "expo-notifications",
         {
-          "color": "#213F9E",
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#00566F",
           "defaultChannel": "default"
         }
       ]

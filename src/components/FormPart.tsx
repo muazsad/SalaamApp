@@ -8,7 +8,7 @@ import { colors, spacing } from '@/theme';
 export function FormPart({ title, children }: PropsWithChildren<{ title: string }>) {
   return (
     <View style={styles.part}>
-      <AppText variant="control" weight="semibold" color={colors.quiet}>
+      <AppText variant="control" weight="semibold" color={colors.thread}>
         {title}
       </AppText>
       {children}
@@ -16,4 +16,4 @@ export function FormPart({ title, children }: PropsWithChildren<{ title: string 
   );
 }
 
-const styles = StyleSheet.create({ part: { gap: spacing.s } });
+const styles = StyleSheet.create({ part: { gap: spacing.s, paddingTop: spacing.s } });

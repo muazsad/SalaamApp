@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { TextLink } from '@/components/TextLink';
 import { MessagesCard } from '@/features/messages/components/MessagesCard';
 import { testSite } from '@/features/test-site';
@@ -12,7 +12,7 @@ import { colors } from '@/theme';
 import { HOMES } from '../homes';
 import { useMe, useSignOut } from '../hooks';
 import { lastView } from '../lastView';
-import { homeView, otherView, type View, viewsFor } from '../rules';
+import { homeView, otherView, type View as ViewName, viewsFor } from '../rules';
 import { DeleteAccount } from './DeleteAccount';
 
 export function AccountDetails() {
@@ -23,7 +23,7 @@ export function AccountDetails() {
 
   const views = viewsFor(me);
   const other = otherView(views, homeView(views, lastView.read()));
-  const switchTo = (view: View) => {
+  const switchTo = (view: ViewName) => {
     // Leave nothing of the old view behind, so the back button cannot return to it.
     if (router.canDismiss()) router.dismissAll();
     router.replace(HOMES[view]);
@@ -31,26 +31,34 @@ export function AccountDetails() {
 
   return (
     <>
-      <Card>
-        <AppText variant="heading" weight="semibold">
-          {me.fullName}
-        </AppText>
-        {me.email !== null && <AppText color={colors.quiet}>{me.email}</AppText>}
+      <Section>
+        <View>
+          <AppText variant="name" style={styles.middle}>
+            {me.fullName}
+          </AppText>
+          {me.email !== null && (
+            <AppText color={colors.quiet} style={styles.middle}>
+              {me.email}
+            </AppText>
+          )}
+        </View>
         {other !== null && <Button label="Switch view" onPress={() => switchTo(other)} />}
         <Button kind="plain" label="Sign out" onPress={() => signOut.mutate()} />
-      </Card>
+      </Section>
       <MessagesCard />
       {testSite ? <testSite.SharedLogin /> : <DeleteAccount />}
-      <Card title="Privacy policy">
+      <Section title="Privacy policy">
         <AppText>The school has not published it yet. Please ask the school for it.</AppText>
-      </Card>
-      <Card title="Credits">
+      </Section>
+      <Section title="Credits">
         <AppText>
           {"Surah names and ayah counts come from quran-json (CC BY-SA 4.0) and The Noble Qur'an Encyclopedia."}
         </AppText>
         <TextLink role="link" label="quran-json" onPress={() => void Linking.openURL('https://github.com/risan/quran-json')} />
         <TextLink role="link" label="The Noble Qur'an Encyclopedia" onPress={() => void Linking.openURL('https://quranenc.com')} />
-      </Card>
+      </Section>
     </>
   );
 }
+
+const styles = StyleSheet.create({ middle: { textAlign: 'center' } });

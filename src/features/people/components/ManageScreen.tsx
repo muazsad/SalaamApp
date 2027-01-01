@@ -1,4 +1,5 @@
 import { type Href, useRouter } from 'expo-router';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Header } from '@/components/Header';
@@ -48,9 +49,11 @@ function Menu({ everyone: { settings, classes, students, courses, breaks, schedu
   return (
     <>
       {classes.length === 0 && <AppText>To set up the school, add a class first. Then add its teacher, the students, and their parents.</AppText>}
-      {rows.map(({ href, ...row }) => (
-        <NameRow key={row.name} {...row} onPress={() => router.push(href)} />
-      ))}
+      <View>
+        {rows.map(({ href, ...row }) => (
+          <NameRow key={row.name} {...row} onPress={() => router.push(href)} />
+        ))}
+      </View>
     </>
   );
 }

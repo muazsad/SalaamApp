@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { BackButton, useGoBack } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { DayButton } from '@/components/DayButton';
@@ -139,24 +140,21 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
       <View>
         <Header title="Attendance" before={<BackButton to={list} />} />
         <DayButton day={day} onPress={() => guard.askFirst(() => setChoosingDay(true))} />
-        <AppText color={colors.quiet}>
+        <AppText style={styles.middle}>
           {schoolClass.name}
           {students.length > 0 && `: ${hereText(students.map((student) => shownMark(student, marks)?.status ?? null))}`}
         </AppText>
       </View>
-      {students.length > 0 && <AppText>{howToMark(students)}</AppText>}
+      {students.length > 0 && <AppText style={styles.middle}>{howToMark(students)}</AppText>}
       {roll.isError && <ErrorState message="Could not load the class. Check the connection and try again." onRetry={() => void roll.refetch()} />}
       {roll.isPending && <Loading />}
       {roll.data?.length === 0 && <EmptyState title="There are no students in this class yet." />}
-      <View style={styles.list} pointerEvents={save.isPending ? 'none' : 'auto'}>
+      <View pointerEvents={save.isPending ? 'none' : 'auto'}>
         {expected.map(row)}
         {others.map(({ title, rows }) => (
-          <View key={title} style={[styles.list, styles.others]}>
-            <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-              {`${title} (${rows.length})`}
-            </AppText>
+          <Section key={title} rows title={`${title} (${rows.length})`}>
             {rows.map(row)}
-          </View>
+          </Section>
         ))}
       </View>
       {timing && (
@@ -202,20 +200,21 @@ function StudentStatus({ name, status, next, onPress }: StatusProps) {
       accessibilityHint={`Changes to ${next === null ? NOT_MARKED : STATUS_WORDS[next]}`}
       accessibilityLiveRegion="polite"
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !isQuiet && styles.changed, pressed && styles.pressed]}>
-      <AppText variant="heading" weight="medium" style={styles.name}>
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <AppText variant="name" style={styles.name}>
         {name}
       </AppText>
-      <AppText weight={isQuiet ? 'regular' : 'semibold'} color={isQuiet ? colors.quiet : colors.pen}>
-        {words}
-      </AppText>
+      <View style={[styles.status, !isQuiet && styles.changed]}>
+        <AppText weight={isQuiet ? 'regular' : 'semibold'} color={isQuiet ? colors.quiet : colors.paper}>
+          {words}
+        </AppText>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.s },
-  others: { marginTop: spacing.m },
+  middle: { textAlign: 'center' },
   row: {
     minHeight: touch.target,
     flexDirection: 'row',
@@ -224,14 +223,10 @@ const styles = StyleSheet.create({
     alignContent: 'center',
     justifyContent: 'space-between',
     columnGap: spacing.m,
-    paddingHorizontal: spacing.m,
-    paddingVertical: spacing.s,
-    borderRadius: corners.card,
-    borderWidth: 1,
-    borderColor: colors.rule,
-    backgroundColor: colors.card,
+    paddingVertical: spacing.xs,
   },
-  changed: { borderColor: colors.pen, backgroundColor: colors.penTint },
+  status: { minHeight: 36, justifyContent: 'center', borderRadius: corners.round, paddingHorizontal: spacing.m },
+  changed: { backgroundColor: colors.thread },
   name: { flexShrink: 1, minWidth: 0, maxWidth: '100%' }, // so that a browser breaks a very long word
   footer: { gap: spacing.s },
   pressed: { opacity: 0.7 },

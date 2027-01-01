@@ -277,15 +277,15 @@ Enter an email, then the 6-digit code sent to it. Always answer "If this email i
 
 - Title "Today's class", the date, and how many students are here. Tapping the date opens an earlier day, to fill in what was missed. Future days cannot be chosen.
 - A list with one large row per student: the name, and a small mark for each part of the lesson (Sabaq, Para, Dhor). The marks only show progress and cannot be tapped.
-- Students who still need something recorded come first. Finished students move below with a tick. A search box appears when the class has more than 15 students.
+- Students who still need something recorded come first. Finished students move below. A search box appears when the class has more than 15 students.
 - One tap anywhere on the row opens the record form at the first part not yet recorded. A small arrow on the row opens the student page.
 
 | Mark | Looks like |
 |---|---|
-| Not recorded | White with an outline |
-| Good | Green tint, with a tick |
-| Mistakes | Yellow tint, with an exclamation mark |
-| Fail | Red tint, with a repeat arrow |
+| Not recorded | A hollow bead |
+| Good | A green bead, with a tick |
+| Mistakes | A yellow bead, with an exclamation mark |
+| Fail | A red bead, with a repeat arrow |
 | No finished juz yet | A dash for dhor |
 
 - An absent student's row sits at the bottom. It says "Absent" and how the parents' alert went: "Parents will be told at 9:05", "Parents told", "Not reached, please call" or "No parent to alert". An excused student's row says "Excused". Neither opens the record form until attendance is corrected.
@@ -305,7 +305,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 - The mistake counter, the note and what is next sit in one closed row called "Details". What is next also shows there as one short line, so the teacher can see it without opening anything.
 - **Save moves on by itself:** to the student's next part, and after the last part to the next student who still needs a lesson. Any part can be skipped by tapping another tab or going back to the list.
 - The lower half is the same component in the same place on every kind.
-- **Sabaq:** tiles for the next 15 ayahs, each with its number and the estimated lines up to it. Tapping one marks everything from the start to there. "More" adds 15. Where the tiles pass into another surah, show its name. Tapping "From An-Nisa 75" opens a surah and ayah picker. The lines have their own minus and plus.
+- **Sabaq:** beads for the next 15 ayahs, each with its number and the estimated lines up to it. Tapping one marks everything from the start to there. "More" adds 15. Where the beads pass into another surah, show its name. Tapping "From An-Nisa 75" opens a surah and ayah picker. The lines have their own minus and plus.
 - **Sabaq para:** first page and last page with minus and plus. Tapping a number opens the keypad. The juz can be changed.
 - **Dhor:** finished juz only, each showing the days since it was last heard, or "Not heard" when nothing has been recorded for it yet. Four quarters to tap, with shortcuts for full juz, first half and second half.
 - **Juz test:** like dhor, but the current juz can also be chosen. When a test on the current juz is passed, ask "Mark Juz 5 as finished?" If yes, add it to finished juz and ask which juz is next. A test can be booked with a date.
@@ -318,7 +318,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 - **School grades:** the student's school classes, each with the last grade. Section 14.
 - **Set-up:** lines per page, publisher, current juz, finished juz, forwards or backwards. A new student has no set-up yet, so ask for it first.
 - **History:** a week at a time, laid out like the record book, with the week's total sabaq lines.
-- **Juz:** 30 squares showing finished, current and not yet. Tapping a finished one shows when it was finished and last heard.
+- **Juz:** 30 beads showing finished, current and not yet. Tapping a finished one shows when it was finished and last heard.
 - **Juz tests:** results, and any booked test.
 - **Pace and estimated finish** (section 3).
 
@@ -346,7 +346,7 @@ Today's problems on one screen. Section 16.
 
 ### Progress (parent)
 
-The 30 juz squares, juz test results, the booked test, and sabaq lines for each of the last eight weeks.
+The 30 juz beads, juz test results, the booked test, and sabaq lines for each of the last eight weeks.
 
 ### Grades (parent)
 
@@ -502,28 +502,33 @@ The school wants this as soon as possible, so **register the number now, not whe
 
 ## 6. Look and feel
 
-**The idea:** a printed form filled in with a pen. Grey is the form and blue is what the teacher entered. Green, yellow and red are only ever used for results.
+**The idea:** beads on a thread, the way a lesson is counted. A round bead is one thing: an ayah, a day, a juz, a part of the lesson. A hollow bead is still open and a filled one is chosen or done. The thread joins what belongs together. Everything sits on plain white, with no cards, no boxes around groups and no shadows. Space, the size of the type and the thread do that work.
+
+Green, yellow and red are only ever used for results.
 
 | Token | Value | Used for |
 |---|---|---|
-| `paper` | `#F1F4F8` | Screen background |
-| `card` | `#FFFFFF` | Cards, empty marks, inputs |
-| `ink` | `#1B2333` | Main text |
-| `quiet` | `#4F596E` | Secondary text |
-| `rule` | `#D3DAE5` | Dividers |
-| `edge` | `#B4BECE` | Borders of buttons, inputs and marks |
-| `pen` | `#213F9E` | Main buttons, anything chosen or entered |
-| `penTint` | `#E0E7F8` | Entered portions, finished juz |
-| `good` / `goodTint` | `#1B7A43` / `#DCF2E3` | Good: button, and mark |
-| `mistakes` / `mistakesTint` | `#FFC93C` / `#FFF1C7` | Mistakes: button (with `ink` text, never white), and mark |
-| `mistakesInk` | `#6B4E00` | Words on `mistakesTint` |
-| `fail` / `failTint` | `#B3261E` / `#FADCD9` | Fail: button, and mark |
+| `paper` | `#FFFFFF` | The background of everything |
+| `ink` | `#0B2530` | Main text, and the ring around the chosen result |
+| `quiet` | `#3E5A65` | Secondary text, and things that cannot be tapped now |
+| `thread` | `#00566F` | The thread, beads, main buttons, headings, anything to tap or chosen |
+| `wash` | `#CDE8EE` | Hairlines, such as the one above a bar at the bottom, and a button that cannot be pressed yet |
+| `faint` | `#9DB9C2` | The edge of a bead or button that cannot be tapped now |
+| `good` / `goodTint` | `#1B7A43` / `#DCF2E3` | Good: button and mark, and the button when another result is chosen |
+| `mistakes` / `mistakesTint` | `#FFC93C` / `#FFF1C7` | Mistakes: the same, always with `ink` or `mistakesInk` on it, never white |
+| `mistakesInk` | `#6B4E00` | Words about mistakes on white or `mistakesTint` |
+| `fail` / `failTint` | `#B3261E` / `#FADCD9` | Fail: the same as Good |
 
-- **Type:** IBM Plex Sans, weights 400, 500 and 600. Sizes: 23 titles, 20 student name, 17 headings, 16 body, 15 controls, 13 labels, and 12 at the smallest.
-- **Spacing:** 4, 8, 12, 16, 24. Corners: 8 for controls, 10 for cards.
-- Touch targets are at least 48 points. The three result buttons are at least 72 points high. The plus button for mistakes is wider, because it is tapped while listening.
+- **Type:** Markazi Text, bold or semibold, for what is read first: titles (42), what is recited (34), names and portions in a list (28) and headings (26). Readex Pro, 400, 500 and 600, for everything else: 17 controls, 16 body, 15 labels, and 13 at the smallest. Both are free to use under the Open Font License. Markazi looks small for its size, which is why its numbers are large.
+- **Headings** stand in the middle, in `thread`, with nothing around the group under them. Lists and forms start at the left.
+- **Spacing:** 4, 8, 12, 20, 32.
+- **Shapes:** round beads, and buttons with round ends. Main buttons are filled. Other buttons have a line around them, and turn filled when they are the chosen one of a set. A text field is a line to write on. The one box is a question that asks before something is lost.
+- **Icons** are our own, drawn with the same round line as the thread. The account is a word, not an icon.
+- **The app icon** is a string of three beads in white on `thread`, two filled and the next one hollow, like a lesson that goes on tomorrow. The opening screen shows the same string in `thread` on white. `assets/images/icon.svg` is the drawing.
+- No gradients, glows, emoji or decorative Arabic text.
+- Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening.
 - A word always goes with a colour, so nothing depends on seeing colour.
-- Text follows the phone's text size setting. Screens scroll rather than cut text off.
+- Text follows the phone's text size setting. Titles and names grow by as many points as the body text does, not by as many times. Screens scroll rather than cut text off. With large text, what stood side by side goes under each other, and beads on a thread take fewer to a line.
 - Every icon and mark has a screen reader label, such as "Yusuf, sabaq, not recorded".
 - Use the student's name or "the student", never "he" or "she".
 - Light theme only.
@@ -560,7 +565,7 @@ src/
     auth/  attendance/  recitations/  students/  people/  messages/  quran/  grades/
                           each has api.ts (the only place that calls Supabase),
                           hooks.ts (TanStack Query), rules and their tests, components/
-  components/             Button, Stepper, ResultPicker, Tile, Card, EmptyState, ErrorState
+  components/             Button, Beads, Stepper, ResultPicker, Tile, Section, EmptyState, ErrorState
   lib/                    supabase.ts, dates.ts, query.ts
   theme.ts
   types/database.ts       generated by Supabase, never edited
@@ -570,6 +575,7 @@ supabase/
     _shared/              describe.ts (wording), surah-names.ts, dates.ts, messages.ts and people.ts, used by the app as well
     send-messages/  manage-people/  delete-my-account/
 scripts/                  build-quran-index.mjs, create-first-admin.mjs
+.maestro/                 the whole-app flows (section 10)
 docs/                     SPEC.md, screens/
 CLAUDE.md
 ```
@@ -784,6 +790,12 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 1. A teacher signs in, records a sabaq, and sees that part marked as done and the next part open.
 2. A parent signs in, sees that record without a mistake count, and opens the day before.
 3. A teacher marks a student absent, then corrects it.
+
+The flows are in `.maestro/`, and `npm run app:test` runs all three. They press through the web version of the app in Chrome, as a teacher and a parent would, with real codes from the local test inbox and the local database behind it. GitHub runs them on every pull request.
+
+- **The same every time.** Each run starts again from the made-up school, with one difference: every day is a school day that began at midnight, for every student. So the flows find the same on a Friday and at night.
+- **Words first.** A flow finds things by the words on the screen, or by what a screen reader says. It gets a label of its own only where neither will do, and so far none has been needed.
+- **Not covered:** the iPhone and Android apps themselves. That means their keyboards, scrolling and back button, real push messages, and a session kept on the phone. The window is wider and much taller than a phone, because Maestro cannot scroll the app's lists in a browser. Sizes are tested apart from this. Before a release, go through the same three flows by hand on one iPhone and one Android phone.
 
 ---
 

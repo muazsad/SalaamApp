@@ -6,7 +6,7 @@ import { IconButton } from '@/components/IconButton';
 import { monthBefore, monthOf, monthText, nextMonth, weeksOf } from '@/components/month';
 import { Sheet } from '@/components/Sheet';
 import { dayText, type Day } from '@/lib/dates';
-import { colors, corners, spacing, touch } from '@/theme';
+import { colors, spacing, touch } from '@/theme';
 
 type Props = {
   title: string;
@@ -21,6 +21,9 @@ type Props = {
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/** Seven columns leave no room for the largest text, and a number on two lines cannot be read. So it shrinks to fit. */
+const FITS = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
+
 /** A calendar, for a day that may be months away. For the days around today, a DaySheet is quicker. */
 export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: Props) {
   const [month, setMonth] = useState(() => monthOf(chosen ?? opensOn));
@@ -28,7 +31,7 @@ export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: 
     <Sheet title={title} onClose={onClose}>
       <View style={styles.top}>
         <IconButton name="back" label="The month before" disabled={from !== undefined && month <= from} onPress={() => setMonth(monthBefore(month))} />
-        <AppText weight="medium" accessibilityLiveRegion="polite" style={styles.month}>
+        <AppText variant="heading" accessibilityLiveRegion="polite" style={styles.month}>
           {monthText(month)}
         </AppText>
         <IconButton name="forward" label="The month after" onPress={() => setMonth(nextMonth(month))} />
@@ -37,7 +40,7 @@ export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: 
         {/* Each day says its own weekday to a screen reader. */}
         <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {WEEKDAYS.map((name) => (
-            <AppText key={name} variant="small" color={colors.quiet} numberOfLines={1} style={styles.weekday}>
+            <AppText key={name} variant="small" color={colors.quiet} {...FITS} style={styles.weekday}>
               {name}
             </AppText>
           ))}
@@ -68,8 +71,8 @@ function DayCell({ day, chosen, disabled, onPress }: CellProps) {
       accessibilityState={{ selected: chosen, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.day, styles.real, chosen && styles.chosen, disabled && styles.disabled, pressed && styles.pressed]}>
-      <AppText variant="control" weight="medium" color={disabled ? colors.quiet : chosen ? colors.pen : colors.ink}>
+      style={({ pressed }) => [styles.day, chosen && styles.chosen, pressed && styles.pressed]}>
+      <AppText variant="control" {...FITS} style={styles.number} weight={disabled ? 'regular' : 'semibold'} color={chosen ? colors.paper : disabled ? colors.quiet : colors.thread}>
         {Number(day.slice(8))}
       </AppText>
     </Pressable>
@@ -81,9 +84,8 @@ const styles = StyleSheet.create({
   month: { flex: 1, textAlign: 'center' },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center' },
-  day: { flex: 1, minHeight: touch.target, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
-  real: { backgroundColor: colors.card, borderColor: colors.rule, borderRadius: corners.control },
-  chosen: { backgroundColor: colors.penTint, borderColor: colors.pen },
-  disabled: { backgroundColor: colors.paper },
+  number: { alignSelf: 'stretch', textAlign: 'center' },
+  day: { flex: 1, minHeight: touch.target, alignItems: 'center', justifyContent: 'center', borderRadius: touch.target / 2 },
+  chosen: { backgroundColor: colors.thread },
   pressed: { opacity: 0.7 },
 });

@@ -1,16 +1,17 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { BeadList } from '@/components/BeadList';
+import { Beads } from '@/components/Beads';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { FormPart } from '@/components/FormPart';
-import { Grid } from '@/components/Grid';
 import { TextField } from '@/components/TextField';
 import { Tile } from '@/components/Tile';
 import { ALL_JUZ, JuzPicker } from '@/features/recitations/components/JuzPicker';
 import type { SurahOrder } from '@/features/recitations/next';
 import { useDraft } from '@/lib/useDraft';
-import { spacing, touch } from '@/theme';
+import { spacing } from '@/theme';
 
 import {
   finishBeforeText,
@@ -50,20 +51,20 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
   const before = finishBeforeText(draft);
 
   return (
-    <Card title={setup ? 'Change the set-up' : `Set up ${name} first`}>
+    <Section title={setup ? 'Change the set-up' : `Set up ${name} first`}>
       <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
         <FormPart title="Lines on a page of the student's mushaf">
-          <Grid cell={touch.target} most={PRINTS.length} even inCard>
-            {PRINTS.map((lines) => (
-              <Tile
-                key={lines}
-                label={String(lines)}
-                accessibilityLabel={`${lines} lines`}
-                selected={draft.print === lines}
-                onPress={() => change({ print: lines })}
-              />
-            ))}
-          </Grid>
+          <Beads
+            even
+            most={PRINTS.length}
+            beads={PRINTS.map((lines) => ({
+              key: lines,
+              label: String(lines),
+              accessibilityLabel: `${lines} lines`,
+              selected: draft.print === lines,
+              onPress: () => change({ print: lines }),
+            }))}
+          />
           <Tile label="Another print" accessibilityLabel="Another print" selected={draft.print === 'other'} onPress={() => change({ print: 'other' })} />
         </FormPart>
         <FormPart title="Publisher, if you know it">
@@ -77,11 +78,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
           />
         </FormPart>
         <FormPart title="Order of the surahs">
-          <View style={styles.orders}>
-            {ORDERS.map((order) => (
-              <Tile key={order} label={orderText(order)} accessibilityLabel={orderText(order)} selected={draft.order === order} onPress={() => change({ order })} />
-            ))}
-          </View>
+          <BeadList choices={ORDERS.map((order) => ({ key: order, label: orderText(order), selected: draft.order === order, onPress: () => change({ order }) }))} />
         </FormPart>
         <FormPart title="Current juz">
           <JuzPicker say={(juz) => `Current juz ${juz}`} choices={ALL_JUZ} chosen={draft.current} onChoose={(juz) => change(withCurrent(draft, juz))} />
@@ -108,11 +105,10 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
         onPress={() => onSave(setupToSave(opened, draft, send()))}
       />
       {onCancel && <Button kind="plain" label="Cancel" disabled={sending} onPress={onCancel} />}
-    </Card>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
   form: { gap: spacing.xl },
-  orders: { gap: spacing.s },
 });

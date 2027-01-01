@@ -1,0 +1,10 @@
+# The three flows of section 10 of docs/SPEC.md. `npm run app:test` runs them, in this order: the second one
+# reads what the first one recorded.
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 1-teacher-records-a-sabaq
+    - 2-parent-reads-it
+    - 3-teacher-corrects-an-absence

@@ -3,12 +3,14 @@ import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { FormPart } from '@/components/FormPart';
 import { Icon } from '@/components/Icon';
+import { Section } from '@/components/Section';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
 import { TextField } from '@/components/TextField';
-import { colors, corners, spacing, touch } from '@/theme';
+import { TextLink } from '@/components/TextLink';
+import { colors, spacing, touch } from '@/theme';
 
 import { edit, MAX_MISTAKES, MAX_NOTE, whatNextText, type Draft, type WhatNext } from '../form';
 
@@ -24,14 +26,14 @@ export function DetailsRow({ next, draft, open, onPress }: RowProps) {
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.rowText}>
-        <AppText variant="control" weight="semibold" color={colors.pen}>
+        <AppText variant="control" weight="semibold" color={colors.thread} style={styles.shrink}>
           {extras === '' ? 'Details' : `Details: ${extras}`}
         </AppText>
-        <AppText variant="label" color={colors.quiet}>
+        <AppText variant="label" style={styles.shrink}>
           {`Next: ${whatNextText(next)}`}
         </AppText>
       </View>
-      <Icon name={open ? 'down' : 'up'} color={colors.pen} />
+      <Icon name={open ? 'down' : 'up'} color={colors.thread} />
     </Pressable>
   );
 }
@@ -43,7 +45,7 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
   const [writing, setWriting] = useState(false);
   const { mistakes, note } = draft;
   return (
-    <Card>
+    <Section>
       <Stepper
         label="Mistakes (parents never see this)"
         value={mistakes}
@@ -53,23 +55,17 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
         emptyText="Not counted"
         widePlus
       />
-      {mistakes !== null && <Button kind="plain" label="Clear the count" onPress={() => onChange(edit(draft, { mistakes: null }))} />}
-      <View style={styles.part}>
-        <AppText variant="label" color={colors.quiet}>
-          Note to parents
-        </AppText>
-        {note !== '' && <AppText color={colors.pen}>{note}</AppText>}
+      {mistakes !== null && <TextLink label="Clear the count" onPress={() => onChange(edit(draft, { mistakes: null }))} />}
+      <FormPart title="Note to parents">
+        {note !== '' && <AppText>{note}</AppText>}
         <Button kind="plain" label={note === '' ? 'Write a note' : 'Change the note'} onPress={() => setWriting(true)} />
-      </View>
-      <View style={styles.part}>
-        <AppText variant="label" color={colors.quiet}>
-          Next
-        </AppText>
+      </FormPart>
+      <FormPart title="Next">
         <AppText>{whatNextText(next)}</AppText>
         {next.state !== 'past' && next.state !== 'later' && (
           <Button kind="plain" label={next.state === 'nothing' ? 'Book another test' : 'Change what is next'} onPress={onChangeNext} />
         )}
-      </View>
+      </FormPart>
       {writing && (
         <NoteSheet
           note={note}
@@ -79,7 +75,7 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
           }}
         />
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -108,20 +104,9 @@ function NoteSheet({ note, onClose }: { note: string; onClose: (note: string) =>
 }
 
 const styles = StyleSheet.create({
-  row: {
-    minHeight: touch.target,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s,
-    paddingHorizontal: spacing.m,
-    paddingVertical: spacing.xs,
-    borderRadius: corners.control,
-    borderWidth: 1,
-    borderColor: colors.edge,
-    backgroundColor: colors.card,
-  },
-  rowText: { flex: 1 },
-  part: { gap: spacing.s },
+  row: { minHeight: touch.target, flexDirection: 'row', alignItems: 'center', gap: spacing.s },
+  rowText: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.m },
+  shrink: { flexShrink: 1 },
   note: { minHeight: touch.target * 2, textAlignVertical: 'top' },
   pressed: { opacity: 0.7 },
 });

@@ -79,8 +79,8 @@ function Page({ isTest, onBack, waiting = false, saved = null, children }: PageP
           disabled={waiting}
           onPress={onBack}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-          <Icon name="back" color={colors.pen} />
-          <AppText variant="control" weight="semibold" color={colors.pen} style={styles.backText}>
+          <Icon name="back" color={colors.thread} />
+          <AppText variant="control" weight="medium" color={colors.thread} style={styles.backText}>
             {isTest ? 'Juz tests' : 'Class'}
           </AppText>
         </Pressable>
@@ -238,7 +238,7 @@ function Lesson({ classId, day, studentId, part, onGo, school }: Props & { schoo
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   header: { flexDirection: 'row', alignItems: 'center', paddingRight: spacing.l },
-  back: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target, paddingHorizontal: spacing.l },
+  back: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target, paddingHorizontal: spacing.l - spacing.xs },
   backText: { flexShrink: 1 },
   saved: { flex: 1, textAlign: 'right' },
   pressed: { opacity: 0.7 },

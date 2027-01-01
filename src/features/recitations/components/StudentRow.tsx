@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
 import { IconButton } from '@/components/IconButton';
-import { colors, corners, spacing, touch } from '@/theme';
+import { useStacked } from '@/components/useStacked';
+import { colors, line as threadLine, spacing, touch } from '@/theme';
 
-import { awayText, isAway, isNew, partName, partsLeft, partsOf, recordOf, rowLabel } from '../lesson';
+import { awayText, isAway, isNew, partName, partsOf, recordOf, rowLabel } from '../lesson';
 import type { Student } from '../types';
 import { PartMark } from './PartMark';
 
@@ -19,20 +20,26 @@ type Props = {
 };
 
 /**
- * One student in the class list. A tap anywhere opens the record form, unless the student is away. A
- * new student has to be set up first, on the student page. The arrow always opens that page.
+ * One student in the class list, with a bead for each part of the lesson. A tap anywhere opens the
+ * record form, unless the student is away. A new student has to be set up first, on the student page.
+ * The arrow always opens that page.
  */
 export function StudentRow({ student, onRecord, onStudent }: Props) {
+  const stacked = useStacked();
   if (isAway(student)) return <NameRow name={student.full_name} line={awayText(student)} onArrow={onStudent} />;
   if (isNew(student)) return <NameRow name={student.full_name} line="Not set up yet" onPress={onStudent} onArrow={onStudent} />;
   const parts = partsOf(student);
+  const marks = parts.map((part) => ({ name: partName(part, parts), result: recordOf(student, part)?.result ?? null }));
+  const all = parts.some(({ kind }) => kind === 'dhor') ? marks : [...marks, { name: 'Dhor', result: 'none' as const }];
   return (
-    <NameRow name={student.full_name} label={rowLabel(student)} done={partsLeft(student).length === 0} onPress={onRecord} onArrow={onStudent}>
-      <View style={styles.marks}>
-        {parts.map((part) => (
-          <PartMark key={partName(part, parts)} name={partName(part, parts)} result={recordOf(student, part)?.result ?? null} />
+    <NameRow name={student.full_name} label={rowLabel(student)} onPress={onRecord} onArrow={onStudent}>
+      <View style={stacked ? styles.under : styles.marks}>
+        {all.map((mark, n) => (
+          <Fragment key={mark.name}>
+            {n > 0 && !stacked && <View style={styles.thread} />}
+            <PartMark {...mark} />
+          </Fragment>
         ))}
-        {parts.every(({ kind }) => kind !== 'dhor') && <PartMark name="Dhor" result="none" />}
       </View>
     </NameRow>
   );
@@ -43,15 +50,15 @@ type NameRowProps = {
   line?: string;
   /** What a screen reader says. The name and the line by default. */
   label?: string;
-  done?: boolean;
   /** A row without it cannot be tapped. */
   onPress?: () => void;
-  /** Shows a small arrow that opens the student page. It is a button of its own, next to the row's. */
+  /** Makes the arrow a button of its own, which opens the student page. */
   onArrow?: () => void;
   children?: ReactNode;
 };
 
-export function NameRow({ name, line, label, done = false, onPress, onArrow, children }: NameRowProps) {
+/** A name to tap, with what there is to say about it. */
+export function NameRow({ name, line, label, onPress, onArrow, children }: NameRowProps) {
   const row = (
     <Pressable
       accessible
@@ -59,48 +66,33 @@ export function NameRow({ name, line, label, done = false, onPress, onArrow, chi
       accessibilityLabel={label ?? (line ? `${name}, ${line}` : name)}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, onArrow ? styles.beside : [styles.card, !onPress && styles.away], pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, onArrow && styles.beside, pressed && styles.pressed]}>
       <View style={styles.body}>
-        <AppText variant="heading" weight="semibold" color={onPress ? colors.ink : colors.quiet}>
+        <AppText variant="name" color={onPress ? colors.ink : colors.quiet}>
           {name}
         </AppText>
-        {line !== undefined && (
-          <AppText variant="label" color={colors.quiet}>
-            {line}
-          </AppText>
-        )}
+        {line !== undefined && <AppText color={colors.quiet}>{line}</AppText>}
         {children}
       </View>
-      {done && <Icon name="tick" color={colors.pen} />}
+      {onPress && !onArrow && <Icon name="forward" color={colors.thread} size={18} />}
     </Pressable>
   );
   if (!onArrow) return row;
   return (
-    <View style={[styles.card, styles.withArrow, !onPress && styles.away]}>
+    <View style={styles.withArrow}>
       {row}
-      <IconButton name="forward" label={`${name}, open the student page`} onPress={onArrow} />
+      <IconButton name="forward" size={18} label={`${name}, open the student page`} onPress={onArrow} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    minHeight: touch.target,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.m,
-    padding: spacing.m,
-  },
-  card: {
-    borderRadius: corners.card,
-    borderWidth: 1,
-    borderColor: colors.rule,
-    backgroundColor: colors.card,
-  },
-  away: { backgroundColor: colors.paper },
-  withArrow: { flexDirection: 'row', alignItems: 'center' },
-  beside: { flex: 1, paddingRight: 0 },
-  body: { flex: 1, gap: spacing.s },
-  marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  row: { minHeight: touch.target, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: spacing.s },
+  withArrow: { flexDirection: 'row', alignItems: 'center', marginRight: -spacing.m }, // the arrow, not the room around it, ends at the edge
+  beside: { flex: 1 },
+  body: { flex: 1, gap: spacing.xs },
+  marks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: spacing.xs },
+  under: { gap: spacing.xs },
+  thread: { flexGrow: 1, flexShrink: 1, minWidth: spacing.xs, maxWidth: 40, height: threadLine.thread, marginHorizontal: spacing.xs, backgroundColor: colors.thread },
   pressed: { opacity: 0.7 },
 });
