@@ -6,6 +6,7 @@ import { Section } from '@/components/Section';
 import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
+import { useStacked } from '@/components/useStacked';
 import { fromList, type List } from '@/features/students/lists';
 import type { Day } from '@/lib/dates';
 import { colors, spacing, touch } from '@/theme';
@@ -30,12 +31,11 @@ export function SchoolGrades({ studentId, today, list }: Props) {
       {courses.data?.length === 0 && <AppText color={colors.quiet}>No school classes. An admin can add them under Manage.</AppText>}
       {courses.data && courses.data.length > 0 && (
         <View>
-          {courses.data.map((course, n) => (
+          {courses.data.map((course) => (
             <CourseRow
               key={course.id}
               course={course}
               today={today}
-              first={n === 0}
               onPress={() => router.push({ pathname: '/staff/grades/[studentId]', params: { studentId, courseId: course.id, ...fromList(list) } })}
             />
           ))}
@@ -45,38 +45,45 @@ export function SchoolGrades({ studentId, today, list }: Props) {
   );
 }
 
-type RowProps = { course: Course; today: Day; first: boolean; onPress: () => void };
+type RowProps = { course: Course; today: Day; onPress: () => void };
 
-function CourseRow({ course, today, first, onPress }: RowProps) {
+function CourseRow({ course, today, onPress }: RowProps) {
   const { grade } = numbersNow(course);
   const day = gradeDay(course, today);
   const done = gradeOf(course, today) !== null;
+  const stacked = useStacked();
+  const now = (done || grade !== null) && (
+    <View style={styles.now}>
+      {done && <Icon name="tick" color={colors.thread} />}
+      {grade !== null && (
+        <AppText variant="portion" color={colors.thread}>
+          {grade}
+        </AppText>
+      )}
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[course.name, grade === null ? 'no grade yet' : `last grade ${grade}, ${day}`, done && 'recorded today'].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !first && styles.line, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.name}>
-        <AppText weight="medium">{course.name}</AppText>
+        <AppText variant="name">{course.name}</AppText>
         <AppText variant="label" color={colors.quiet}>
           {day ?? 'No grade yet'}
         </AppText>
+        {stacked && now}
       </View>
-      {done && <Icon name="tick" color={colors.thread} />}
-      {grade !== null && (
-        <AppText variant="heading">
-          {grade}
-        </AppText>
-      )}
-      <Icon name="forward" color={colors.thread} />
+      {!stacked && now}
+      <Icon name="forward" color={colors.thread} size={18} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: { minHeight: touch.target, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingVertical: spacing.s },
-  line: { borderTopWidth: 1, borderColor: colors.wash },
   name: { flex: 1 },
+  now: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   pressed: { opacity: 0.7 },
 });

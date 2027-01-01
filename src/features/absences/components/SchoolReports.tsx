@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { Sheet } from '@/components/Sheet';
@@ -9,7 +10,7 @@ import { STATUS_WORDS } from '@/features/attendance/status';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import type { ListedStudent, SchoolClass } from '@/features/students/types';
 import type { Day } from '@/lib/dates';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 import { useDecide, useSchoolReports } from '../hooks';
 import { notDone } from '../problems';
@@ -33,15 +34,12 @@ export function SchoolReports({ students, classes, today }: Props) {
   const shown = [...found.filter(({ report }) => report.status === 'waiting'), ...found.filter(({ report }) => report.status !== 'waiting')];
   const one = shown.find(({ report }) => report.id === opened);
   return (
-    <View style={styles.section}>
-      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-        Reported by parents
-      </AppText>
+    <Section rows title="Reported by parents">
       {shown.map(({ report, student }) => (
         <NameRow key={report.id} name={student.full_name} line={reportLine(report, today)} onPress={() => setOpened(report.id)} />
       ))}
       {one && <Decide {...one} className={classes.find(({ id }) => id === one.student.class_id)?.name} today={today} onClose={() => setOpened(null)} />}
-    </View>
+    </Section>
   );
 }
 
@@ -73,5 +71,3 @@ function Decide({ report, student, className, today, onClose }: DecideProps) {
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({ section: { gap: spacing.s } });

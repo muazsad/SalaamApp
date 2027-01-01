@@ -79,10 +79,7 @@ function StudentPage({ student, list, school, today }: SchoolProps & FromList & 
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      <View>
-        <Header title={student.full_name} before={<BackButton to={list} />} />
-        <AppText color={colors.quiet}>{school.classes.find(({ id }) => id === student.class_id)?.name}</AppText>
-      </View>
+      <Header title={student.full_name} before={<BackButton to={list} />} line={school.classes.find(({ id }) => id === student.class_id)?.name} />
       <SchoolGrades studentId={student.id} today={today} list={list} />
       {details.isError && (
         <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void details.refetch()} />

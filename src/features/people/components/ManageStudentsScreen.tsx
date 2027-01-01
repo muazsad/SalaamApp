@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -11,7 +10,6 @@ import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { matches } from '@/features/recitations/lesson';
-import { colors, spacing } from '@/theme';
 
 import { hasLeft } from '../form';
 import { useRefreshEveryone } from '../hooks';
@@ -58,10 +56,7 @@ function Students({ everyone: { classes, students, people }, today }: ManageProp
       {students.length > 0 && <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />}
       {students.length > 0 && found.length === 0 && <EmptyState title={`Nobody here is called "${search.trim()}".`} />}
       {sections.map((section) => (
-        <View key={section.title} style={styles.section}>
-          <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-            {`${section.title} (${section.students.length})`}
-          </AppText>
+        <Section key={section.title} rows title={`${section.title} (${section.students.length})`}>
           {section.students.map((student) => (
             <NameRow
               key={student.id}
@@ -70,10 +65,8 @@ function Students({ everyone: { classes, students, people }, today }: ManageProp
               onPress={() => router.push({ pathname: '/staff/manage/students/[studentId]', params: { studentId: student.id } })}
             />
           ))}
-        </View>
+        </Section>
       ))}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({ section: { gap: spacing.s } });

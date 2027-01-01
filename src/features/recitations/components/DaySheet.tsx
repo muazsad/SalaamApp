@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 
+import { BeadList } from '@/components/BeadList';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { dayText, type Day } from '@/lib/dates';
-import { spacing } from '@/theme';
 
 import { daysFrom } from '../days';
 
@@ -26,19 +25,15 @@ export function DaySheet({ title, today, direction, chosen, onChoose, onClose, c
   return (
     <Sheet title={title} onClose={onClose}>
       {children}
-      <View style={styles.list}>
-        {daysFrom(today, direction, weeks * 7).map((day) => (
-          <Button
-            key={day}
-            kind={day === chosen ? 'main' : 'plain'}
-            label={day === today ? `Today, ${dayText(day)}` : dayText(day)}
-            onPress={() => onChoose(day)}
-          />
-        ))}
-      </View>
+      <BeadList
+        choices={daysFrom(today, direction, weeks * 7).map((day) => ({
+          key: day,
+          label: day === today ? `Today, ${dayText(day)}` : dayText(day),
+          selected: day === chosen,
+          onPress: () => onChoose(day),
+        }))}
+      />
       <Button kind="plain" label={direction === 'earlier' ? 'Show earlier days' : 'Show later days'} onPress={() => setWeeks(weeks + 4)} />
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({ list: { gap: spacing.s } });

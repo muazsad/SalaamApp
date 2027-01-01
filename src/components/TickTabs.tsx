@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
-import { Bead, Strand, useBeadSize } from '@/components/Thread';
+import { Bead, Strand, useShapeSize } from '@/components/Thread';
 import { useStacked } from '@/components/useStacked';
 import { colors, spacing, touch } from '@/theme';
 
@@ -13,13 +13,13 @@ const SIZE = { open: 16, large: 26 };
 /** The parts of a form that are filled in one after the other, as beads on a thread. A done one has a tick. */
 export function TickTabs({ tabs }: { tabs: readonly Tab[] }) {
   const stacked = useStacked();
-  const room = useBeadSize(SIZE.large);
+  const room = useShapeSize(SIZE.large);
   return (
     <View accessibilityRole="tablist" style={!stacked && styles.row}>
       {tabs.map(({ key, name, done, selected, onPress }, n) => {
         const bead = (
           <Bead size={selected || done ? SIZE.large : SIZE.open} fill={selected ? colors.thread : undefined}>
-            {done && <Icon name="tick" color={selected ? colors.paper : colors.thread} size={15} thickness={3.4} />}
+            {done && <Icon name="tick" color={selected ? colors.paper : colors.thread} size={SIZE.large * 0.6} thickness={3.4} />}
           </Bead>
         );
         return (

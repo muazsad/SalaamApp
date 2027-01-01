@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { Opener } from '@/components/Opener';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
 import { spacing } from '@/theme';
@@ -25,7 +25,7 @@ export function Pages({ juz, from, to, emptyLast, onJuz, onFrom, onTo }: Props) 
   const [choosing, setChoosing] = useState(false);
   return (
     <View style={styles.box}>
-      <Button kind="plain" label={juz === null ? 'Choose a juz' : `Juz ${juz}`} onPress={() => setChoosing(true)} />
+      <Opener label={juz === null ? 'Choose a juz' : `Juz ${juz}`} onPress={() => setChoosing(true)} />
       <Stepper label="First page" value={from} onChange={onFrom} min={1} max={MAX_PAGE} emptyText="Enter" keypad />
       <Stepper label="Last page" value={to} onChange={onTo} min={from ?? 1} max={MAX_PAGE} emptyText={emptyLast} keypad />
       {choosing && (
@@ -45,5 +45,5 @@ export function Pages({ juz, from, to, emptyLast, onJuz, onFrom, onTo }: Props) 
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.m },
+  box: { gap: spacing.xs },
 });

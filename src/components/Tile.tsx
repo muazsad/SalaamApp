@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     borderWidth: line.thread,
     borderColor: colors.thread,
     backgroundColor: colors.paper,
-    paddingHorizontal: spacing.s,
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',

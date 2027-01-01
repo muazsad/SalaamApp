@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 
-import { Grid } from '@/components/Grid';
-import { Tile } from '@/components/Tile';
+import { Beads } from '@/components/Beads';
 
 type Props = {
   choices: readonly { juz: number; caption?: string }[];
@@ -14,23 +13,26 @@ type Props = {
   say?: (juz: number) => string;
 };
 
+/** Room for "12 days", in normal-size text. */
+const CAPTION = 48;
+
 /** Any of a set of juz to tap, each with a few words under its number. */
 export function JuzPicker({ choices, chosen, onChoose, canChoose = () => true, say = (juz) => `Juz ${juz}` }: Props) {
   return (
     <View accessibilityLabel="Juz">
-      <Grid cell={64} most={5}>
-        {choices.map(({ juz, caption }) => (
-          <Tile
-            key={juz}
-            label={String(juz)}
-            caption={caption}
-            accessibilityLabel={caption ? `${say(juz)}, ${caption}` : say(juz)}
-            selected={Array.isArray(chosen) ? chosen.includes(juz) : juz === chosen}
-            disabled={!canChoose(juz)}
-            onPress={() => onChoose(juz)}
-          />
-        ))}
-      </Grid>
+      <Beads
+        most={choices.some(({ caption }) => caption !== undefined) ? 5 : 6}
+        cell={CAPTION}
+        beads={choices.map(({ juz, caption }) => ({
+          key: juz,
+          label: String(juz),
+          below: caption,
+          accessibilityLabel: caption ? `${say(juz)}, ${caption}` : say(juz),
+          selected: Array.isArray(chosen) ? chosen.includes(juz) : juz === chosen,
+          disabled: !canChoose(juz),
+          onPress: () => onChoose(juz),
+        }))}
+      />
     </View>
   );
 }

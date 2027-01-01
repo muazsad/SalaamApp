@@ -1,7 +1,4 @@
-import { StyleSheet, View } from 'react-native';
-
-import { Tile } from '@/components/Tile';
-import { spacing } from '@/theme';
+import { BeadList } from '@/components/BeadList';
 
 type Props = {
   choices: readonly { id: string; label: string; caption?: string }[];
@@ -9,22 +6,7 @@ type Props = {
   onPress: (id: string) => void;
 };
 
-/** Full-width choices under each other, for names that may be long. */
+/** Choices under each other, for names that may be long. */
 export function Choices({ choices, chosen, onPress }: Props) {
-  return (
-    <View style={styles.list}>
-      {choices.map(({ id, label, caption }) => (
-        <Tile
-          key={id}
-          label={label}
-          caption={caption}
-          accessibilityLabel={[label, caption].filter(Boolean).join(', ')}
-          selected={chosen.includes(id)}
-          onPress={() => onPress(id)}
-        />
-      ))}
-    </View>
-  );
+  return <BeadList choices={choices.map(({ id, ...words }) => ({ key: id, ...words, selected: chosen.includes(id), onPress: () => onPress(id) }))} />;
 }
-
-const styles = StyleSheet.create({ list: { gap: spacing.s } });

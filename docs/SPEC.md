@@ -276,7 +276,7 @@ Enter an email, then the 6-digit code sent to it. Always answer "If this email i
 
 - Title "Today's class", the date, and how many students are here. Tapping the date opens an earlier day, to fill in what was missed. Future days cannot be chosen.
 - A list with one large row per student: the name, and a small mark for each part of the lesson (Sabaq, Para, Dhor). The marks only show progress and cannot be tapped.
-- Students who still need something recorded come first. Finished students move below with a tick. A search box appears when the class has more than 15 students.
+- Students who still need something recorded come first. Finished students move below. A search box appears when the class has more than 15 students.
 - One tap anywhere on the row opens the record form at the first part not yet recorded. A small arrow on the row opens the student page.
 
 | Mark | Looks like |

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -12,7 +12,7 @@ import { TextField } from '@/components/TextField';
 import { useStacked } from '@/components/useStacked';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { matches } from '@/features/recitations/lesson';
-import { colors, spacing } from '@/theme';
+import { spacing } from '@/theme';
 
 import { useRefreshEveryone } from '../hooks';
 import { messagesText, roleText } from '../wording';
@@ -55,10 +55,7 @@ function People({ everyone: { people, students } }: ManageProps) {
       <TextField accessibilityLabel="Search for a person" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
       {found.length === 0 && <EmptyState title={`Nobody here is called "${search.trim()}".`} />}
       {sections.map((section) => (
-        <View key={section.title} style={styles.section}>
-          <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-            {`${section.title} (${section.people.length})`}
-          </AppText>
+        <Section key={section.title} rows title={`${section.title} (${section.people.length})`}>
           {section.people.map((person) => (
             <NameRow
               key={person.id}
@@ -67,7 +64,7 @@ function People({ everyone: { people, students } }: ManageProps) {
               onPress={() => router.push({ pathname: '/staff/manage/people/[personId]', params: { personId: person.id } })}
             />
           ))}
-        </View>
+        </Section>
       ))}
     </Screen>
   );
@@ -77,5 +74,4 @@ const styles = StyleSheet.create({
   buttons: { gap: spacing.s },
   sideBySide: { flexDirection: 'row' },
   half: { flex: 1 },
-  section: { gap: spacing.s },
 });

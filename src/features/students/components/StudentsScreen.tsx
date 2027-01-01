@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
@@ -12,7 +12,7 @@ import { TextField } from '@/components/TextField';
 import { AccountButton } from '@/features/auth/components/AccountButton';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { matches } from '@/features/recitations/lesson';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 import { usePullToRefresh, useStudents } from '../hooks';
 import type { ListedStudent } from '../types';
@@ -79,18 +79,11 @@ type ClassSectionProps = { title: string; students: ListedStudent[]; isEmpty: bo
 function ClassSection({ title, students, isEmpty, onOpen }: ClassSectionProps) {
   if (students.length === 0 && !isEmpty) return null; // the search found nobody here
   return (
-    <View style={styles.section}>
-      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-        {title}
-      </AppText>
+    <Section rows title={title}>
       {isEmpty && <AppText color={colors.quiet}>There are no students in this class yet.</AppText>}
       {students.map(({ id, full_name, current_juz }) => (
         <NameRow key={id} name={full_name} line={current_juz === null ? 'Not set up yet' : `Juz ${current_juz}`} onPress={() => onOpen(id)} />
       ))}
-    </View>
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({
-  section: { gap: spacing.s },
-});

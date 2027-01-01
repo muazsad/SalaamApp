@@ -3,9 +3,15 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { useStacked } from '@/components/useStacked';
-import { spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
-type Props = { title: string; before?: ReactNode; after?: ReactNode };
+type Props = {
+  title: string;
+  before?: ReactNode;
+  after?: ReactNode;
+  /** What stands under the title, such as the class. */
+  line?: string;
+};
 
 /** Room for the word "Account" beside a title, in normal-size text. */
 const SIDE = 64;
@@ -14,7 +20,19 @@ const SIDE = 64;
  * The top of a screen: its title in the middle, with room for something to tap on the right. A way back
  * goes above the title, which can then be as long as a name. With large text everything does.
  */
-export function Header({ title, before, after }: Props) {
+export function Header({ line, ...top }: Props) {
+  if (line === undefined) return <Top {...top} />;
+  return (
+    <View>
+      <Top {...top} />
+      <AppText color={colors.quiet} accessibilityLiveRegion="polite" style={styles.title}>
+        {line}
+      </AppText>
+    </View>
+  );
+}
+
+function Top({ title, before, after }: Omit<Props, 'line'>) {
   const { fontScale } = useWindowDimensions();
   const stacked = useStacked();
   const words = (

@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Question } from '@/components/Question';
 import { ResultPicker } from '@/components/ResultPicker';
 import { SheetWatcher } from '@/components/Sheet';
+import { TextLink } from '@/components/TextLink';
 import { useOneScroll } from '@/components/useStacked';
 import { dayText } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
@@ -127,16 +128,16 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
           {notice}
         </AppText>
       )}
-      <AppText variant="title" accessibilityRole="header">
+      <AppText variant="title" accessibilityRole="header" style={styles.middle}>
         {student.full_name}
       </AppText>
       {day !== today && (
-        <AppText variant="label" weight="medium" color={colors.thread}>
+        <AppText variant="label" weight="medium" color={colors.thread} style={styles.middle}>
           {`Earlier day: ${dayText(day)}`}
         </AppText>
       )}
       {part.kind === 'juz_test' ? (
-        <AppText variant="heading" color={colors.quiet}>
+        <AppText variant="heading" color={colors.thread} style={styles.middle}>
           Juz test
         </AppText>
       ) : (
@@ -149,12 +150,12 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
   const upper = (
     <>
       {record !== null && (
-        <AppText variant="label" color={colors.quiet}>
+        <AppText variant="label" color={colors.quiet} style={styles.middle}>
           {`Already recorded: ${RESULT_WORDS[record.result].teachers}. Change it here, or delete it below.`}
         </AppText>
       )}
       {booked?.due_on && record === null && (
-        <AppText variant="label" color={colors.quiet}>
+        <AppText variant="label" color={colors.quiet} style={styles.middle}>
           {`Booked: Juz ${booked.juz}, ${dayText(booked.due_on)}`}
         </AppText>
       )}
@@ -173,8 +174,8 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
       {(part.kind === 'dhor' || part.kind === 'juz_test') && (
         <Quarters juz={draft.juz} quarters={draft.quarters} choices={juzChoices(form)} onChange={(portion) => change(edit(draft, portion))} />
       )}
-      {onAddSecondDhor && <Button kind="plain" label="Add a second dhor" onPress={onAddSecondDhor} />}
-      {onRemoveSecondDhor && <Button kind="plain" label="Stop the second dhor" onPress={onRemoveSecondDhor} />}
+      {onAddSecondDhor && <TextLink middle label="Add a second dhor" onPress={onAddSecondDhor} />}
+      {onRemoveSecondDhor && <TextLink middle label="Stop the second dhor" onPress={onRemoveSecondDhor} />}
       {part.kind === 'juz_test' && day === today && record === null && draft.result === null && (
         <Button kind="plain" label={booked ? 'Change the booking' : 'Book a test for another day'} onPress={() => setSheet('book')} />
       )}
@@ -270,10 +271,11 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
 
 const styles = StyleSheet.create({
   form: { flex: 1 },
-  fixed: { paddingHorizontal: spacing.l, paddingBottom: spacing.s },
+  fixed: { paddingHorizontal: spacing.l },
   heading: { gap: spacing.s },
+  middle: { textAlign: 'center' },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: spacing.l, paddingVertical: spacing.s, gap: spacing.l },
-  fixedLower: { paddingHorizontal: spacing.l, paddingVertical: spacing.m, borderTopWidth: 1, borderColor: colors.wash },
+  content: { paddingHorizontal: spacing.l, paddingBottom: spacing.s, gap: spacing.l },
+  fixedLower: { paddingHorizontal: spacing.l, paddingTop: spacing.xs, paddingBottom: spacing.m, borderTopWidth: 1, borderColor: colors.wash },
   lower: { gap: spacing.s },
 });
