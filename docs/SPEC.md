@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Who can reach what · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -1107,6 +1107,127 @@ Without schedules, both screens are as before.
 - It cannot be written ahead for a later day.
 - Teachers do not see announcements, unless they have a child at the school. Then they get what other parents get.
 - An admin does not see who has read one. The database knows it, to show the button once.
+
+---
+
+## 20. Who can reach what
+
+The repository is public and so is the app's key, so anyone can talk to the server without the app. Every rule below is therefore in the database, and the app only repeats it. In January 2027 every table and function was tried as the wrong person. What was found and closed is at the end of this section.
+
+### The wrong people
+
+| Who | Gets |
+|---|---|
+| A visitor who is not signed in | Nothing but the sign-in |
+| A parent, for another family's child | Nothing |
+| A teacher, for a student of another class | Nothing. For their own child there, what any parent gets. |
+| A teacher or an admin who was made inactive | Nothing from that moment on, also on a phone that is still signed in. They see their own name and email. |
+| A parent who was unlinked from a child | Nothing about that child from that moment on |
+| Someone whose login was removed | Nothing from that moment on |
+| Someone whose session has ended, because an admin corrected the email or because they signed out everywhere | Nothing from that moment on. They have to sign in again. |
+
+### Tables
+
+"Own" is a parent's own child, and for a teacher the students of their own classes. Nobody who is signed out can use any of them. Everything else needs the server's own key.
+
+| Table | Who reads | Who writes without a function |
+|---|---|---|
+| `students`, `course_students` | Own, and admins | Admins |
+| `student_setup`, `finished_juz`, `next_portions`, `recitations` | Own, and admins | Teachers for their own classes, and admins |
+| `attendance` | Own, and admins | The same, but nobody deletes it |
+| `recitation_mistakes` | Teachers for their own classes, and admins. Never a parent. | The same |
+| `grades`, `absence_reports` | Own, and admins | Nobody |
+| `messages` | Teachers for their own classes, and admins. Nobody reads those about announcements. | Nobody |
+| `profiles` | Your own, and admins | Nobody |
+| `guardians` | Your own links, and admins | Admins |
+| `push_tokens` | Whether you have a phone on the list, and for admins whether someone has. Nobody reads an address. | Nobody |
+| `classes`, `class_teachers` | Staff | Admins |
+| `courses` | Staff, and the parents of a student who takes it | Admins, who never delete one |
+| `staff` | Everyone who belongs to the school, and your own row | Admins |
+| `schedules`, `school_breaks` | Everyone who belongs to the school | Admins |
+| `school_settings` | Everyone who belongs to the school | Admins change it. Nobody adds or deletes it. |
+| `announcements` | Admins | Admins |
+| `announcement_reads`, `push_tickets`, `times_away`, `earlier_days` | Nobody | Nobody |
+| `private.saves`, `private.clean_up` | Nobody | Nobody, also not the server's key |
+
+"Belongs to the school" means active staff, or a parent with a child here. There are no views and no storage buckets, and nothing is published live (Supabase Realtime).
+
+### Functions in the database
+
+Each one asks who is calling before it does anything. What is not listed cannot be called from the app.
+
+| Function | Who |
+|---|---|
+| `save_recitation`, `delete_recitation`, `save_grade`, `delete_grade` | Teachers for their own classes, and admins |
+| `juz_heard`, `who_comes` | Everyone who is signed in. They answer about the students whom the caller can read anyway. |
+| `report_absence`, `take_back_absence` | A parent of the child |
+| `decide_absence`, `low_grades`, `early_warnings`, `class_progress` | Admins |
+| `my_announcements`, `read_announcement` | Everyone who is signed in, as a parent |
+| `register_push_token`, `remove_push_token` | Everyone who is signed in, for their own phone |
+| `server_time` | Everyone who is signed in |
+| `claim_due_messages`, `announcements_to_send`, `clean_up_is_late` | The server's own key |
+| `check_session` | The server calls it before each request. It gives no answer. |
+
+### Edge Functions and scheduled jobs
+
+| What | Who |
+|---|---|
+| `manage-people` | Active admins, with a session that has not ended |
+| `delete-my-account` | Everyone who is signed in, with a session that has not ended, for their own account only |
+| `send-messages` | Only the secret key named `cron` |
+| The jobs `send-messages`, `forget-old-messages`, `forget-old-sign-ins` and `forget-old-runs` | The database itself |
+
+### Sessions
+
+The pass that a phone shows with each request stays good for an hour, also when its session has ended on the server. So the database looks the session up before each request (`check_session`).
+
+- **The session has ended:** the request is refused with 401. The app then notices that it cannot renew the session, and shows the sign-in.
+- **The login is gone:** the request goes on as nobody's. The app finds no person, shows that there is nothing here, and clears what was left on the phone (section 5).
+
+### Logins
+
+- **Only the school decides what a login signs in with.** Its email and its phone number have to be the ones in `profiles`, which only `manage-people` changes. Supabase would otherwise let people change their own, and then the school's list is wrong, or someone holds a number that is not theirs.
+- **Nobody gives a login a password of their own.** Everyone signs in with a code. A password that somebody sets on a phone that is not theirs would go on working long after. The store reviewers get theirs when the login is made.
+- **A corrected email takes the phones off the list too.** Otherwise whoever had the wrong address went on getting the messages.
+
+### What is not in a log
+
+Broken requests used to be in the database's log with the words that were in them. An email that is in use already was there as well. The database now writes nothing in its log about requests that come through the API. The answer still says what was wrong, and `send-messages` and `manage-people` write their own codes, so a fault can still be found. To see everything for a while, for example to find a fault: `alter role authenticator set log_min_messages = 'warning';`, and back to `'fatal'` afterwards. It counts for new connections.
+
+Supabase also notes in the database who signed in and when, with their email (`auth.audit_log_entries`). Every hour, what is older than 30 days goes, and everything about a login that is gone.
+
+### When something is added
+
+- A new table or function is closed to everyone but the server until a migration opens it. Before migration 0021 it was the other way round.
+- `supabase/tests/27_who_may_do_what.sql` holds the whole list above, and `npm run wrong:test` tries everything that it finds in the database. Both fail on a table, function, job or rule that is not on their lists.
+
+### What was found in January 2027
+
+| Missing rule | How serious | Now |
+|---|---|---|
+| A request was accepted for up to an hour after its session had ended. So whoever had signed in with a mistyped address could go on reading that child's records after the correction. | Serious | Refused at once |
+| That person's phone stayed on the list, and went on getting messages with the child's name. | Serious | It goes together with the address |
+| People could change what their own login signs in with, and could claim any phone number without showing that it is theirs. | Medium | Refused |
+| People could give their login a password, even a weak one. | Medium | Refused |
+| One person could put any number of phones on the list, which would have slowed down the alerts for everyone. | Medium | The latest ten stay |
+| The database's log repeated the words of broken requests, and emails. | Medium | Nothing is written |
+| The list of sign-ins kept the emails of people who had been removed. | Low | They go within the hour |
+| A login that belongs to nobody at the school any more could read the names of the staff, the school's settings, breaks and schedules. | Low | Refused |
+| A new table or function was open until someone closed it. | Low, nothing was open | Closed until someone opens it |
+
+Everything else held: no wrong person could read, add, change or delete anything about a child, in any table or with any function.
+
+### What stays as it is
+
+- **A stranger can find out whether an email has an account** by asking the server without the app. Supabase answers differently, and has no setting for it (section 4). `npm run auth:test` explains it.
+- **Parents can see who of the staff is an admin,** because they read names and that in the same row.
+- **A parent reads what the other parent wrote as the reason of an absence** (section 18).
+- **Someone with the phone in their hands** and its lock open sees what its owner sees.
+
+### Choices that are not Muaz's yet
+
+- A sign-in code has 6 digits. Supabase accepts up to 360 guesses an hour from one place. Someone who goes on guessing all day for one person's email has a chance of about 1 in 100 each day, while that person gets a new code by email every hour. With 8 digits it is about 1 in 10,000. **Suggested: 8 digits before the pilot.** It is one setting, and the sign-in screen has to expect 8.
+- Sign-ins are kept for 30 days, like messages.
 
 ---
 
