@@ -108,15 +108,14 @@ async function removeUnused(server: Server, email: string): Promise<boolean> {
 
 /** The profile first, because it says whose email or phone number it already is. Then the login. */
 async function change(server: Server, id: string, details: Details): Promise<Result> {
-  const { data: before, error } = await server.from('profiles').select('full_name, email, phone, sms_agreed_at').eq('id', id).maybeSingle();
+  const { data: before, error } = await server.from('profiles').select('full_name, email, phone').eq('id', id).maybeSingle();
   if (error) throw error;
   if (!before) return { problem: 'not_found' };
   // A login cannot lose its email again, so the person could still sign in with the old one.
   if (before.email !== null && details.email === null) return { problem: 'email_needed' };
 
-  // Someone agreed to be texted on one number, not on every number they will ever have.
-  const sms_agreed_at = details.phone === before.phone ? before.sms_agreed_at : null;
-  const saved = await server.from('profiles').update({ ...details, sms_agreed_at }).eq('id', id);
+  // With another number, the database ends the agreement to texts (migration 0022).
+  const saved = await server.from('profiles').update(details).eq('id', id);
   if (saved.error) {
     const problem = rowProblem(saved.error);
     if (problem) return { problem };

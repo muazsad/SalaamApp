@@ -60,11 +60,8 @@ select id::text, id,
        case when email is null then 'phone' else 'email' end, now(), now()
 from seed_people;
 
--- Only the first parents have agreed to be texted.
-insert into public.profiles (id, full_name, email, phone, sms_agreed_at)
-select id, full_name, email, phone,
-       case when phone is not null and right(phone, 2)::integer in (1, 2, 3, 18) then now() end
-from seed_people;
+insert into public.profiles (id, full_name, email, phone)
+select id, full_name, email, phone from seed_people;
 
 insert into public.staff (profile_id, display_name, is_admin) values
   ('00000000-0000-4000-8000-000000000001', 'Ustadha Salma',  true),
@@ -116,6 +113,14 @@ from (values
   ('115', '17'), ('116', '18'), ('117', '19'), ('103', '20'),
   ('103', '21'), ('104', '22'), ('105', '23'), ('106', '24'), ('107', '25')
 ) as links (parent, student);
+
+-- Only the first parents have agreed to be texted, and so has Hana, who has no app. Texting itself is switched off.
+insert into public.text_wordings (version, words) values
+  ('Made-up 1', 'Yes, text me. I agree to receive recurring automated text messages from Made-up Quran School at the mobile number below about my child''s absences. Message frequency varies. Message and data rates may apply. Reply HELP for help or STOP to stop at any time. I do not have to agree to texts to enroll my child.');
+insert into public.text_agreements (id, profile_id, phone, agreed_on, how, wording, recorded_by, confirmed_at)
+select ('00000000-0000-4000-8000-0000000009' || right(phone, 2))::uuid, id, phone, private.school_today() - 30, 'enrollment_form', 'Made-up 1',
+       '00000000-0000-4000-8000-000000000001', now()
+from public.profiles where right(phone, 2)::integer in (1, 2, 3, 18);
 
 -- Lessons --------------------------------------------------------------------
 -- Made up like everything else, and dated back from today, so that they never grow old. The first

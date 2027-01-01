@@ -480,8 +480,15 @@
 
   "functions": {
     // Called by the schedule in the database, which has no login. The function itself accepts only
-    // the secret key named "cron". Every other function keeps the check.
+    // the secret key named "cron". Every function that is not named here keeps the check.
     "send-messages": {
+      "verify_jwt": false
+    },
+    "send-texts": {
+      "verify_jwt": false
+    },
+    // Twilio calls it, and has no login either. It answers only to a request with Twilio's signature.
+    "text-replies": {
       "verify_jwt": false
     }
   },

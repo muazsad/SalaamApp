@@ -146,10 +146,18 @@ export async function sendDue(run: Run): Promise<number> {
     if (why !== NO_PHONE) console.error(`send-messages: not sent: ${why}: ${ids.length}`);
     await inParts(ids, async (part) => must(await server.from('messages').update({ last_error: why }).in('id', part).gt('attempts', 0).is('sent_at', null)));
   }
+  await handOver(server, [...unsent.values()].flat().flatMap(({ ids }) => ids));
   return [...reached].reduce((sum, { ids }) => sum + ids.length, 0);
 }
 
 const CLAIM = 500; // the API gives at most 1000 rows at once
+
+/**
+ * What did not get through goes to a parent who agreed to texts as a text (section 23 of docs/SPEC.md). The database
+ * decides which of these do, and that is none while texting is switched off. It has to be this run that hands them over:
+ * it has just given up on them, so no other one is sending them.
+ */
+const handOver = (server: Server, ids: readonly number[]) => inParts(ids, async (p_ids) => must(await server.rpc('hand_over_to_texts', { p_ids })));
 
 /** Everything that is due, so that one admin's notices are never split over two. */
 async function claimAll(server: Server): Promise<Message[]> {
@@ -278,6 +286,7 @@ export async function cleanUp({ server, push, now }: Run): Promise<number> {
     for (const error of errors) if (typeof error === 'string' && error !== GONE) console.error(`send-messages: not delivered: ${error}`);
   }
   await inParts(lost, async (ids) => must(await server.from('messages').update({ last_error: NOT_DELIVERED }).in('id', ids).not('sent_at', 'is', null)));
+  await handOver(server, lost); // before the tickets go, so that it is tried again if it fails
   await inParts(settled, async (ids) => must(await server.from('push_tickets').delete().in('id', ids)));
   return settled.length;
 }
