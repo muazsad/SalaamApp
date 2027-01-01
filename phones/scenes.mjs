@@ -94,7 +94,7 @@ export const FLOWS = [
     const { presses } = await app.ask('report'); await app.press(presses.filter(({ label }) => /^An-Nisa \d+,/.test(label))[2].label); await app.shot('sabaq-chosen');
     await app.press('Mistakes'); await app.press('Details'); await app.shot('sabaq-details');
     await app.press('Mistakes (parents never see this), one more'); await app.press('Mistakes (parents never see this), one more'); await app.shot('sabaq-counted');
-    await app.press('Write a note'); await app.type('Note to parents', LONG); await app.sleep(900); await app.shot('sabaq-note-keyboard', { keyboard: true }); await app.press('Done'); await app.sleep(400);
+    await app.press('Write a note'); await app.type('Note to parents', LONG); await app.sleep(900); await app.shot('sabaq-note-keyboard', { keyboard: true }); await app.fingers(' and then read it all again'); await app.shot('sabaq-note-typed', { keyboard: true }); await app.press('Done'); await app.sleep(400);
     await app.press('Change what is next'); await app.sleep(500); await app.shot('sabaq-next', { max: 2 }); await app.press('Close'); await app.sleep(400);
     app.mode('offline'); await app.press('Save'); await app.see('Not saved'); await app.shot('sabaq-not-saved');
     await app.press('Back to the class'); await app.shot('sabaq-leave');

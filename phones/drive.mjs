@@ -65,6 +65,7 @@ const app = {
   go: async (to) => { await server.ask('go', { to }); await server.quiet(); },
   press: async (label) => { await server.ask('press', { label }); await sleep(120); await server.quiet(150); },
   type: async (label, text) => { await server.ask('type', { label, text }); await sleep(60); },
+  fingers: async (text) => { if (ANDROID) { adb('shell', 'input', 'text', text.replaceAll(' ', '%s')); await sleep(2500); } },
   focus: async (label) => { await server.ask('focus', { label }); await sleep(1200); },
   hideKeyboard: async (label) => { await server.ask('blur', { label }); await sleep(600); },
   fresh,
