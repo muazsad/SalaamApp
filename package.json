@@ -69,6 +69,9 @@
     "test-site:build": "node scripts/build-test-site.mjs",
     "pages": "node --no-warnings --experimental-strip-types scripts/paperwork-pages.mjs",
     "real-build:test": "node --experimental-strip-types --test scripts/check-real-build.mjs",
+    "pilot:test": "node --experimental-strip-types --test supabase/checks/pilot.mjs",
+    "real-site:build": "node --no-warnings --experimental-strip-types scripts/build-real-site.mjs",
+    "records": "node --no-warnings --experimental-strip-types --env-file-if-exists=.env.admin.local scripts/records.mjs",
     "db:types": "supabase gen types --schema public > src/types/database.ts"
   },
   "private": true,

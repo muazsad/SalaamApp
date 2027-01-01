@@ -28,3 +28,25 @@ test('the first admin can sign in, and there is only one first admin', async () 
   assert.equal(second.status, 1);
   assert.match(second.stderr, /already has an admin/);
 });
+
+// docs/pilot/setup.md, for a wrong email in step 6.
+const takeAway = () => spawnSync('npx', ['supabase', 'db', 'query', '-f', 'supabase/real/remove-first-admin.sql'], { encoding: 'utf8' });
+
+test('the first admin can be taken away and made again, until someone else is there', async () => {
+  const removed = takeAway();
+  assert.equal(removed.status, 0, removed.stderr);
+  assert.equal((await ask('/auth/v1/otp', { email: 'admin@example.com', create_user: false })).status, 422); // there is no such login
+  const again = createAdmin('right@example.com');
+  assert.equal(again.status, 0, again.stderr);
+  const { answer } = await signIn('right@example.com');
+
+  const made = await fetch(`${url}/rest/v1/classes`, {
+    method: 'POST',
+    headers: { apikey: secretKey, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Class 1' }),
+  });
+  assert.equal(made.status, 201);
+  assert.notEqual(takeAway().status, 0);
+  const staff = await ask('/rest/v1/staff?select=is_admin', undefined, answer.body.access_token);
+  assert.deepEqual(staff.body, [{ is_admin: true }]);
+});

@@ -1,0 +1,99 @@
+// Checks the commands that docs/pilot gives for the school's own database, on the local one: the look at the set-up, the
+// records for the book, closing the app, and a backup that is put back. Run it with `npm run pilot:test` after
+// `npx supabase db reset`. It starts the local database again, and puts back what was there.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+
+import { ask, secretKey, signIn, url } from './local.mjs';
+
+const guide = readFileSync('docs/pilot/setup.md', 'utf8');
+const folder = mkdtempSync(join(tmpdir(), 'pilot-'));
+after(() => rmSync(folder, { recursive: true, force: true }));
+
+/** Runs a command as the guide has it, but on the local database. Fails when the guide does not have it any more. */
+function supabase(...args) {
+  const written = `npx supabase ${args.map((arg) => (arg.includes(' ') ? `"${arg}"` : arg)).join(' ')}`;
+  assert.ok(guide.includes(written.replace(folder, '').replace('/backup', 'backup')), `The guide does not have: ${written}`);
+  const here = args.filter((arg) => arg !== '--remote=$REF');
+  const { status, stdout, stderr } = spawnSync('npx', ['supabase', ...here, '--agent', 'no'], { encoding: 'utf8' });
+  assert.equal(status, 0, stderr);
+  return stdout;
+}
+const psql = (sql) => execFileSync('docker', ['exec', '-i', 'supabase_db_controlpad', 'psql', '-U', 'postgres', '-At', '-1', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8', maxBuffer: 1e8 });
+const look = () => supabase('db', 'query', '--remote=$REF', '--read-only', '-f', 'supabase/real/check.sql');
+
+/** A fingerprint of every table that belongs to the school or to its logins. */
+const everything = () =>
+  psql(`select string_agg(name || ' ' || md5(xml::text), chr(10) order by name) from (
+    select relname as name, query_to_xml(format('select * from %I.%I t order by t::text', nspname, relname), true, false, '') as xml
+    from pg_class join pg_namespace n on n.oid = relnamespace
+    where relkind = 'r' and (nspname = 'public' or (nspname = 'auth' and relname in ('users', 'identities')))
+  ) all_tables`);
+
+test('the look at the set-up finds made-up data, and nothing else, in the made-up school', () => {
+  const answer = look();
+  assert.match(answer, /NO +│ There is no made-up data/);
+  assert.equal(answer.match(/│ NO /g).length, 1, answer);
+  assert.equal(answer.match(/│ yes /g).length, 6, answer);
+  assert.match(answer, /Messages to phones +│ off/);
+});
+
+test('the records for the book hold every lesson, and neither a mistake count nor a reason', () => {
+  const [from, lessons, marks] = psql("select min(day) from public.recitations; select count(*) from public.recitations; select count(*) from public.attendance where day >= (select min(day) from public.recitations);").trim().split('\n');
+  assert.ok(Number(lessons) > 1000, 'more than the server sends at once');
+  const { stdout, stderr, status } = spawnSync(process.execPath, ['--no-warnings', '--experimental-strip-types', join(process.cwd(), 'scripts/records.mjs'), '--from', from], {
+    encoding: 'utf8',
+    cwd: folder,
+    env: { ...process.env, SUPABASE_URL: url, SUPABASE_SECRET_KEY: secretKey },
+  });
+  assert.equal(status, 0, stderr);
+  const file = /Open "(.+?)"/.exec(stdout)[1];
+  const page = readFileSync(join(folder, file), 'utf8');
+  const days = page.split('<caption>').filter((table) => /^\w+day /.test(table)).join('');
+  const results = days.match(/\. (Good|Mistakes|Fail)(?=<)/g);
+  assert.equal(results.length, Number(lessons));
+  assert.equal(days.match(/<td>(Present|Late|Absent|Excused)/g).length, Number(marks));
+  assert.doesNotMatch(page, /\d mistakes?\b/);
+  for (const reason of psql('select reason from public.absence_reports').trim().split('\n')) assert.ok(!page.includes(reason), reason);
+});
+
+test('closing the app stops everyone at once, the records can still be read, and opening brings all of it back', async () => {
+  const { answer } = await signIn('admin@example.com');
+  const token = answer.body.access_token;
+  const students = () => ask('/rest/v1/students?select=id', undefined, token);
+  assert.equal((await students()).status, 200);
+  const before = psql("select nspacl from pg_namespace where nspname = 'public'");
+
+  supabase('db', 'query', '--remote=$REF', 'revoke usage on schema public from public, anon, authenticated');
+  try {
+    assert.equal((await students()).status, 403);
+    assert.equal((await ask('/rest/v1/rpc/server_time', {}, token)).status, 403);
+    assert.notEqual((await ask('/functions/v1/manage-people', { action: 'remove', person_id: '00000000-0000-4000-8000-000000000101' }, token)).status, 200);
+    assert.equal(psql("select count(*) from auth.users where id = '00000000-0000-4000-8000-000000000101'").trim(), '1');
+    assert.match(look(), /NO +│ The app is open to the school +│ closed for everyone/);
+    const server = await fetch(`${url}/rest/v1/students?select=id`, { headers: { apikey: secretKey } });
+    assert.equal(server.status, 200);
+  } finally {
+    supabase('db', 'query', '--remote=$REF', 'grant usage on schema public to public, anon, authenticated');
+  }
+  assert.equal((await students()).status, 200);
+  const sorted = (rights) => rights.trim().replace(/[{}]/g, '').split(',').sort();
+  assert.deepEqual(sorted(psql("select nspacl from pg_namespace where nspname = 'public'")), sorted(before));
+});
+
+test('a backup that is put back has everything, and people can sign in', async () => {
+  const before = everything();
+  const backup = join(folder, 'backup.sql');
+  supabase('db', 'dump', '--remote=$REF', '--data-only', '--schema', 'public,auth', '-f', backup);
+  supabase('db', 'reset', '--no-seed');
+  assert.notEqual(everything(), before);
+  psql(readFileSync(backup, 'utf8'));
+  assert.equal(everything(), before);
+  // The first request can still go to the server as it was before the restart.
+  const { answer } = await signIn('parent01@example.com').catch(() => signIn('parent01@example.com'));
+  assert.equal(answer.status, 200);
+});
