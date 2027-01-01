@@ -109,7 +109,7 @@ begin
     raise exception 'This student does not take this school class any more.' using errcode = 'CP002';
   end if;
 
-  if p_changes = '{}' or p_changes - '{grade, percent_complete, missing_work}'::text[] <> '{}' then
+  if p_changes is null or p_changes = '{}' or p_changes - '{grade, percent_complete, missing_work}'::text[] <> '{}' then
     raise exception 'Only the grade, what is complete and the missing work can be saved.' using errcode = '22023';
   end if;
 

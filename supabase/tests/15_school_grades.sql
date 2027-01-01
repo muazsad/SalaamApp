@@ -2,7 +2,7 @@
 -- who hears about a grade under 70.
 begin;
 \ir helpers.psql
-select plan(108);
+select plan(112);
 
 -- Yusuf and Maryam (class A) take math, and Yusuf takes English too. Dawud (class B) takes math and art.
 select pg_temp.be_owner();
@@ -141,6 +141,10 @@ select is(pg_temp.change('w4', 'maryam', 'math', '{"percent_complete": 101}'), '
 select is(pg_temp.change('w5', 'maryam', 'math', '{"missing_work": -1}'), '23514', 'refused: less than no missing work');
 select is(pg_temp.change('w6', 'maryam', 'math', '{"grade": null}'), '23514', 'refused: a grade without a number');
 select is(pg_temp.change('w10', 'maryam', 'math', '{}'), '22023', 'refused: nothing at all');
+select is(pg_temp.change('w12', 'yusuf', 'math', null), '22023', 'refused: no changes at all, where there is a grade already');
+select is(pg_temp.change('w13', 'yusuf', 'math', 'null'), '22023', 'refused: the word null');
+select is(pg_temp.change('w14', 'yusuf', 'math', '["grade"]'), '22023', 'refused: a list');
+select is((select recorded_by from public.grades where id = pg_temp.grade_id('yusuf', 'math')), pg_temp.id('admin'), 'so the grade keeps the name it had');
 select is(pg_temp.change('w11', 'maryam', 'math', '{"grade": 80, "day": "2020-01-01"}'), '22023', 'refused: a day of one''s own');
 select is(pg_temp.try(format('select public.save_grade(%L, %L, %L, null)', pg_temp.id('maryam'), pg_temp.id('math'), '{"grade": 80}')), '23502', 'refused: a save without a number of its own');
 select is(pg_temp.save('w7', 'maryam', 'english', 80), 'CP002', 'refused: a school class that the student does not take');
