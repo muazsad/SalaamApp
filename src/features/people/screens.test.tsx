@@ -1,6 +1,6 @@
 // Goes through Manage the way an admin does, in the real routes, with a school that lives in this
 // file. The first test is the "Done when" of Phase 6.
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import '../../../jest.app';
 import { Share } from 'react-native';
 
@@ -221,7 +221,7 @@ test('deleting a student asks twice, and either no keeps every record', async ()
 
 test('a parent becomes a teacher too, stops teaching, and is removed', async () => {
   school = SMALL;
-  server.makeTeacher.mockImplementation(async (id, staff, class_ids) => change(id, { staff: { ...staff, class_ids } }));
+  server.makeTeacher.mockImplementation(async (id, staff, _changes, { add }) => change(id, { staff: { ...staff, class_ids: add } }));
   server.changeStaff.mockImplementation(async (id, changes) => change(id, { staff: { ...school.people.find((one) => one.id === id)!.staff!, ...changes } }));
   server.removePerson.mockImplementation(async (id) => {
     school = { ...school, people: school.people.filter((one) => one.id !== id) };
@@ -234,7 +234,7 @@ test('a parent becomes a teacher too, stops teaching, and is removed', async () 
   await tap('Class B');
   await tap('Make this person a teacher');
   await sees('Teaches Class B');
-  expect(server.makeTeacher).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true }, ['b']);
+  expect(server.makeTeacher).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true }, { display_name: 'Ustadha Amina' }, { add: ['b'], remove: [] });
 
   await tap('Change the teaching');
   await tap('Admin too, Sees every class, adds people, and changes the school');
@@ -337,6 +337,23 @@ describe('a page that was opened before someone else saved', () => {
     await waitFor(() => expect(server.changeStaff).toHaveBeenCalledWith('amina', { display_name: 'Ustadha Amina A.' }, { add: [], remove: [] }));
   });
 
+  test('says "Not saved" no longer once it turns out to be saved', async () => {
+    school = SMALL;
+    await open('/staff/manage/students/yusuf');
+    server.changeStudent.mockImplementationOnce(async (id, changes) => {
+      changeStudent(id, changes);
+      throw NO_CONNECTION; // the answer got lost
+    });
+    await type('Name of the student', 'Yusuf Ahmed ');
+    await tap('Save');
+    await waitFor(() => expect(server.changeStudent).toHaveBeenCalled());
+    await find('Yusuf Ahmed', 'header');
+    expect(await find('Saved')).toBeDisabled();
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    await tap('Back'); // without a question
+    await find('Manage students', 'header');
+  });
+
   test('does not bring an old email back', async () => {
     school = SMALL;
     await open('/staff/manage/people/amina');
@@ -352,6 +369,199 @@ describe('a page that was opened before someone else saved', () => {
     await tap('Central');
     await tap('Save the settings');
     await waitFor(() => expect(server.saveSettings).toHaveBeenCalledWith({ time_zone: 'America/Chicago' }));
+  });
+});
+
+describe('a choice that is taken back after its answer was lost', () => {
+  const SAFIYA = { id: 'safiya', full_name: 'Safiya Example', class_id: 'a', left_on: null };
+  /** The save arrives, and its answer does not. */
+  const lost = (arrives: () => void) => async () => {
+    arrives();
+    throw NO_CONNECTION;
+  };
+  const teacher = (is_admin: boolean) => ({ display_name: 'Ustadha Amina', is_admin, is_active: true, class_ids: [] });
+
+  test('a child who was linked by mistake is unlinked', async () => {
+    school = { ...SMALL, students: [...SMALL.students, SAFIYA] };
+    await open('/staff/manage/people/amina');
+    await tap('Change the children');
+    await tap('Change the children');
+    await tap('Safiya Example, Class A');
+    await tap('Done');
+    server.saveChildren.mockImplementationOnce(lost(() => change('amina', { child_ids: ['yusuf', 'safiya'] })));
+    await tap('Save the children');
+    await sees(NOT_SAVED);
+    await tap('Change the children');
+    await tap('Safiya Example, Class A');
+    await tap('Done');
+    await tap('Cancel');
+    await tap('Keep editing'); // it may be saved, so leaving asks
+    await tap('Save the children');
+    await waitFor(() => expect(server.saveChildren).toHaveBeenLastCalledWith('amina', { add: [], remove: ['safiya'] }));
+    expect(server.saveChildren).toHaveBeenCalledTimes(2);
+  });
+
+  test('a child who was unlinked by mistake is linked again', async () => {
+    school = { ...SMALL, students: [...SMALL.students, SAFIYA] };
+    await open('/staff/manage/people/amina');
+    await tap('Change the children');
+    await tap('Change the children');
+    await tap('Yusuf Example, Class A');
+    await tap('Done');
+    server.saveChildren.mockImplementationOnce(lost(() => change('amina', { child_ids: [] })));
+    await tap('Save the children');
+    await sees(NOT_SAVED);
+    await tap(/^(Change|Choose) the children$/);
+    await tap('Yusuf Example, Class A');
+    await tap('Done');
+    await tap('Save the children');
+    await waitFor(() => expect(server.saveChildren).toHaveBeenLastCalledWith('amina', { add: ['yusuf'], remove: [] }));
+  });
+
+  test('a teacher who was made an admin by mistake is none', async () => {
+    school = SMALL;
+    change('amina', { staff: teacher(false) });
+    await open('/staff/manage/people/amina');
+    await tap('Change the teaching');
+    await tap(/^Admin too/);
+    server.changeStaff.mockImplementationOnce(lost(() => change('amina', { staff: teacher(true) })));
+    await tap('Save the teaching');
+    await sees(NOT_SAVED);
+    await tap('Teacher only');
+    await type('Name that parents see', 'Ustadha Amina A.');
+    await tap('Save the teaching');
+    await waitFor(() => expect(server.changeStaff).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina A.', is_admin: false }, { add: [], remove: [] }));
+  });
+
+  test.each([true, false])('the same for someone who was no teacher yet, when the page could load again: %s', async (loads) => {
+    school = SMALL;
+    await open('/staff/manage/people/amina');
+    await tap('Make this person a teacher');
+    await type('Name that parents see', 'Ustadha Amina');
+    await tap(/^Admin too/);
+    await tap('Class B');
+    server.makeTeacher.mockImplementationOnce(lost(() => change('amina', { staff: { ...teacher(true), class_ids: ['b'] } })));
+    if (!loads) server.getEveryone.mockRejectedValue(NO_CONNECTION);
+    await tap('Make this person a teacher');
+    await sees(NOT_SAVED);
+    await tap('Teacher only');
+    await tap('Class B');
+    await tap(loads ? 'Save the teaching' : 'Make this person a teacher');
+    const sent = [{ display_name: 'Ustadha Amina', is_admin: false }, { add: [], remove: ['b'] }];
+    if (loads) await waitFor(() => expect(server.changeStaff).toHaveBeenCalledWith('amina', ...sent));
+    else await waitFor(() => expect(server.makeTeacher).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true }, ...sent));
+  });
+
+  test('an old email is put back', async () => {
+    school = SMALL;
+    await open('/staff/manage/people/amina');
+    await tap('Change the name or contact');
+    await type('Email', 'wrong@example.com');
+    server.changeDetails.mockRejectedValueOnce(NO_CONNECTION);
+    await tap('Save the changes');
+    await sees(NOT_SAVED);
+    await type('Email', 'amina@example.com');
+    await tap('Save the changes');
+    await waitFor(() => expect(server.changeDetails).toHaveBeenLastCalledWith('amina', { email: 'amina@example.com' }));
+  });
+
+  test('the old time zone is put back', async () => {
+    school = { ...SMALL, settings: { ...SMALL.settings, time_zone: 'Europe/London' } }; // none of the usual choices
+    await open('/staff/manage/school');
+    await tap('Central');
+    server.saveSettings.mockImplementationOnce(lost(() => (school = { ...school, settings: { ...school.settings, time_zone: 'America/Chicago' } })));
+    await tap('Save the settings');
+    await sees(NOT_SAVED);
+    await tap('Europe/London');
+    await tap('Save the settings');
+    await waitFor(() => expect(server.saveSettings).toHaveBeenLastCalledWith({ time_zone: 'Europe/London' }));
+  });
+
+  test('a class gets its old name and teachers back', async () => {
+    school = SMALL;
+    await open('/staff/manage/classes/b');
+    await type('Name of the class', 'Class C');
+    await tap('Ustadha Salma, Salma Example');
+    server.saveClass.mockRejectedValueOnce(NO_CONNECTION);
+    await tap('Save the class');
+    await sees(NOT_SAVED);
+    await type('Name of the class', 'Class B');
+    await tap('Ustadha Salma, Salma Example');
+    await tap('Save the class');
+    await waitFor(() => expect(server.saveClass).toHaveBeenLastCalledWith('b', 'Class B', { add: [], remove: ['me'] }));
+  });
+
+  test('a school class gets its old name and students back', async () => {
+    school = { ...SMALL, courses: [{ id: 'math', name: 'Math', student_ids: [] }] };
+    await open('/staff/manage/school-classes/math');
+    const takes = async () => {
+      await tap(/ the students$/);
+      await tap('Yusuf Example');
+      await tap('Done');
+    };
+    await type('Name of the school class', 'Algebra');
+    await takes();
+    server.saveCourse.mockRejectedValueOnce(NO_CONNECTION);
+    await tap('Save the school class');
+    await sees(NOT_SAVED);
+    await type('Name of the school class', 'Math');
+    await takes();
+    await tap('Save the school class');
+    await waitFor(() => expect(server.saveCourse).toHaveBeenLastCalledWith('math', 'Math', { add: [], remove: ['yusuf'] }));
+  });
+
+  test.each([true, false])('a student goes back to the old class, when the page could load again: %s', async (loads) => {
+    school = SMALL;
+    await open('/staff/manage/students/yusuf');
+    await tap('Class B');
+    server.changeStudent.mockImplementationOnce(lost(() => changeStudent('yusuf', { class_id: 'b' })));
+    if (!loads) server.getEveryone.mockRejectedValue(NO_CONNECTION);
+    await tap('Save');
+    if (loads) await find('Saved');
+    else await sees(NOT_SAVED);
+    await tap('Class A');
+    await tap('Save');
+    await waitFor(() => expect(server.changeStudent).toHaveBeenLastCalledWith('yusuf', { class_id: 'a' }));
+    expect(school.students[0].class_id).toBe('a');
+  });
+
+  /** The page loads again, a while after the connection came back. */
+  const comesBack = () =>
+    act(async () => {
+      server.getEveryone.mockImplementation(async () => school);
+      void queryClient.invalidateQueries();
+      await jest.advanceTimersByTimeAsync(3000);
+    });
+
+  test('a student who loads again only after the old class was chosen stays there', async () => {
+    school = SMALL;
+    await open('/staff/manage/students/yusuf');
+    await tap('Class B');
+    server.changeStudent.mockImplementationOnce(lost(() => changeStudent('yusuf', { class_id: 'b' })));
+    server.getEveryone.mockRejectedValue(NO_CONNECTION);
+    await tap('Save');
+    await sees(NOT_SAVED);
+    await tap('Class A');
+    await comesBack();
+    expect(await find('Class A')).toBeSelected();
+    await tap('Save');
+    await find('Saved');
+    expect(school.students[0].class_id).toBe('a');
+  });
+
+  test('the old name of a student is sent, also after someone else moved the student', async () => {
+    school = SMALL;
+    await open('/staff/manage/students/yusuf');
+    await type('Name of the student', 'Yusuf Ahmed');
+    server.changeStudent.mockRejectedValueOnce(NO_CONNECTION);
+    await tap('Save');
+    await sees(NOT_SAVED);
+    changeStudent('yusuf', { class_id: 'b' });
+    await comesBack();
+    expect(await find('Class B')).toBeSelected();
+    await type('Name of the student', 'Yusuf Example');
+    await tap('Save');
+    await waitFor(() => expect(server.changeStudent).toHaveBeenLastCalledWith('yusuf', { full_name: 'Yusuf Example' }));
   });
 });
 
@@ -519,6 +729,26 @@ test('a correction counts after a save whose answer got lost', async () => {
   await type('Name of the break', 'Spring break');
   await tap('Save the break');
   await find('Spring break, Thursday 31 December to Monday 4 January 2027');
+});
+
+test('a last day that is chosen again after a save whose answer got lost is sent', async () => {
+  school = { ...SMALL, breaks: [{ id: 'eid', name: 'Eid', starts_on: '2027-01-05', ends_on: '2027-01-07' }] };
+  server.changeBreak.mockImplementation(async (_id, changes) => void (school = { ...school, breaks: [{ ...school.breaks[0], ...changes }] }));
+  server.changeBreak.mockImplementationOnce(async (_id, changes) => {
+    school = { ...school, breaks: [{ ...school.breaks[0], ...changes, name: 'Eid al-Fitr' }] }; // the name on another phone
+    throw NO_CONNECTION;
+  });
+  await open('/staff/manage/breaks/eid');
+  await tap('Thursday 7 January 2027');
+  await tap('Saturday 9 January 2027');
+  await tap('Save the break');
+  await sees(NOT_SAVED);
+  await tap('Saturday 9 January 2027');
+  await tap('Thursday 7 January 2027');
+  expect(await find('Save the break')).toBeEnabled();
+  await tap('Save the break');
+  await waitFor(() => expect(server.changeBreak).toHaveBeenLastCalledWith('eid', { ends_on: '2027-01-07' }));
+  expect(school.breaks[0]).toEqual({ id: 'eid', name: 'Eid al-Fitr', starts_on: '2027-01-05', ends_on: '2027-01-07' });
 });
 
 test('a first day after the last one moves it along, and leaving asks first', async () => {

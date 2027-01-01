@@ -22,6 +22,10 @@ export type GradeChange = { do: 'save'; input: api.GradeInput; saveId: string } 
 /** Saves or deletes today's grade. It answers once the student's school classes are as they are now. */
 export function useChangeGrade(studentId: string) {
   const client = useQueryClient();
+  const loadElsewhere = () => {
+    void client.invalidateQueries({ queryKey: ['child', studentId, 'grades'] }); // it may be this teacher's own child
+    void client.invalidateQueries({ queryKey: LOW });
+  };
   return useMutation({
     mutationFn: async (change: GradeChange): Promise<Course[] | null> => {
       await (change.do === 'save' ? api.saveGrade(change.input, change.saveId) : api.deleteGrade(studentId, change.gradeId));
@@ -32,8 +36,11 @@ export function useChangeGrade(studentId: string) {
       await client.cancelQueries({ queryKey: coursesKey(studentId) }); // an older answer must not overwrite this one
       if (courses) client.setQueryData(coursesKey(studentId), courses);
       else void client.invalidateQueries({ queryKey: coursesKey(studentId) });
-      void client.invalidateQueries({ queryKey: ['child', studentId, 'grades'] }); // it may be this teacher's own child
-      void client.invalidateQueries({ queryKey: LOW });
+      loadElsewhere();
+    },
+    onError: () => {
+      void client.invalidateQueries({ queryKey: coursesKey(studentId) }); // it may have arrived after all
+      loadElsewhere();
     },
   });
 }
