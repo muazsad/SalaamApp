@@ -163,7 +163,7 @@ Questions? Write to [SCHOOL TO FILL IN: email address on the school's own domain
 
 ## The pictures
 
-They show the app itself, with the made-up school. Everyone in it is called "Example", and the last line of both descriptions says that the names are made up. They were taken on test phones on January 1, 2027, from commit `590b975`, and are in the project's files under `controlpad-store`, not in this repository.
+They show the app itself, with the made-up school. Everyone in it is called "Example", and the last line of both descriptions says that the names are made up. They were taken on test phones on January 1, 2027, from commit `590b975` with the repair of the daily record (pull request 66), and are in the project's files under `controlpad-store`, not in this repository.
 
 In this order, in both stores. Parents come first, because most people who open the page are parents. Google also asks for a description of each picture, for people who cannot see it (140 letters at most).
 

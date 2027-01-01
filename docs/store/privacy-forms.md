@@ -2,7 +2,7 @@
 
 **Draft, for the school and a lawyer to confirm.** Whoever sends these forms states that they are true. That is the school, not a developer.
 
-They follow the code at `590b975`, [what-is-stored.md](../paperwork/what-is-stored.md) and the draft of the [privacy policy](../paperwork/privacy-policy.md). **The forms, the policy and the app have to say the same.** So when one changes, change all three. `npm run check` fails when a table that holds something about a person is not named on this page.
+They follow the code at `7cdb5e7`, [what-is-stored.md](../paperwork/what-is-stored.md) and the draft of the [privacy policy](../paperwork/privacy-policy.md). **The forms, the policy and the app have to say the same.** So when one changes, change all three. `npm run check` fails when a table that holds something about a person is not named on this page.
 
 The descriptions of both forms were read on January 1, 2027: [Apple](https://developer.apple.com/app-store/app-privacy-details/), [Google](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en). "Collected" means the same in both for us: it leaves the phone and is kept.
 
