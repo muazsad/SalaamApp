@@ -1,0 +1,48 @@
+# A parent signs in, sees the sabaq of the first flow without a mistake count, and opens the day before.
+# TODAY and YESTERDAY are days at the made-up school, such as "Thursday 31 December".
+url: http://localhost:8090
+name: 2-parent-reads-it
+---
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      EMAIL: parent01@example.com
+- tapOn: Not now # the app asks about messages first
+- assertVisible: Daily record
+- tapOn:
+    id: .* Example, choose another child
+- tapOn: Yusuf Example
+
+# It opens on today, because something was recorded.
+- assertVisible: ${TODAY}
+- assertVisible:
+    id: "Sabaq: An-Nisa 98 to 100. Passed with mistakes"
+# The teacher counted 3. Nothing may say so, in words anywhere or as a number in what was recited.
+- assertNotVisible: .*(counted|\d+ mistake|mistakes?:|mistakes \().*
+- assertNotVisible:
+    id: .*(counted|\d+ mistake|mistakes?:|mistakes \().*
+- assertVisible: What is next
+- assertNotVisible:
+    text: .*\b3\b.*
+    below: Recited
+    above: What is next
+
+# On a Monday the day before is in another week.
+- runFlow:
+    when:
+      notVisible:
+        id: ${YESTERDAY}
+    commands:
+      - tapOn:
+          id: The week before
+- tapOn:
+    id: ${YESTERDAY}
+- assertVisible:
+    text: ${YESTERDAY}
+    below: # an announcement above it can have the same date
+      id: The week before
+- assertVisible:
+    id: "Sabaq: An-Nisa 96 to 97. Good"
+- assertVisible: Fluent sabaq today\..*
+- assertNotVisible:
+    id: "Sabaq: An-Nisa 98 to 100.*"
