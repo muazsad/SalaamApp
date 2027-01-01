@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { FormPart } from '@/components/FormPart';
 import { Grid } from '@/components/Grid';
 import { TextField } from '@/components/TextField';
@@ -50,10 +50,10 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
   const before = finishBeforeText(draft);
 
   return (
-    <Card title={setup ? 'Change the set-up' : `Set up ${name} first`}>
+    <Section title={setup ? 'Change the set-up' : `Set up ${name} first`}>
       <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
         <FormPart title="Lines on a page of the student's mushaf">
-          <Grid cell={touch.target} most={PRINTS.length} even inCard>
+          <Grid cell={touch.target} most={PRINTS.length} even>
             {PRINTS.map((lines) => (
               <Tile
                 key={lines}
@@ -108,7 +108,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
         onPress={() => onSave(setupToSave(opened, draft, send()))}
       />
       {onCancel && <Button kind="plain" label="Cancel" disabled={sending} onPress={onCancel} />}
-    </Card>
+    </Section>
   );
 }
 

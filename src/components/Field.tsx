@@ -17,7 +17,7 @@ export function Field({ label, problem = null, caption, ...rest }: Props) {
   const id = useId();
   return (
     <View style={styles.field}>
-      <AppText variant="label" weight="medium" color={colors.quiet} nativeID={id}>
+      <AppText variant="label" weight="medium" color={colors.thread} nativeID={id}>
         {label}
       </AppText>
       <TextField accessibilityLabel={label} accessibilityLabelledBy={id} {...rest} />

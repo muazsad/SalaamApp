@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
@@ -22,7 +22,7 @@ export function SchoolGrades({ studentId, today, list }: Props) {
   const router = useRouter();
   const courses = useCourses(studentId);
   return (
-    <Card title="School grades">
+    <Section title="School grades">
       {courses.isError && courses.data === undefined && (
         <ErrorState message="Could not load the grades. Check the connection and try again." onRetry={() => void courses.refetch()} />
       )}
@@ -41,7 +41,7 @@ export function SchoolGrades({ studentId, today, list }: Props) {
           ))}
         </View>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -63,20 +63,20 @@ function CourseRow({ course, today, first, onPress }: RowProps) {
           {day ?? 'No grade yet'}
         </AppText>
       </View>
-      {done && <Icon name="tick" color={colors.pen} />}
+      {done && <Icon name="tick" color={colors.thread} />}
       {grade !== null && (
-        <AppText variant="heading" weight="semibold">
+        <AppText variant="heading">
           {grade}
         </AppText>
       )}
-      <Icon name="forward" color={colors.pen} />
+      <Icon name="forward" color={colors.thread} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: { minHeight: touch.target, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingVertical: spacing.s },
-  line: { borderTopWidth: 1, borderColor: colors.rule },
+  line: { borderTopWidth: 1, borderColor: colors.wash },
   name: { flex: 1 },
   pressed: { opacity: 0.7 },
 });

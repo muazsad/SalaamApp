@@ -9,7 +9,7 @@ type Props = { title: string; message?: string };
 export function EmptyState({ title, message }: Props) {
   return (
     <View style={styles.box}>
-      <AppText variant="heading" weight="medium" style={styles.text}>
+      <AppText variant="heading" style={styles.text}>
         {title}
       </AppText>
       {message !== undefined && (

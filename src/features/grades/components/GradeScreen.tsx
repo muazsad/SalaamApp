@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
@@ -151,8 +151,8 @@ function Grades({ student, today, ...props }: Props & SchoolProps & { student: L
 function Earlier({ grades, today }: Pick<Parameters<typeof GradeHistory>[0], 'grades' | 'today'>) {
   if (grades.length === 0) return null;
   return (
-    <Card title="Earlier grades">
+    <Section title="Earlier grades">
       <GradeHistory grades={grades} today={today} />
-    </Card>
+    </Section>
   );
 }

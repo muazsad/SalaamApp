@@ -61,7 +61,7 @@ export function NameRow({ name, line, label, done = false, onPress, onArrow, chi
       onPress={onPress}
       style={({ pressed }) => [styles.row, onArrow ? styles.beside : [styles.card, !onPress && styles.away], pressed && styles.pressed]}>
       <View style={styles.body}>
-        <AppText variant="heading" weight="semibold" color={onPress ? colors.ink : colors.quiet}>
+        <AppText variant="heading" color={onPress ? colors.ink : colors.quiet}>
           {name}
         </AppText>
         {line !== undefined && (
@@ -71,7 +71,7 @@ export function NameRow({ name, line, label, done = false, onPress, onArrow, chi
         )}
         {children}
       </View>
-      {done && <Icon name="tick" color={colors.pen} />}
+      {done && <Icon name="tick" color={colors.thread} />}
     </Pressable>
   );
   if (!onArrow) return row;
@@ -92,10 +92,10 @@ const styles = StyleSheet.create({
     padding: spacing.m,
   },
   card: {
-    borderRadius: corners.card,
+    borderRadius: corners.round,
     borderWidth: 1,
-    borderColor: colors.rule,
-    backgroundColor: colors.card,
+    borderColor: colors.wash,
+    backgroundColor: colors.paper,
   },
   away: { backgroundColor: colors.paper },
   withArrow: { flexDirection: 'row', alignItems: 'center' },

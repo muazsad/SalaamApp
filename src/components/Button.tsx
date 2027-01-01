@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { colors, corners, spacing, touch } from '@/theme';
+import { useStacked } from '@/components/useStacked';
+import { colors, corners, line, spacing, touch } from '@/theme';
 
 type Props = {
   label: string;
@@ -12,6 +13,7 @@ type Props = {
 
 export function Button({ label, onPress, kind = 'main', disabled = false }: Props) {
   const isMain = kind === 'main';
+  const stacked = useStacked();
   return (
     <Pressable
       accessibilityRole="button"
@@ -20,15 +22,12 @@ export function Button({ label, onPress, kind = 'main', disabled = false }: Prop
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        stacked && styles.narrow,
         isMain ? styles.main : styles.plain,
-        disabled && styles.disabled,
+        disabled && (isMain ? styles.mainOff : styles.plainOff),
         pressed && styles.pressed,
       ]}>
-      <AppText
-        variant="control"
-        weight="semibold"
-        color={disabled ? colors.quiet : isMain ? colors.card : colors.pen}
-        style={styles.label}>
+      <AppText variant="control" weight="semibold" color={disabled ? colors.quiet : isMain ? colors.paper : colors.thread} style={styles.label}>
         {label}
       </AppText>
     </Pressable>
@@ -38,16 +37,18 @@ export function Button({ label, onPress, kind = 'main', disabled = false }: Prop
 const styles = StyleSheet.create({
   button: {
     minHeight: touch.target,
-    borderRadius: corners.control,
-    borderWidth: 1,
+    borderRadius: corners.round,
+    borderWidth: line.thread,
     paddingHorizontal: spacing.l,
-    paddingVertical: spacing.m,
+    paddingVertical: spacing.s,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  main: { backgroundColor: colors.pen, borderColor: colors.pen },
-  plain: { backgroundColor: colors.card, borderColor: colors.edge },
-  disabled: { backgroundColor: colors.paper, borderColor: colors.edge },
+  narrow: { paddingHorizontal: spacing.xs }, // at the largest text sizes a long word needs all of it
+  main: { backgroundColor: colors.thread, borderColor: colors.thread },
+  plain: { backgroundColor: colors.paper, borderColor: colors.thread },
+  mainOff: { backgroundColor: colors.wash, borderColor: colors.wash },
+  plainOff: { borderColor: colors.faint },
   pressed: { opacity: 0.7 },
   label: { textAlign: 'center' },
 });

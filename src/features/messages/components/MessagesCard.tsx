@@ -2,7 +2,7 @@ import { Linking } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { TextLink } from '@/components/TextLink';
 import { useMe } from '@/features/auth/hooks';
 import { colors } from '@/theme';
@@ -14,7 +14,7 @@ import { getsMessages } from '../rules';
 export function MessagesCard() {
   const me = useMe().data;
   if (!me) return null;
-  return <Card title="Messages">{getsMessages(me) ? <ThisPhone /> : <AppText>Messages go to parents and admins, so you do not get any.</AppText>}</Card>;
+  return <Section title="Messages">{getsMessages(me) ? <ThisPhone /> : <AppText>Messages go to parents and admins, so you do not get any.</AppText>}</Section>;
 }
 
 function ThisPhone() {

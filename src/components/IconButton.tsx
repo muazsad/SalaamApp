@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet } from 'react-native';
 
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { colors, touch } from '@/theme';
 
-type Props = Pick<Parameters<typeof Icon>[0], 'name'> & { label: string; onPress: () => void; disabled?: boolean };
+type Props = { name: IconName; label: string; onPress: () => void; disabled?: boolean };
 
 /** A button that is only an icon, such as the ones in a header. The label is for screen readers. */
 export function IconButton({ name, label, onPress, disabled = false }: Props) {
@@ -15,7 +15,7 @@ export function IconButton({ name, label, onPress, disabled = false }: Props) {
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      <Icon name={name} color={disabled ? colors.edge : colors.pen} />
+      <Icon name={name} color={disabled ? colors.faint : colors.thread} />
     </Pressable>
   );
 }

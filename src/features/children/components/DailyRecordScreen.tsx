@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
@@ -72,7 +72,7 @@ function DayRecord({ week, day, today }: { week: Week; day: Day; today: Day }) {
   return (
     <>
       <View>
-        <AppText variant="heading" weight="semibold" accessibilityRole="header">
+        <AppText variant="heading" accessibilityRole="header">
           {fullDate(day, today)}
         </AppText>
         {mark && <AppText color={colors.quiet}>{withArrival(ATTENDANCE_WORDS[mark.status], mark.arrived_at)}</AppText>}
@@ -85,7 +85,7 @@ function DayRecord({ week, day, today }: { week: Week; day: Day; today: Day }) {
 function Recited({ lessons }: { lessons: Lesson[] }) {
   return (
     <>
-      <Card title="Recited">
+      <Section title="Recited">
         {recordLines(lessons).map(({ id, name, portion, result, word }) => (
           <View key={id} accessible accessibilityLabel={`${name}: ${portion}. ${word}`} style={styles.line}>
             <View style={styles.top}>
@@ -97,9 +97,9 @@ function Recited({ lessons }: { lessons: Lesson[] }) {
             <AppText weight="medium">{portion}</AppText>
           </View>
         ))}
-      </Card>
+      </Section>
       {teacherNotes(lessons).map(({ teacher, notes }) => (
-        <Card key={teacher} title={teacher}>
+        <Section key={teacher} title={teacher}>
           {notes.map(({ id, about, text }) => (
             <View key={id}>
               <AppText variant="label" weight="medium" color={colors.quiet}>
@@ -108,7 +108,7 @@ function Recited({ lessons }: { lessons: Lesson[] }) {
               <AppText>{text}</AppText>
             </View>
           ))}
-        </Card>
+        </Section>
       ))}
     </>
   );
@@ -127,7 +127,7 @@ function WhatIsNext({ child, today }: { child: Child; today: Day }) {
   }
   if (next.data.length === 0) return null;
   return (
-    <Card title="What is next">
+    <Section title="What is next">
       {nextLines(next.data, today).map(({ name, portion }) => (
         <View key={name} accessible accessibilityLabel={`${name}: ${portion}`}>
           <AppText variant="label" weight="medium" color={colors.quiet}>
@@ -136,7 +136,7 @@ function WhatIsNext({ child, today }: { child: Child; today: Day }) {
           <AppText>{portion}</AppText>
         </View>
       ))}
-    </Card>
+    </Section>
   );
 }
 

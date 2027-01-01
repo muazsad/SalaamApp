@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { TextLink } from '@/components/TextLink';
 
 import { emailInput } from '../rules';
@@ -23,10 +23,10 @@ export function EmailStep({ startWith, onSend, onUsePassword }: Props) {
 
   return (
     <View>
-      <Card>
+      <Section>
         <EmailField value={text} onChangeText={setText} onSubmitEditing={send} problem={problem} />
         <Button label="Send me a code" onPress={send} />
-      </Card>
+      </Section>
       <TextLink label="Use a password instead" onPress={onUsePassword} />
     </View>
   );

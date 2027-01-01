@@ -1,6 +1,6 @@
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { Field } from '@/components/Field';
 import { FormPart } from '@/components/FormPart';
 import { Header } from '@/components/Header';
@@ -40,7 +40,7 @@ function SchoolForm({ settings }: { settings: Settings }) {
   return (
     <Screen>
       <Header title="School" before={<BackButton to={MANAGE} />} />
-      <Card>
+      <Section>
         <Field label="Name of the school" value={draft.school_name} onChangeText={(school_name) => change({ school_name })} maxLength={MAX_NAME} autoCorrect={false} />
         <FormPart title="School days">
           <Choices
@@ -112,7 +112,7 @@ function SchoolForm({ settings }: { settings: Settings }) {
             })
           }
         />
-      </Card>
+      </Section>
       {guard.question}
     </Screen>
   );

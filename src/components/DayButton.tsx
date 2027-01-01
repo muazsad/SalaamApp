@@ -15,16 +15,16 @@ export function DayButton({ day, onPress }: Props) {
       accessibilityLabel={`${dayText(day)}, choose another day`}
       onPress={onPress}
       style={({ pressed }) => [styles.day, pressed && styles.pressed]}>
-      <AppText weight="medium" color={colors.pen} style={styles.text}>
+      <AppText variant="control" weight="medium" color={colors.thread} style={styles.text}>
         {dayText(day)}
       </AppText>
-      <Icon name="down" color={colors.pen} />
+      <Icon name="down" color={colors.thread} size={18} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  day: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target },
-  text: { flexShrink: 1 },
+  day: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.s, minHeight: touch.target },
+  text: { flexShrink: 1, textAlign: 'center' },
   pressed: { opacity: 0.7 },
 });

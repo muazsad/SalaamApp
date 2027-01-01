@@ -127,11 +127,11 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
           {notice}
         </AppText>
       )}
-      <AppText variant="studentName" weight="semibold" accessibilityRole="header">
+      <AppText variant="title" accessibilityRole="header">
         {student.full_name}
       </AppText>
       {day !== today && (
-        <AppText variant="label" weight="medium" color={colors.pen}>
+        <AppText variant="label" weight="medium" color={colors.thread}>
           {`Earlier day: ${dayText(day)}`}
         </AppText>
       )}
@@ -274,6 +274,6 @@ const styles = StyleSheet.create({
   heading: { gap: spacing.s },
   scroll: { flex: 1 },
   content: { paddingHorizontal: spacing.l, paddingVertical: spacing.s, gap: spacing.l },
-  fixedLower: { paddingHorizontal: spacing.l, paddingVertical: spacing.m, borderTopWidth: 1, borderColor: colors.rule },
+  fixedLower: { paddingHorizontal: spacing.l, paddingVertical: spacing.m, borderTopWidth: 1, borderColor: colors.wash },
   lower: { gap: spacing.s },
 });

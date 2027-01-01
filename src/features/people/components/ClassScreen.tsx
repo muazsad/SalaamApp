@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
 import { FormPart } from '@/components/FormPart';
@@ -67,7 +67,7 @@ function ClassForm({ title, opened, everyone: { people } }: { title: string; ope
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
-      <Card>
+      <Section>
         <Field label="Name of the class" value={draft.name} onChangeText={(text) => change({ name: text })} maxLength={MAX_NAME} autoCorrect={false} />
         <FormPart title="Teachers">
           <AppText variant="label" color={colors.quiet}>
@@ -92,7 +92,7 @@ function ClassForm({ title, opened, everyone: { people } }: { title: string; ope
           problem={save.error && notSaved(save.error)}
           onSave={send}
         />
-      </Card>
+      </Section>
       {guard.question}
     </Screen>
   );

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
 import { AppText } from './AppText';
+import { Beads } from './Beads';
 import { Button } from './Button';
 import { ErrorState } from './ErrorState';
 import { Grid } from './Grid';
@@ -91,32 +92,58 @@ test('an error can be retried', async () => {
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
-describe('tiles', () => {
-  const columns = async (width: number, inCard: boolean) => {
-    setPhone(width, 1);
-    await render(
-      <Grid cell={48} most={6} even inCard={inCard}>
-        {[9, 13, 14, 15, 16, 17].map((lines) => (
-          <Tile key={lines} label={String(lines)} accessibilityLabel={`${lines} lines`} selected={false} onPress={jest.fn()} />
-        ))}
-      </Grid>,
-    );
-    const share = StyleSheet.flatten(screen.getByRole('button', { name: '9 lines' }).parent?.props.style).width;
-    return Math.round(100 / parseFloat(share));
+test.each([360, 375, 390, 430])('tiles fill the width of the screen and are wide enough to tap, at %i', async (width) => {
+  setPhone(width, 1);
+  await render(
+    <Grid cell={48} most={6} even>
+      {[9, 13, 14, 15, 16, 17].map((lines) => (
+        <Tile key={lines} label={String(lines)} accessibilityLabel={`${lines} lines`} selected={false} onPress={jest.fn()} />
+      ))}
+    </Grid>,
+  );
+  const share = StyleSheet.flatten(screen.getByRole('button', { name: '9 lines' }).parent?.props.style).width;
+  const count = Math.round(100 / parseFloat(share));
+  expect([3, 6]).toContain(count);
+  expect((width - 20 * 2 + 8) / count - 8).toBeGreaterThanOrEqual(48);
+});
+
+describe('beads on a thread', () => {
+  const ayahs = (chosen: number) =>
+    Array.from({ length: 15 }, (_, n) => ({
+      key: n,
+      label: String(98 + n),
+      below: `${n + 2} lines`,
+      accessibilityLabel: `An-Nisa ${98 + n}, ${n + 2} lines`,
+      selected: n < chosen,
+      onPress: jest.fn(),
+    }));
+
+  test('say their full label and whether they are selected', async () => {
+    const beads = ayahs(3);
+    await render(<Beads beads={beads} run />);
+    expect(screen.getByRole('button', { name: 'An-Nisa 100, 4 lines' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: 'An-Nisa 101, 5 lines' }));
+    expect(beads[3].onPress).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    [360, 1, 5],
+    [390, 1, 5],
+    [390, 2, 3],
+    [390, 3.571, 2],
+  ])('at %i wide and text %f times as large, %i fit on a line', async (width, fontScale, count) => {
+    setPhone(width, fontScale);
+    await render(<Beads beads={ayahs(3)} cell={46} />);
+    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'An-Nisa 98, 2 lines' }).props.style).width).toBe(`${100 / count}%`);
+  });
+});
+
+test('a title grows with the phone text size by as many points as the text does', async () => {
+  const size = async (fontScale: number) => {
+    setPhone(390, fontScale);
+    await render(<AppText variant="title">Hello</AppText>);
+    return StyleSheet.flatten(screen.getByText('Hello').props.style).fontSize * fontScale; // as the phone draws it
   };
-
-  test('fill the width of the screen', async () => {
-    expect(await columns(390, false)).toBe(6);
-  });
-
-  test.each([360, 375, 390, 393])('stay inside a card and wide enough to tap, at %i', async (width) => {
-    const count = await columns(width, true);
-    const card = width - 16 * 4 - 2;
-    expect(count).toBe(3);
-    expect((card + 8) / count - 8).toBeGreaterThanOrEqual(48);
-  });
-
-  test('stay on one line in a card when they fit', async () => {
-    expect(await columns(430, true)).toBe(6);
-  });
+  expect(await size(1)).toBe(42);
+  expect(await size(3)).toBeCloseTo(42 + 16 * 2);
 });

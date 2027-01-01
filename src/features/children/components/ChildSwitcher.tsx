@@ -15,7 +15,7 @@ type Props = { all: readonly Child[]; child: Child; onChoose: (childId: string) 
 export function ChildSwitcher({ all, child, onChoose }: Props) {
   const [choosing, setChoosing] = useState(false);
   const name = (
-    <AppText variant="studentName" weight="semibold" color={all.length > 1 ? colors.pen : colors.ink} style={styles.name}>
+    <AppText variant="name" color={all.length > 1 ? colors.thread : colors.ink} style={styles.name}>
       {child.full_name}
     </AppText>
   );
@@ -28,7 +28,7 @@ export function ChildSwitcher({ all, child, onChoose }: Props) {
         onPress={() => setChoosing(true)}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         {name}
-        <Icon name="down" color={colors.pen} />
+        <Icon name="down" color={colors.thread} />
       </Pressable>
       {choosing && (
         <Sheet title="Which child?" onClose={() => setChoosing(false)}>

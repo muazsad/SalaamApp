@@ -28,7 +28,7 @@ export function ChildrenField({ everyone, today, chosen, onChange }: Props) {
   const className = (student: ManagedStudent) => classes.find(({ id }) => id === student.class_id)?.name;
   return (
     <FormPart title="Children">
-      {names.length > 0 ? <AppText color={colors.pen} weight="medium">{listed(names)}</AppText> : <AppText color={colors.quiet}>None chosen yet.</AppText>}
+      {names.length > 0 ? <AppText color={colors.thread} weight="medium">{listed(names)}</AppText> : <AppText color={colors.quiet}>None chosen yet.</AppText>}
       <Button kind="plain" label={names.length > 0 ? 'Change the children' : 'Choose the children'} onPress={() => setChoosing(true)} />
       {choosing && (
         <StudentsSheet
@@ -63,7 +63,7 @@ export function TakersField({ title, question, about, everyone: { classes, stude
   const here = students.filter((student) => chosen.includes(student.id) && !hasLeft(student, today));
   return (
     <FormPart title={title}>
-      {here.length > 0 ? <AppText color={colors.pen} weight="medium">{count(here.length, 'student')}</AppText> : <AppText color={colors.quiet}>None chosen yet.</AppText>}
+      {here.length > 0 ? <AppText color={colors.thread} weight="medium">{count(here.length, 'student')}</AppText> : <AppText color={colors.quiet}>None chosen yet.</AppText>}
       <Button kind="plain" label={here.length > 0 ? 'Change the students' : 'Choose the students'} onPress={() => setChoosing(true)} />
       {choosing && (
         <StudentsSheet

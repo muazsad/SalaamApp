@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
 import { FormPart } from '@/components/FormPart';
@@ -75,7 +75,7 @@ function BreakForm({ title, opened, today }: { title: string; opened: SchoolBrea
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
-      <Card>
+      <Section>
         <Field label="Name of the break" value={draft.name} onChangeText={(name) => change({ name })} maxLength={MAX_NAME} placeholder="Spring break" />
         <FormPart title="First day without school">
           <Button kind="plain" label={starts_on ? fullDate(starts_on, today) : 'Choose the first day'} onPress={() => setChoosing('first')} />
@@ -93,7 +93,7 @@ function BreakForm({ title, opened, today }: { title: string; opened: SchoolBrea
           problem={save.error && notSaved(save.error)}
           onSave={() => starts_on && ends_on && save.mutate([{ name: tidyName(draft.name), starts_on, ends_on }, form.send()], { onSuccess: close })}
         />
-      </Card>
+      </Section>
       {opened && (
         <DeleteBreak
           name={opened.name}

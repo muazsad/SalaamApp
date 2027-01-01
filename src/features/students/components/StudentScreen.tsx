@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
@@ -125,14 +125,14 @@ function StudentPage({ student, list, school, today }: SchoolProps & FromList & 
 
 function SetupCard({ setup, onChange }: { setup: Setup; onChange: () => void }) {
   return (
-    <Card title="Set-up">
+    <Section title="Set-up">
       <View>
         <AppText>{printText(setup)}</AppText>
         <AppText>{`Now in Juz ${setup.current_juz}`}</AppText>
         <AppText>{orderText(setup.surah_order)}</AppText>
       </View>
       <Button kind="plain" label="Change the set-up" onPress={onChange} />
-    </Card>
+    </Section>
   );
 }
 
@@ -141,7 +141,7 @@ function Attendance({ attendance, today }: Pick<StudentDetails, 'attendance'> & 
   const found = punctuality(attendance, today);
   if (found === null) return null;
   return (
-    <Card title="Attendance in the last four weeks">
+    <Section title="Attendance in the last four weeks">
       <AppText>{found.text}</AppText>
       {found.late.length > 0 && (
         <View>
@@ -153,7 +153,7 @@ function Attendance({ attendance, today }: Pick<StudentDetails, 'attendance'> & 
           ))}
         </View>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -162,7 +162,7 @@ type PaceProps = { details: StudentDetails; setup: Setup; studyDaysPerYear: numb
 function Pace({ details, setup, studyDaysPerYear, today }: PaceProps) {
   const { pace, finish } = paceAndFinish({ ...details, setup, studyDaysPerYear, today });
   return (
-    <Card title="Pace and estimated finish">
+    <Section title="Pace and estimated finish">
       {[
         ['Pace', pace],
         ['Estimated finish', finish],
@@ -177,7 +177,7 @@ function Pace({ details, setup, studyDaysPerYear, today }: PaceProps) {
       <AppText variant="label" color={colors.quiet}>
         Parents do not see this.
       </AppText>
-    </Card>
+    </Section>
   );
 }
 

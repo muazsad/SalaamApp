@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { readNumber, type Range } from '@/components/step';
 import { TextField } from '@/components/TextField';
-import { colors, textSizes } from '@/theme';
+import { colors, display } from '@/theme';
 
 type Props = Range & { label: string; value: number | null; onChange: (value: number) => void; onClose: () => void };
 
@@ -43,4 +43,4 @@ export function NumberSheet({ label, value, min, max, onChange, onClose }: Props
   );
 }
 
-const styles = StyleSheet.create({ number: { fontSize: textSizes.title, textAlign: 'center' } });
+const styles = StyleSheet.create({ number: { fontFamily: display.portion.font, fontSize: display.portion.size, textAlign: 'center' } });

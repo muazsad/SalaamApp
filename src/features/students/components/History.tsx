@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
@@ -26,7 +26,7 @@ export function History({ studentId, schoolDays, today }: Props) {
   const week = useStaffWeek(studentId, monday);
   return (
     <View style={styles.section}>
-      <AppText variant="heading" weight="semibold" accessibilityRole="header">
+      <AppText variant="heading" accessibilityRole="header">
         History
       </AppText>
       <WeekArrows monday={monday} today={today} onChoose={setMonday} />
@@ -41,7 +41,7 @@ function BookPage({ week, days, today }: { week: StaffWeek; days: BookDay[]; tod
   if (days.length === 0) return <EmptyState title="There is no school day in this week yet." />;
   const total = weekTotal(week);
   return (
-    <Card>
+    <Section>
       <View accessible accessibilityLabel={`Sabaq this week: ${total.text}`}>
         <AppText weight="semibold">{`Sabaq this week: ${total.text}`}</AppText>
         {total.leftOut && (
@@ -53,7 +53,7 @@ function BookPage({ week, days, today }: { week: StaffWeek; days: BookDay[]; tod
       {days.map((day) => (
         <DayRow key={day.day} {...day} today={today} />
       ))}
-    </Card>
+    </Section>
   );
 }
 
@@ -93,7 +93,7 @@ function Recited({ line: { name, portion, counts, result, word, note } }: { line
           {name}
         </AppText>
         <View style={!stacked && styles.portion}>
-          <AppText variant="control" weight="medium" color={colors.pen}>
+          <AppText variant="control" weight="medium" color={colors.thread}>
             {portion}
           </AppText>
           {counts !== null && (
@@ -111,7 +111,7 @@ function Recited({ line: { name, portion, counts, result, word, note } }: { line
 
 const styles = StyleSheet.create({
   section: { gap: spacing.s },
-  day: { gap: spacing.s, borderTopWidth: 1, borderColor: colors.rule, paddingTop: spacing.m },
+  day: { gap: spacing.s, borderTopWidth: 1, borderColor: colors.wash, paddingTop: spacing.m },
   dayTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.s },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s },
   stacked: { alignItems: 'flex-start', gap: spacing.xs },
