@@ -17,8 +17,10 @@ begin
     new.recorded_by := old.recorded_by;
   else
     new.recorded_by := auth.uid();
-    new.updated_at := now(); -- the daily record waits for this (section 5 of the spec)
   end if;
+  -- The daily record waits until this is some minutes ago (section 5 of the spec). With a time of one's
+  -- own it could be held back for ever.
+  new.updated_at := now();
   return new;
 end;
 $$;
@@ -29,12 +31,17 @@ before insert or update on public.recitations
 for each row execute function private.sign_lesson();
 
 -- Who took the attendance ----------------------------------------------------------
+-- An absence belongs to one student and one day: its alert is made for that day, and only a new status
+-- takes the alert back. Moved to another day, it would leave that alert waiting.
 
 create function private.sign_attendance() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if auth.uid() is null then
     return new;
+  end if;
+  if tg_op = 'UPDATE' and (new.student_id, new.day) is distinct from (old.student_id, old.day) then
+    raise exception 'Attendance stays with its student and its day.' using errcode = '22023';
   end if;
   if tg_op = 'UPDATE' and new.status = old.status then
     new.marked_by := old.marked_by;

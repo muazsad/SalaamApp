@@ -1313,7 +1313,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0008_signed_lessons.sql` is about writing to the database without the app, which anyone who is signed in can do.
 
 - A lesson carries the name of whoever recorded or last changed it, and attendance the name of whoever marked it. The app no longer says who that is: the database knows.
-- Attendance can be corrected, never deleted, because the alert about an absence would stay behind.
+- Attendance can be corrected, never deleted or moved to another day or student, because the alert about an absence would stay behind.
+- The time of the latest change to a lesson is the database's own, because the daily record waits for it.
 - What is next has to be complete, names cannot be empty or longer than 100 letters, and school days are days of the week.
 
 ---

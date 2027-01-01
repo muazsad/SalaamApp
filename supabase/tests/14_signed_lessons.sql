@@ -1,7 +1,7 @@
 -- What people send carries their own name, and is complete (migration 0008).
 begin;
 \ir helpers.psql
-select plan(26);
+select plan(31);
 
 -- Lessons ----------------------------------------------------------------------
 select pg_temp.be_owner();
@@ -17,6 +17,14 @@ values (pg_temp.id('yusuf'), private.school_today(), 'dhor', 2, '{1}', 'good', '
 select is(pg_temp.signed_by('dhor'), pg_temp.id('teacher_a'), 'a lesson cannot be written in the name of another teacher');
 update public.recitations set recorded_by = pg_temp.id('teacher_b') where student_id = pg_temp.id('yusuf');
 select is(pg_temp.signed_by('dhor'), pg_temp.id('teacher_a'), 'and not be given another name afterwards');
+
+create function pg_temp.latest_change() returns timestamptz language sql security definer as $$
+  select max(updated_at) from public.recitations where student_id = pg_temp.id('yusuf') and day = private.school_today();
+$$;
+update public.recitations set updated_at = '2100-01-01' where student_id = pg_temp.id('yusuf');
+select is(pg_temp.latest_change(), now(), 'a time to come cannot hold back the daily record');
+update public.recitations set updated_at = '2100-01-01', note = 'With a note' where student_id = pg_temp.id('yusuf') and kind = 'dhor';
+select is(pg_temp.latest_change(), now(), 'and neither can it together with a change');
 
 select pg_temp.sign_in('teacher_b');
 update public.recitations set updated_at = now() where student_id = pg_temp.id('yusuf');
@@ -50,6 +58,12 @@ select is(pg_temp.marked(), 'late true true', 'the same again changes nothing');
 insert into public.attendance (student_id, day, status) values (pg_temp.id('maryam'), private.school_today() - 1, 'present')
 on conflict (student_id, day) do update set status = excluded.status;
 select is(pg_temp.marked(), 'present false true', 'whoever corrects it signs it');
+select throws_ok($$ update public.attendance set day = day - 1 $$, '22023', null, 'attendance cannot be moved to another day, which would leave the alert of the first day waiting');
+select throws_ok($$ update public.attendance set student_id = pg_temp.id('yusuf') where student_id = pg_temp.id('maryam') $$, '22023', null, 'and not to another student');
+select pg_temp.be_owner();
+update public.attendance set day = day - 1 where student_id = pg_temp.id('maryam') and day = private.school_today() - 1;
+select is((select count(*)::int from public.attendance where student_id = pg_temp.id('maryam') and day = private.school_today() - 2), 1, 'the server itself may move it');
+select pg_temp.sign_in('teacher_b');
 select throws_ok($$ delete from public.attendance $$, '42501', null, 'a teacher cannot take attendance away, which would leave the alert waiting');
 select pg_temp.sign_in('admin');
 select throws_ok($$ delete from public.attendance $$, '42501', null, 'and neither can an admin');
