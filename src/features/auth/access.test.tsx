@@ -7,6 +7,7 @@ import NotFound from '@/app/+not-found';
 import Account from '@/app/account';
 import Index from '@/app/index';
 import * as ParentLayout from '@/app/parent/_layout';
+import ParentGrades from '@/app/parent/grades';
 import ParentProgress from '@/app/parent/progress';
 import ParentHome from '@/app/parent/record/index';
 import SignIn from '@/app/sign-in';
@@ -87,6 +88,7 @@ const ROUTES = {
   'parent/_layout': ParentLayout,
   'parent/record/index': ParentHome,
   'parent/progress': ParentProgress,
+  'parent/grades': ParentGrades,
 };
 
 async function open(address: string, me: Me | null | 'signed out') {
@@ -129,7 +131,9 @@ test.each([
   ['a parent', PARENT, '/staff/manage', '/parent/record'],
   ['a parent', PARENT, '/staff/manage/people', '/parent/record'],
   ['a parent', PARENT, '/parent/progress', '/parent/progress'],
+  ['a parent', PARENT, '/parent/grades', '/parent/grades'],
   ['a teacher', TEACHER, '/parent/progress', '/staff/record'],
+  ['a teacher', TEACHER, '/parent/grades', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/parent/record', '/parent/record'],
 ])('%s %# who opens the app lands in the right view', async (_who, me, address, path) => {

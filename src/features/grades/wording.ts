@@ -3,7 +3,7 @@
 import { fullDate } from '@/features/children/days';
 import type { Day } from '@/lib/dates';
 
-import type { Box, Course, Numbers } from './types';
+import type { Box, Course, Grade, Numbers } from './types';
 
 /** "40% complete, 2 missing", or null when neither was entered. */
 export function progressText({ percent_complete, missing_work }: Omit<Numbers, 'grade'>): string | null {
@@ -29,4 +29,10 @@ export function gradeDay(course: Course, today: Day): string | null {
   const day = last(course, 'grade')?.day;
   if (day === undefined) return null;
   return day === today ? 'Today' : fullDate(day, today);
+}
+
+/** What goes under the last numbers: only what is older than the last grade, so that nothing stands there twice. */
+export function beforeLast(course: Course): Grade[] {
+  const day = last(course, 'grade')?.day ?? course.grades.at(0)?.day;
+  return course.grades.filter((one) => day !== undefined && one.day < day);
 }
