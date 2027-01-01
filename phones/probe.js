@@ -1,6 +1,6 @@
 import { reloadAppAsync } from 'expo';
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Keyboard, StyleSheet, TextInput } from 'react-native';
 
 import { queryClient } from '@/lib/query';
 import { supabase } from '@/lib/supabase';
@@ -93,7 +93,7 @@ function report() {
       for (let up = fiber, n = 0; up && n < 6 && !box; up = up.return, n += 1) box = up.memoizedProps?.probe ?? null;
       texts.push({ text: textOf(fiber.memoizedProps.children), size: styleOf(fiber).fontSize, lines: box?.lines ?? null, numberOfLines, fits: adjustsFontSizeToFit, ...common });
     } else if (/TextInput/.test(type)) {
-      fields.push({ label: labelOf(fiber), value: fiber.memoizedProps.text ?? fiber.memoizedProps.value, multiline: fiber.memoizedProps.multiline, ...common });
+      fields.push({ focused: TextInput.State.currentlyFocusedInput() === elementOf(fiber), label: labelOf(fiber), value: fiber.memoizedProps.text ?? fiber.memoizedProps.value, multiline: fiber.memoizedProps.multiline, ...common });
     } else if (/ScrollView$/.test(type)) {
       const content = children(fiber).flatMap(function find(f) { return isHost(f) ? [f] : children(f).flatMap(find); }).map(frame);
       scrolls.push({ id: index.get(one), ...common, content: Math.max(0, ...content.filter(Boolean).map(({ h }) => h)) });
@@ -101,7 +101,7 @@ function report() {
     if (one.isPress) presses.push({ id: index.get(one), label: labelOf(fiber), disabled: Boolean(fiber.memoizedProps.accessibilityState?.disabled), ...common });
     wide.push({ type, ...common });
   }
-  return { types: [...new Set(all.map(({ type }) => type))], texts, presses, scrolls, fields, right: Math.max(...wide.map(({ x, w }) => x + w)) };
+  return { types: [...new Set(all.map(({ type }) => type))], keyboard: Keyboard.metrics() ?? null, texts, presses, scrolls, fields, right: Math.max(...wide.map(({ x, w }) => x + w)) };
 }
 
 function findPress(label) {
