@@ -28,12 +28,13 @@ name: 1-teacher-records-a-sabaq
 - tapOn: Save
 
 # The form goes on to the para by itself, with a tick on the sabaq.
+- assertVisible: "Saved: Yusuf Example, Sabaq"
 - assertVisible: First page
 - assertVisible:
     id: Sabaq, recorded
 - assertVisible:
     id: Para
 - tapOn:
-    id: Back
+    id: Back to the class
 - assertVisible:
     id: Yusuf Example, sabaq, mistakes, para, not recorded, .*
