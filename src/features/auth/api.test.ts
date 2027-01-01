@@ -1,8 +1,12 @@
 // Signing out with the real Supabase client, on a connection where the server's answer does not come.
+import { AuthApiError, AuthRefreshDiscardedError } from '@supabase/supabase-js';
+
 import * as messages from '@/features/messages/api';
 import { syncThisPhone, whileLeaving } from '@/features/messages/thisPhone';
+import { supabase } from '@/lib/supabase';
 
 import * as api from './api';
+import { SessionEnded } from './rules';
 
 jest.mock('@/features/messages/api');
 
@@ -51,4 +55,15 @@ test('whoever signs in before the server has answered gets their phone on the li
   answer();
   await new Promise(setImmediate);
   expect(await api.getUserId()).toBe('user-2');
+});
+
+test('a session has ended when the server will not renew it, and not when someone else signed in meanwhile', async () => {
+  const refused = new Response('{"code":"PT401","message":"made up"}', { status: 401, headers: { 'content-type': 'application/json' } });
+  jest.mocked(fetch).mockImplementation(async () => refused.clone());
+  const renew = jest.spyOn(supabase.auth, 'refreshSession');
+  const nobody = { user: null, session: null };
+  renew.mockResolvedValue({ data: nobody, error: new AuthApiError('made up', 400, 'session_not_found') });
+  await expect(api.getMe('user-1')).rejects.toBeInstanceOf(SessionEnded);
+  renew.mockResolvedValue({ data: nobody, error: new AuthRefreshDiscardedError() });
+  await expect(api.getMe('user-1')).rejects.toMatchObject({ code: 'PT401' });
 });
