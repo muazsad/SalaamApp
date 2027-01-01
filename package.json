@@ -67,6 +67,7 @@
     "test-site:sql": "node --no-warnings --experimental-strip-types scripts/test-site-sql.mjs",
     "test-site:test": "node --experimental-strip-types --test supabase/checks/test-site.mjs",
     "test-site:build": "node scripts/build-test-site.mjs",
+    "pages": "node --no-warnings --experimental-strip-types scripts/paperwork-pages.mjs",
     "real-build:test": "node --experimental-strip-types --test scripts/check-real-build.mjs",
     "db:types": "supabase gen types --schema public > src/types/database.ts"
   },

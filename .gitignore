@@ -9,6 +9,9 @@ dist/
 web-build/
 expo-env.d.ts
 
+# The drafts of the web pages, made by `npm run pages`
+/docs/paperwork/pages/
+
 # Native
 .kotlin/
 *.orig.*

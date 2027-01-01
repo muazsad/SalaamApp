@@ -63,6 +63,14 @@ npm run check
 
 This runs types, lint and tests. GitHub runs the same on every pull request.
 
+## The web pages
+
+The privacy policy, the texting terms and the page on deleting an account are drafts in [docs/paperwork](docs/paperwork/README.md). Nothing is published. To read them as web pages, run this and open the files it names in a browser:
+
+```sh
+npm run pages
+```
+
 ## Start the local database
 
 ```sh
