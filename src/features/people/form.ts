@@ -1,10 +1,8 @@
 // The rules of the Manage forms: what may be saved, and what a change comes down to.
 
 import { emailInput } from '@/features/auth/rules';
-import { changesIn, hasSome } from '@/lib/changes';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
-import type { Links } from './api';
 import type { Details, ManagedClass, ManagedStudent, Person, Settings, Staff } from './types';
 
 export const MAX_NAME = 100;
@@ -32,6 +30,20 @@ export const startDetails = (person?: Details): DetailsDraft => ({
   name: person?.full_name ?? '',
   email: person?.email ?? '',
   phone: person?.phone ? phoneText(person.phone) : '',
+});
+
+/** As it is saved. What cannot be right stays as it was typed. */
+export const tidyDetails = ({ name, email, phone }: DetailsDraft): DetailsDraft => ({
+  name: tidyName(name),
+  email: emailInput.safeParse(email).data ?? email.trim(),
+  phone: readPhone(phone) ?? phone.trim(),
+});
+
+/** Only the details whose boxes were changed. */
+export const changedDetails = ({ full_name, email, phone }: Details, changes: Partial<DetailsDraft>): Partial<Details> => ({
+  ...('name' in changes && { full_name }),
+  ...('email' in changes && { email }),
+  ...('phone' in changes && { phone }),
 });
 
 export type DetailsProblems = { name?: string; email?: string; phone?: string };
@@ -63,15 +75,6 @@ export function readDetails(draft: DetailsDraft, needs: Needs): { details: Detai
 
 export const toggled = (chosen: readonly string[], id: string): string[] =>
   chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id];
-
-/** What to add and what to take away to get from one set to the other. */
-export const linksToSave = (before: readonly string[], after: readonly string[]): Links => ({
-  add: after.filter((id) => !before.includes(id)),
-  remove: before.filter((id) => !after.includes(id)),
-});
-
-/** Whether a form differs from how it was opened. */
-export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean => hasSome(changesIn(opened, draft));
 
 /** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */
 export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>

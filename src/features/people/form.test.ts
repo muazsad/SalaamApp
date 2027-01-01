@@ -1,4 +1,4 @@
-import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose } from './form';
+import { changedDetails, hasLeft, LAST_QUARTER, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose, startDetails, tidyDetails } from './form';
 import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
@@ -45,19 +45,20 @@ describe('who someone is', () => {
   });
 });
 
-test('only what was added or taken away is sent', () => {
-  expect(linksToSave(['a', 'b'], ['b', 'c'])).toEqual({ add: ['c'], remove: ['a'] });
+test('choosing one or a whole group, and taking it out again', () => {
   expect(toggled(['a'], 'b')).toEqual(['a', 'b']);
   expect(toggled(['a', 'b'], 'a')).toEqual(['b']);
   expect(withAll(['a', 'c'], ['a', 'b'])).toEqual(['a', 'c', 'b']); // some were missing
   expect(withAll(['a', 'c', 'b'], ['a', 'b'])).toEqual(['c']); // all were there
 });
 
-test('a form is changed only when what it would save is', () => {
-  const opened = { name: 'A', ids: ['1', '2'], on: true };
-  expect(isChanged(opened, { ...opened, ids: ['2', '1'] })).toBe(false);
-  expect(isChanged(opened, { ...opened, ids: ['1'] })).toBe(true);
-  expect(isChanged(opened, { ...opened, on: false })).toBe(true);
+test('a phone number or an email that is typed another way is the same one', () => {
+  const details = { full_name: 'Amina Example', email: 'amina@example.com', phone: '+14135550123' };
+  const opened = startDetails(details);
+  expect(tidyDetails({ name: ' Amina  Example', email: ' Amina@Example.com', phone: '413 555 0123' })).toEqual(tidyDetails(opened));
+  expect(tidyDetails({ name: '', email: ' amina ', phone: ' 12 ' })).toEqual({ name: '', email: 'amina', phone: '12' });
+  expect(changedDetails(details, {})).toEqual({});
+  expect(changedDetails({ ...details, email: null }, { name: 'Amina Example', email: '' })).toEqual({ full_name: 'Amina Example', email: null });
 });
 
 test('the only class is chosen already', () => {

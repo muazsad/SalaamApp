@@ -7,12 +7,12 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
-import { changesIn } from '@/lib/changes';
+import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { saveSettings } from '../api';
 import { clockText, LAST_QUARTER, MAX_NAME, missingFromSettings, quartersOf, settingsToSave, timeOf, WEEKDAYS, zonesToChoose } from '../form';
-import { useDraft, useSave } from '../hooks';
+import { useSave } from '../hooks';
 import type { Settings } from '../types';
 import { notSaved } from '../wording';
 import { Choices } from './Choices';
@@ -31,7 +31,7 @@ export function SchoolScreen() {
 
 function SchoolForm({ settings }: { settings: Settings }) {
   const goBack = useGoBack(MANAGE);
-  const form = useDraft(() => settings);
+  const form = useDraft(() => settings, { tidy: settingsToSave });
   const { draft, change } = form;
   const save = useSave(saveSettings);
   const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you changed for the school will be lost.', onLeave: () => {} });
@@ -83,7 +83,7 @@ function SchoolForm({ settings }: { settings: Settings }) {
         </FormPart>
         <FormPart title="Time zone">
           <Choices
-            choices={zonesToChoose(settings.time_zone).map(({ zone, name }) => ({ id: zone, label: name }))}
+            choices={zonesToChoose(form.opened.time_zone).map(({ zone, name }) => ({ id: zone, label: name }))}
             chosen={[draft.time_zone]}
             onPress={(time_zone) => change({ time_zone })}
           />
@@ -95,7 +95,7 @@ function SchoolForm({ settings }: { settings: Settings }) {
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
           onSave={() =>
-            save.mutate([changesIn(form.opened, settingsToSave(draft))], {
+            save.mutate([form.send().changes], {
               onSuccess: () => {
                 guard.stop();
                 goBack();

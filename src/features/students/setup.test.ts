@@ -1,6 +1,7 @@
+import { toSend } from '@/lib/useDraft';
+
 import {
   finishBeforeText,
-  isSetupChanged,
   mayBeFinished,
   missingFromSetup,
   orderText,
@@ -9,6 +10,7 @@ import {
   type SetupDraft,
   setupToSave,
   startSetup,
+  tidySetup,
   withAllBefore,
   withCurrent,
   withFinished,
@@ -17,6 +19,7 @@ import type { Setup } from './types';
 
 const SAVED: Setup = { lines_per_page: 15, print_name: 'Taj Company', current_juz: 5, surah_order: 'forward' };
 const NEW = startSetup(null, []);
+const send = (opened: SetupDraft, draft: SetupDraft, tried: Partial<SetupDraft>[] = []) => setupToSave(opened, draft, toSend(tidySetup(opened), tidySetup(draft), tried));
 const from = (draft: SetupDraft, more: Partial<SetupDraft>): SetupDraft => ({ ...draft, ...more });
 
 test('the prints are the ones the database takes', () => {
@@ -26,8 +29,7 @@ test('the prints are the ones the database takes', () => {
 test('a new student needs a print and a current juz, and nothing else', () => {
   expect(missingFromSetup(NEW)).toBe('Choose the lines on a page');
   expect(missingFromSetup(from(NEW, { print: 'other' }))).toBe('Choose the current juz');
-  for (const draft of [NEW, from(NEW, { print: 15 }), from(NEW, { current: 1 })]) expect(setupToSave(NEW, draft)).toBeNull();
-  expect(setupToSave(NEW, from(NEW, { print: 'other', current: 1 }))).toEqual({
+  expect(send(NEW, from(NEW, { print: 'other', current: 1 }))).toEqual({
     setup: { lines_per_page: null, print_name: null, current_juz: 1, surah_order: 'forward' },
     changes: { lines_per_page: null, current_juz: 1 }, // in case someone else has set the student up meanwhile
     finished: [],
@@ -64,10 +66,17 @@ test('a change sends only what changed', () => {
   const opened = startSetup(SAVED, [30, 1, 2]);
   expect(opened.finished).toEqual([1, 2, 30]);
   const draft = withFinished(withFinished(from(opened, { publisher: ' Qudratullah ' }), 30), 3);
-  expect(isSetupChanged(opened, draft)).toBe(true);
-  expect(setupToSave(opened, draft)).toEqual({ setup: null, changes: { print_name: 'Qudratullah' }, finished: [3], notFinished: [30] });
-  expect(setupToSave(opened, from(opened, { print: 'other', order: 'backward' }))?.changes).toEqual({ lines_per_page: null, surah_order: 'backward' });
-  expect(isSetupChanged(opened, withFinished(withFinished(opened, 3), 3))).toBe(false);
+  expect(send(opened, draft)).toEqual({ setup: null, changes: { print_name: 'Qudratullah' }, finished: [3], notFinished: [30] });
+  expect(send(opened, from(opened, { print: 'other', order: 'backward' })).changes).toEqual({ lines_per_page: null, surah_order: 'backward' });
+  expect(toSend(opened, withFinished(withFinished(opened, 3), 3)).changes).toEqual({});
+});
+
+test('what a lost answer may have saved is taken back', () => {
+  const opened = startSetup(SAVED, [1, 2]);
+  const tried = [{ print: 16, finished: [1, 3] }];
+  expect(send(opened, opened, tried)).toEqual({ setup: null, changes: { lines_per_page: 15 }, finished: [2], notFinished: [3] });
+  // Another admin may have chosen "backward" since. Nobody touched that here, so it is not sent.
+  expect(send(NEW, from(NEW, { print: 15, current: 5 }), [{ print: 16, current: 5, publisher: 'Taj' }]).changes).toEqual({ lines_per_page: 15, print_name: null, current_juz: 5 });
 });
 
 test('the print in words', () => {

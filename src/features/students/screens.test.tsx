@@ -135,6 +135,41 @@ test('attendance that could not be saved stays on the screen, and Retry sends it
   await sees('Class 1: 10 of 10 here');
 });
 
+test('an absence that is taken back after its answer was lost is sent as present', async () => {
+  const save = jest.mocked(attendance.saveAttendance);
+  const arrives = save.getMockImplementation()!;
+  await tap('Take attendance');
+  await tap('Musa Example, Present');
+  await tap('Musa Example, Late');
+  save.mockImplementationOnce(async (...sent) => {
+    await arrives(...sent);
+    throw failsOnce;
+  });
+  jest.mocked(attendance.getRoll).mockRejectedValueOnce(failsOnce); // and the list could not load again
+  await tap('Save attendance');
+  await sees('Not saved. Check the connection and try again.');
+  await tap('Musa Example, Absent');
+  await tap('Musa Example, Excused');
+  await tap('Save attendance');
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[1][1].marked).toEqual([{ id: 'musa', status: 'present' }]);
+  await sees('Class 1: 10 of 10 here');
+});
+
+test('attendance whose answer was lost turns out to be saved', async () => {
+  const save = jest.mocked(attendance.saveAttendance);
+  const arrives = save.getMockImplementation()!;
+  await tap('Take attendance');
+  await tap('Musa Example, Present');
+  save.mockImplementationOnce(async (...sent) => {
+    await arrives(...sent);
+    throw failsOnce;
+  });
+  await tap('Save attendance');
+  expect(await find('Saved')).toBeDisabled();
+  expect(screen.queryByText('Not saved. Check the connection and try again.')).toBeNull();
+});
+
 test('leaving marked attendance asks first, and marks never move to another day', async () => {
   await tap('Take attendance');
   await tap('Musa Example, Present');
@@ -205,6 +240,40 @@ test('a set-up that could not be saved stays on the screen, and leaving it asks 
   await tap('Cancel');
   await tap('Leave');
   await sees('15 lines a page, Taj Company');
+});
+
+test('a first set-up whose answer was lost turns out to be saved', async () => {
+  await tap('Students', 'tab');
+  await tap('Hafsa Example, Not set up yet');
+  await tap('15 lines');
+  await tap('Current juz 2');
+  const arrives = server.saveSetup.getMockImplementation()!;
+  server.saveSetup.mockImplementationOnce(async (...sent) => {
+    await arrives(...sent);
+    throw failsOnce;
+  });
+  await tap('Save the set-up');
+  await sees('15 lines a page');
+  await tap('Change the set-up');
+  expect(screen.queryByText('Not saved. Check the connection and try again.')).toBeNull();
+  await tap('Cancel'); // without a question
+  await tap('Back');
+  await find('Hafsa Example, Juz 2');
+});
+
+test('a set-up that is taken back after its answer was lost is sent as it was', async () => {
+  await tap('Students', 'tab');
+  await tap('Yusuf Example, Juz 5');
+  await tap('Change the set-up');
+  await tap('16 lines');
+  await tap('Finished juz 3');
+  server.saveSetup.mockRejectedValueOnce(failsOnce);
+  await tap('Save the set-up');
+  await sees('Not saved. Check the connection and try again.');
+  await tap('15 lines');
+  await tap('Finished juz 3');
+  await tap('Retry');
+  await waitFor(() => expect(server.saveSetup).toHaveBeenLastCalledWith('yusuf', TODAY, { setup: null, changes: { lines_per_page: 15 }, finished: [], notFinished: [3] }));
 });
 
 test('a set-up that was opened before the student moved on does not take them back', async () => {

@@ -7,7 +7,7 @@
 
 import { getUserId } from '@/features/auth/api';
 import type { Day } from '@/lib/dates';
-import { hasSome } from '@/lib/changes';
+import { hasSome, type Links } from '@/lib/changes';
 import { callFunction, Refused, rows, supabase } from '@/lib/supabase';
 
 import { LAST_ADMIN } from '../../../supabase/functions/_shared/people';
@@ -87,9 +87,6 @@ function checkChanged({ data, error }: Answer): void {
   check({ error });
   if (data?.length === 0) throw new Refused('not_found');
 }
-
-/** Which classes a teacher has, which teachers a class has, which children a parent has, or who takes a school class. */
-export type Links = { add: string[]; remove: string[] };
 
 /**
  * The class first and its teachers after. Saving again repeats both without harm. The name is null when it was

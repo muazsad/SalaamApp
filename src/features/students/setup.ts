@@ -3,8 +3,7 @@
 import { PAGES } from '@/features/quran/lines';
 import surahs from '@/features/quran/surahs.json';
 import type { SurahOrder } from '@/features/recitations/next';
-
-import { changesIn } from '@/lib/changes';
+import { type ToSend } from '@/lib/useDraft';
 
 import type { Setup } from './types';
 
@@ -83,26 +82,26 @@ export function missingFromSetup({ print, current }: SetupDraft): string | null 
   return current === null ? 'Choose the current juz' : null;
 }
 
-/** What the form holds, in the database's words. What is not chosen yet is not in it. */
-const asSetup = ({ print, publisher, current, order }: SetupDraft): Partial<Setup> => ({
-  ...(print !== null && { lines_per_page: print === 'other' ? null : print }),
-  print_name: publisher.trim() || null,
-  ...(current !== null && { current_juz: current }),
-  surah_order: order,
+export const tidySetup = (draft: SetupDraft): SetupDraft => ({ ...draft, publisher: draft.publisher.trim() });
+
+/** All or a part of the form, in the database's words. What is not chosen yet is not in it. */
+const asSetup = ({ print, publisher, current, order }: Partial<SetupDraft>): Partial<Setup> => ({
+  ...(print != null && { lines_per_page: print === 'other' ? null : print }),
+  ...(publisher !== undefined && { print_name: publisher || null }),
+  ...(current != null && { current_juz: current }),
+  ...(order !== undefined && { surah_order: order }),
 });
 
-export function setupToSave(opened: SetupDraft, draft: SetupDraft): SetupToSave | null {
-  if (missingFromSetup(draft) !== null) return null;
-  const setup = asSetup(draft) as Setup;
+/** For a form on which nothing is missing. */
+export function setupToSave(opened: SetupDraft, draft: SetupDraft, { changes, links }: ToSend<SetupDraft>): SetupToSave {
+  const { add: finished, remove: notFinished } = links('finished');
   return {
-    setup: missingFromSetup(opened) === null ? null : setup,
-    changes: changesIn(asSetup(opened), setup),
-    finished: draft.finished.filter((juz) => !opened.finished.includes(juz)),
-    notFinished: opened.finished.filter((juz) => !draft.finished.includes(juz)),
+    setup: missingFromSetup(opened) === null ? null : (asSetup(tidySetup(draft)) as Setup),
+    changes: asSetup(changes),
+    finished,
+    notFinished,
   };
 }
-
-export const isSetupChanged = (opened: SetupDraft, draft: SetupDraft) => JSON.stringify(opened) !== JSON.stringify(draft);
 
 /** "15 lines a page, Taj Company" */
 export const printText = ({ lines_per_page, print_name }: Setup) =>
