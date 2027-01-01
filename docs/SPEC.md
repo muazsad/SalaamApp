@@ -1200,7 +1200,7 @@ Supabase also notes in the database who signed in and when, with their email (`a
 ### When something is added
 
 - A new table or function is closed to everyone but the server until a migration opens it. Before migration 0021 it was the other way round.
-- `supabase/tests/27_who_may_do_what.sql` holds the whole list above, and `npm run wrong:test` tries everything that it finds in the database. Both fail on a table, function, job or rule that is not on their lists.
+- `supabase/tests/27_who_may_do_what.sql` holds the whole list above, and `npm run access:test` tries everything that it finds in the database. Both fail on a table, function, job or rule that is not on their lists.
 
 ### What was found in January 2027
 

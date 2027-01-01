@@ -170,9 +170,10 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await asServer(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: false });
     for (const body of bodies(id)) expect(await send('manage-people', { body }, token)).toEqual({ status: 403, body: '{"problem":"not_admin"}' });
     await tryTheDatabase(id);
-    const seen = await people.getEveryone();
-    expect(seen.people.map((one) => one.id)).toEqual([id]); // only themselves
-    expect([seen.classes, seen.students, seen.courses]).toEqual([[], [], []]);
+    await expect(people.getEveryone()).rejects.toMatchObject({ code: 'PGRST116' }); // there is no school for them any more
+    const ids = async (table: 'profiles' | 'classes' | 'students' | 'courses') => (await supabase.from(table).select('id')).data?.map((row) => row.id);
+    expect(await ids('profiles')).toEqual([id]); // only themselves
+    expect(await Promise.all([ids('classes'), ids('students'), ids('courses')])).toEqual([[], [], []]);
   });
 
   test('someone signed out, and someone with a made-up token', async () => {

@@ -1,4 +1,4 @@
-// Everyone who should not get in, trying every table and every function: `npm run wrong:test`. They talk
+// Everyone who should not get in, trying every table and every function: `npm run access:test`. They talk
 // straight to the running local stack, as someone would who does not use the app. Section 20 of docs/SPEC.md
 // says who may do what, and TABLES and FUNCTIONS below are that section as code.
 //

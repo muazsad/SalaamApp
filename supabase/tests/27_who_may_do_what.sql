@@ -1,5 +1,5 @@
 -- Section 20 of docs/SPEC.md as a list: every table, rule, function and job, and who may use it. Whoever adds one has
--- to write it down here and there, and to say in `npm run wrong:test` who gets what from it. What the rules let
+-- to write it down here and there, and to say in `npm run access:test` who gets what from it. What the rules let
 -- someone do is tested in the other files, and there.
 begin;
 select plan(26);
