@@ -2,7 +2,7 @@
 -- on purpose. Section 10: "Someone signed out can read nothing."
 begin;
 \ir helpers.psql
-select plan(32);
+select plan(35);
 
 select is_empty($$
   select c.relname from pg_class c
@@ -28,12 +28,15 @@ select results_eq($$
     and has_function_privilege('authenticated', p.oid, 'execute')
   order by 1
 $$, $$ values
-  ('delete_recitation(uuid,uuid,jsonb)' collate "C"),
+  ('delete_grade(uuid,uuid)' collate "C"),
+  ('delete_recitation(uuid,uuid,jsonb)'),
   ('juz_heard(uuid,date,uuid)'),
+  ('low_grades()'),
   ('register_push_token(text)'),
+  ('save_grade(uuid,uuid,numeric,smallint,smallint,uuid)'),
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
   ('server_time()')
-$$, 'signed in: only these five functions can be called from the app');
+$$, 'signed in: only these eight functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -41,10 +44,10 @@ select results_eq($$
     and has_table_privilege('authenticated', c.oid, 'insert, update, delete, truncate')
   order by 1
 $$, $$ values
-  ('attendance' collate "C"), ('class_teachers'), ('classes'), ('finished_juz'), ('guardians'),
+  ('attendance' collate "C"), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
   ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('school_settings'),
   ('staff'), ('student_setup'), ('students')
-$$, 'signed in: profiles, messages and push_tickets can never be written from the app');
+$$, 'signed in: profiles, messages, push_tickets and grades can never be written from the app');
 
 select ok(not has_table_privilege('authenticated', 'public.push_tickets', 'select'),
   'signed in: push_tickets cannot even be read');
@@ -56,7 +59,7 @@ select throws_ok('select * from public.' || t, '42501', null, 'signed out: canno
 from unnest(array[
   'profiles', 'staff', 'classes', 'class_teachers', 'students', 'guardians', 'student_setup',
   'finished_juz', 'attendance', 'recitations', 'recitation_mistakes', 'next_portions',
-  'push_tokens', 'messages', 'push_tickets', 'school_settings'
+  'push_tokens', 'messages', 'push_tickets', 'school_settings', 'courses', 'course_students', 'grades'
 ]) as t;
 
 select throws_ok($$ select pg_temp.save_sabaq('yusuf', 0) $$, '42501', null,

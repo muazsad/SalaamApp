@@ -71,6 +71,46 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"course_students": {
+                  Row: {
+                    "course_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"student_id": string
+                  }
+                  Update: {
+                    "course_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "course_students_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "course_students_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"courses": {
+                  Row: {
+                    "id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"name": string
+                  }
+                  Update: {
+                    "id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"finished_juz": {
                   Row: {
                     "finished_on": string,"juz": number,"student_id": string
@@ -85,6 +125,38 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "finished_juz_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"grades": {
+                  Row: {
+                    "course_id": string,"day": string,"grade": number | null,"id": string,"missing_work": number | null,"percent_complete": number | null,"recorded_by": string | null,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"day"?: string,"grade"?: number | null,"id"?: string,"missing_work"?: number | null,"percent_complete"?: number | null,"recorded_by"?: string | null,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "course_id"?: string,"day"?: string,"grade"?: number | null,"id"?: string,"missing_work"?: number | null,"percent_complete"?: number | null,"recorded_by"?: string | null,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "grades_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "grades_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "grades_student_id_fkey"
       columns: ["student_id"]
 isOneToOne: false
       referencedRelation: "students"
@@ -369,6 +441,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"delete_grade":
+{ Args: { "p_grade_id": string,"p_student_id": string }; Returns: undefined
+                           },
 "delete_recitation":
 { Args: { "p_put_back"?: Json,"p_recitation_id": string,"p_student_id": string }; Returns: undefined
                            },
@@ -377,8 +452,16 @@ isOneToOne: false
               "heard": Json,"student_id": string
             }[]
                            },
+"low_grades":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "course": string,"course_id": string,"day": string,"grade": number,"student_id": string
+            }[]
+                           },
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined
+                           },
+"save_grade":
+{ Args: { "p_course_id": string,"p_grade": number,"p_missing_work": number,"p_percent_complete": number,"p_save_id": string,"p_student_id": string }; Returns: undefined
                            },
 "save_recitation":
 { Args: { "p_day": string,"p_kind": Database["public"]['Enums']["recitation_kind"],"p_mistakes": number,"p_next"?: Json,"p_note"?: string,"p_portion": Json,"p_result": Database["public"]['Enums']["recitation_result"],"p_save_id"?: string,"p_slot": number,"p_student_id": string }; Returns: string

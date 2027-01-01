@@ -1406,6 +1406,13 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - The time of the latest change to a lesson is the database's own, because the daily record waits for it.
 - What is next has to be complete, names cannot be empty or longer than 100 letters, and school days are days of the week.
 
+`0009_school_grades.sql` is for section 14.
+
+- `courses` are the school classes, `course_students` says who takes them, and `grades` has one row for each student, school class and day. Nobody has the right to write to `grades`.
+- `save_grade` saves today's grade, and only for a school class that the student takes now. A number that was left out stays as it was, and a save that is sent again counts once (`p_save_id`, as for lessons).
+- `delete_grade` deletes today's grade by its id.
+- `low_grades` says who is under 70, and answers only an admin.
+
 ---
 
 ## Appendix B: Quran index script
