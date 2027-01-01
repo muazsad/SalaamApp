@@ -34,3 +34,8 @@ jobs:
           name: whole-app
           path: ${{ runner.temp }}/whole-app
           retention-days: 7
+      - name: TRY what was on the screen
+        if: failure()
+        run: |
+          cd "$RUNNER_TEMP/whole-app"; find . -type f | head -50
+          for f in $(find . -name 'commands*.json'); do echo "== $f"; jq -c '.[]|[(.command|tostring|.[0:160]),.metadata.status]' "$f"; jq -r '[.[]|select(.metadata.status=="FAILED")]|last|[..|objects|select(has("attributes"))|.attributes|select((.text//"")!="" or (.["resource-id"]//"")!="")|"\(.bounds) \(.text) | \(.["resource-id"]//"")"]|unique|.[]' "$f" | head -150; done
