@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        break: [twice, twice-2, twice-3, twice-4, twice-5, monday]
+        break: [2b-day-before-does-not-open, tokyo]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -19,12 +19,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: As if it were Monday
-        if: matrix.break == 'monday'
-        run: |
-          sed -i 's/addDays(today, -1)/addDays(today, -5)/' scripts/app-test.mjs
-          sed -i 's/"Sabaq: An-Nisa 96 to 97. Good"/The week before/; s/Fluent sabaq today.*/Absent, excused/' .maestro/2-parent-reads-it.yaml
-          git diff
+      - name: Break it
+        if: matrix.break != 'tokyo'
+        run: git apply "breaks/${{ matrix.break }}.patch"
+      - name: As if it were almost midnight in New York
+        if: matrix.break == 'tokyo'
+        run: sed -i "s/'America\/New_York', 'Asia\/Tokyo'\]/'Asia\/Tokyo']/" scripts/app-test.mjs && git diff
       - name: Install Maestro
         env:
           VERSION: 2.14.0
