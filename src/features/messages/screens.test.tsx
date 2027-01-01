@@ -303,6 +303,20 @@ describe('nothing stays on the phone', () => {
     expect(left()).toEqual([null, null]);
     expect(api.savePhone).not.toHaveBeenCalled();
   });
+
+  test('nor when the phone had just got a new address, and the old one was on its way off the list', async () => {
+    let answer: () => void = () => {};
+    jest.mocked(api.deletePhone).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    jest.mocked(phone.address).mockResolvedValueOnce('ExponentPushToken[new]');
+    jest.mocked(api.savePhone).mockClear();
+    await act(async () => addressChanged());
+    await waitFor(() => expect(api.deletePhone).toHaveBeenCalledWith(ADDRESS));
+    await sure();
+    await lands('/sign-in');
+    await act(async () => answer());
+    expect(left()).toEqual([null, null]);
+    expect(api.savePhone).not.toHaveBeenCalledWith('ExponentPushToken[new]');
+  });
 });
 
 test('signing out takes the messages that were shown off the phone, also without a connection', async () => {
