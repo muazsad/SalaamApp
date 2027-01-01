@@ -72,6 +72,9 @@ jobs:
       matrix:
         phone:
           - { name: a320-200, size: 640x1136, density: 320, text: '2.0' }
+          - { name: a360-200, size: 720x1280, density: 320, text: '2.0' }
+          - { name: a360-100, size: 720x1280, density: 320, text: '1.0' }
+          - { name: a393-115, size: 786x1704, density: 320, text: '1.15' }
         shard: ['1/3', '2/3', '3/3']
     steps:
       - uses: actions/checkout@v7
@@ -172,8 +175,8 @@ jobs:
         with: { name: "${{ matrix.phone.name }}-${{ env.SLUG }}", path: out, retention-days: 3 }
 
   # The pictures of the made-up school go to a scratch branch of their own, one commit, replaced each time.
-  pictures:
-    needs: [android, ios]
+  pictures-android:
+    needs: android
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -182,7 +185,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { path: all }
+        with: { path: all, pattern: 'a3*' }
       - name: Push them
         run: |
           mkdir -p /tmp/p && cp -r all/. /tmp/p/ && rm -f /tmp/p/*/kept.json
@@ -196,4 +199,30 @@ jobs:
           PY
           git init -q -b pictures . && git add -A
           git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -qm "Scratch pictures of run ${{ github.run_id }}"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pictures:refs/heads/duet/phone-size-pictures
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pictures:refs/heads/duet/phone-size-pictures-android
+
+  pictures-ios:
+    needs: ios
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: all, pattern: 'i3*' }
+      - name: Push them
+        run: |
+          mkdir -p /tmp/p && cp -r all/. /tmp/p/ && rm -f /tmp/p/*/kept.json
+          python3 -m pip -q install pillow
+          cd /tmp/p && python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for p in Path('.').rglob('*.png'):
+              Image.open(p).convert('RGB').save(p.with_suffix('.webp'), quality=70)
+              p.unlink()
+          PY
+          git init -q -b pictures . && git add -A
+          git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -qm "Scratch pictures of run ${{ github.run_id }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pictures:refs/heads/duet/phone-size-pictures-ios
