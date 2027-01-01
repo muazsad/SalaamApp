@@ -6,10 +6,11 @@ import { Card } from '@/components/Card';
 import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Screen } from '@/components/Screen';
+import { useDraft } from '@/lib/useDraft';
 
 import { addPerson } from '../api';
 import { type DetailsDraft, readDetails, startDetails, startTeaching, type TeachingDraft, tidyName } from '../form';
-import { useDraft, useSave } from '../hooks';
+import { useSave } from '../hooks';
 import type { Details, NewPerson } from '../types';
 import { notSaved } from '../wording';
 import { ChildrenField } from './StudentsField';

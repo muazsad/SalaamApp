@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
@@ -15,10 +15,11 @@ import { Screen } from '@/components/Screen';
 import { fullDate } from '@/features/children/days';
 import type { Day } from '@/lib/dates';
 import { newId } from '@/lib/newId';
+import { type ToSend, useDraft } from '@/lib/useDraft';
 
 import { addBreak, changeBreak, deleteBreak } from '../api';
-import { type BreakDraft, changesSince, MAX_NAME, missingFromBreak, startingOn, tidyName } from '../form';
-import { useDraft, useRemove, useSave } from '../hooks';
+import { type BreakDraft, daysChosen, MAX_NAME, missingFromBreak, startingOn, tidyName } from '../form';
+import { useRemove, useSave } from '../hooks';
 import type { BreakRow, SchoolBreak } from '../types';
 import { notSaved } from '../wording';
 import { SaveArea } from './SaveArea';
@@ -47,17 +48,14 @@ export function BreakScreen({ breakId }: { breakId?: string }) {
 
 function BreakForm({ title, opened, today }: { title: string; opened: SchoolBreak | null; today: Day }) {
   const goBack = useGoBack(LIST);
-  const tried = useRef<BreakRow[]>(opened ? [opened] : []); // as the page was opened, and every save since
   const [isNew] = useState(!opened);
   const [id] = useState(() => opened?.id ?? newId());
-  const form = useDraft((): BreakDraft => ({ name: opened?.name ?? '', starts_on: opened?.starts_on ?? null, ends_on: opened?.ends_on ?? null }));
+  const form = useDraft((): BreakDraft => ({ name: opened?.name ?? '', starts_on: opened?.starts_on ?? null, ends_on: opened?.ends_on ?? null }), {
+    tidy: (typed) => ({ ...typed, name: tidyName(typed.name) }),
+  });
   const { draft, change } = form;
   const [choosing, setChoosing] = useState<'first' | 'last' | null>(null);
-  const save = useSave((row: BreakRow) => {
-    const changes = changesSince(tried.current, row);
-    tried.current.push(row);
-    return isNew ? addBreak(id, row, changes) : changeBreak(id, changes);
-  });
+  const save = useSave((row: BreakRow, { changes, corrected }: ToSend<BreakDraft>) => (isNew ? addBreak(id, row, daysChosen(corrected)) : changeBreak(id, daysChosen(changes))));
   const remove = useRemove(deleteBreak);
   const guard = useLeaveGuard({
     edited: form.edited,
@@ -93,7 +91,7 @@ function BreakForm({ title, opened, today }: { title: string; opened: SchoolBrea
           edited={form.edited}
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
-          onSave={() => starts_on && ends_on && save.mutate([{ name: tidyName(draft.name), starts_on, ends_on }], { onSuccess: close })}
+          onSave={() => starts_on && ends_on && save.mutate([{ name: tidyName(draft.name), starts_on, ends_on }, form.send()], { onSuccess: close })}
         />
       </Card>
       {opened && (

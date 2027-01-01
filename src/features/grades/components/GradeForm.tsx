@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -8,10 +8,11 @@ import { Question } from '@/components/Question';
 import { useStacked } from '@/components/useStacked';
 import { newId } from '@/lib/newId';
 import type { Day } from '@/lib/dates';
+import { useDraft } from '@/lib/useDraft';
 import { spacing } from '@/theme';
 
 import type { GradeInput } from '../api';
-import { BOX_NAMES, BOXES, changedBoxes, changesOf, follow, gradeOf, lastBefore, missing, sameDraft, startDraft } from '../form';
+import { BOX_NAMES, BOXES, gradeOf, lastBefore, missing, numbersOf, sameDraft, startDraft, tidyDraft } from '../form';
 import type { GradeChange } from '../hooks';
 import type { Course } from '../types';
 
@@ -33,24 +34,18 @@ type Props = {
 export function GradeForm({ studentId, course, today, send, sending, failed, problem, onEdited }: Props) {
   const stacked = useStacked();
   const saved = startDraft(course, today);
-  const [opened, setOpened] = useState(saved);
-  const [draft, setDraft] = useState(saved);
+  const form = useDraft(() => saved, { tidy: tidyDraft, onEdited });
+  const { draft, edited } = form;
   const [deleting, setDeleting] = useState<string | null>(null); // the id of the grade that the question is about
   const press = useRef<{ input: GradeInput; saveId: string } | null>(null); // the save that did not get through, for Retry
 
   // Someone else may save this class while it is open here. A box that was not touched shows what is saved now.
-  if (!sending && !sameDraft(opened, saved)) {
-    setOpened(saved);
-    setDraft(follow(opened, draft, saved));
-  }
+  if (!sending && !sameDraft(form.opened, saved)) form.follow(saved);
   const record = gradeOf(course, today);
-  const edited = changedBoxes(opened, draft).length > 0;
   const lacks = missing(draft, record !== null);
 
-  useEffect(() => onEdited(edited), [onEdited, edited]);
-
   const save = () => {
-    const input = { studentId, courseId: course.id, changes: changesOf(opened, draft) };
+    const input = { studentId, courseId: course.id, changes: numbersOf(form.send().changes) };
     // The same numbers after a save that failed are the same save, sent again.
     if (press.current === null || JSON.stringify(press.current.input) !== JSON.stringify(input)) press.current = { input, saveId: newId() };
     void send({ do: 'save', ...press.current });
@@ -69,7 +64,7 @@ export function GradeForm({ studentId, course, today, send, sending, failed, pro
                 label={BOX_NAMES[box]}
                 caption={last === null ? 'None before' : `Last ${last}`}
                 value={draft[box]}
-                onChangeText={(text) => setDraft({ ...draft, [box]: text })}
+                onChangeText={(text) => form.change({ [box]: text })}
                 onSubmitEditing={() => canSave && save()}
                 keyboardType={box === 'grade' ? 'decimal-pad' : 'number-pad'}
                 autoFocus={box === 'grade'}
@@ -80,7 +75,7 @@ export function GradeForm({ studentId, course, today, send, sending, failed, pro
           );
         })}
       </View>
-      {problem !== null && (failed === 'delete' || edited) && (
+      {problem !== null && (failed === 'delete' ? record !== null : edited) && (
         <AppText accessibilityRole="alert" weight="medium">
           {problem}
         </AppText>
