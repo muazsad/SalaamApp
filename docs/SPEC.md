@@ -1409,7 +1409,7 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0009_school_grades.sql` is for section 14.
 
 - `courses` are the school classes, `course_students` says who takes them, and `grades` has one row for each student, school class and day. Nobody has the right to write to `grades`.
-- `save_grade` saves today's grade, and only for a school class that the student takes now. A number that was left out stays as it was, and a save that is sent again counts once (`p_save_id`, as for lessons).
+- `save_grade` saves today's grade, and only for a school class that the student takes now. It is given only the numbers that were changed: one that is not named stays as it was, and one that is null is taken away. A save that is sent again counts once (`p_save_id`, as for lessons).
 - `delete_grade` deletes today's grade by its id.
 - `low_grades` says who is under 70, and answers only an admin.
 

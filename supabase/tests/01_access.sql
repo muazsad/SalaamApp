@@ -33,7 +33,7 @@ $$, $$ values
   ('juz_heard(uuid,date,uuid)'),
   ('low_grades()'),
   ('register_push_token(text)'),
-  ('save_grade(uuid,uuid,numeric,smallint,smallint,uuid)'),
+  ('save_grade(uuid,uuid,jsonb,uuid)'),
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
   ('server_time()')
 $$, 'signed in: only these eight functions can be called from the app');

@@ -72,8 +72,8 @@ create policy "teachers and parents read" on public.grades for select to authent
   using (private.can_view_student(student_id));
 
 -- Entering a grade -------------------------------------------------------------
--- One call, for today only, and today is the server's. The last save wins, but a number left out keeps what was
--- entered before: someone who only enters the percentage must not wipe out a grade that they have not seen.
+-- One call, for today only, and today is the server's. The last save wins, but only for the numbers that
+-- were changed: someone who enters the percentage must not wipe out a grade that they have not seen.
 --
 -- These two run with the rights of the owner, because nobody else may write to the table. So each one first
 -- asks whether the caller looks after the student. The app calls the functions of the same name in `public`.
@@ -81,14 +81,16 @@ create policy "teachers and parents read" on public.grades for select to authent
 -- CP002 is a code of our own, which the app turns into words: the student does not take the class any more.
 
 create function private.save_grade(
-  p_student_id       uuid,
-  p_course_id        uuid,
-  p_grade            numeric,      -- null = not entered now
-  p_percent_complete smallint,     -- null = not entered now
-  p_missing_work     smallint,     -- null = not entered now
-  p_save_id          uuid          -- one for each press of Save. Retry sends the same one
+  p_student_id uuid,
+  p_course_id  uuid,
+  p_changes    jsonb,    -- keys are column names of grades. Not there = not touched, and null = emptied
+  p_save_id    uuid      -- one for each press of Save. Retry sends the same one
 ) returns void
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_grade            constant numeric  := p_changes ->> 'grade';
+  v_percent_complete constant smallint := p_changes ->> 'percent_complete';
+  v_missing_work     constant smallint := p_changes ->> 'missing_work';
 begin
   if not private.can_manage_student(p_student_id) then
     raise exception 'Only this student''s teacher or an admin can enter a grade.' using errcode = '42501';
@@ -100,20 +102,30 @@ begin
     return;
   end if;
 
-  -- Locked, so that an admin cannot take the student out in the same moment.
-  perform from public.course_students where student_id = p_student_id and course_id = p_course_id for share;
+  -- Locked, so that two people who save the same class of the same student take turns, and an admin cannot take
+  -- the student out in the same moment.
+  perform from public.course_students where student_id = p_student_id and course_id = p_course_id for update;
   if not found then
     raise exception 'This student does not take this school class any more.' using errcode = 'CP002';
   end if;
 
-  insert into public.grades as g (student_id, course_id, day, grade, percent_complete, missing_work, recorded_by)
-  values (p_student_id, p_course_id, private.school_today(), p_grade, p_percent_complete, p_missing_work, auth.uid())
-  on conflict (student_id, course_id, day) do update set
-    grade            = coalesce(excluded.grade, g.grade),
-    percent_complete = coalesce(excluded.percent_complete, g.percent_complete),
-    missing_work     = coalesce(excluded.missing_work, g.missing_work),
-    recorded_by      = excluded.recorded_by,
-    updated_at       = now();
+  if p_changes = '{}' or p_changes - '{grade, percent_complete, missing_work}'::text[] <> '{}' then
+    raise exception 'Only the grade, what is complete and the missing work can be saved.' using errcode = '22023';
+  end if;
+
+  -- Not as one "insert ... on conflict": that would refuse an emptied number, because it first looks at the
+  -- changes alone, as if they were the whole grade.
+  update public.grades set
+    grade            = case when p_changes ? 'grade'            then v_grade            else grade            end,
+    percent_complete = case when p_changes ? 'percent_complete' then v_percent_complete else percent_complete end,
+    missing_work     = case when p_changes ? 'missing_work'     then v_missing_work     else missing_work     end,
+    recorded_by      = auth.uid(),
+    updated_at       = now()
+  where student_id = p_student_id and course_id = p_course_id and day = private.school_today();
+  if not found then
+    insert into public.grades (student_id, course_id, grade, percent_complete, missing_work, recorded_by)
+    values (p_student_id, p_course_id, v_grade, v_percent_complete, v_missing_work, auth.uid());
+  end if;
 end;
 $$;
 
@@ -133,12 +145,9 @@ begin
 end;
 $$;
 
-create function public.save_grade(
-  p_student_id uuid, p_course_id uuid, p_grade numeric, p_percent_complete smallint, p_missing_work smallint,
-  p_save_id uuid
-) returns void
+create function public.save_grade(p_student_id uuid, p_course_id uuid, p_changes jsonb, p_save_id uuid) returns void
 language sql security invoker set search_path = '' as $$
-  select private.save_grade(p_student_id, p_course_id, p_grade, p_percent_complete, p_missing_work, p_save_id);
+  select private.save_grade(p_student_id, p_course_id, p_changes, p_save_id);
 $$;
 
 create function public.delete_grade(p_student_id uuid, p_grade_id uuid) returns void
@@ -182,17 +191,17 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 
 revoke execute on function
-  private.save_grade(uuid, uuid, numeric, smallint, smallint, uuid),
+  private.save_grade(uuid, uuid, jsonb, uuid),
   private.delete_grade(uuid, uuid),
-  public.save_grade(uuid, uuid, numeric, smallint, smallint, uuid),
+  public.save_grade(uuid, uuid, jsonb, uuid),
   public.delete_grade(uuid, uuid),
   private.low_grades(),
   public.low_grades()
 from public, anon, authenticated;
 grant execute on function
-  private.save_grade(uuid, uuid, numeric, smallint, smallint, uuid),
+  private.save_grade(uuid, uuid, jsonb, uuid),
   private.delete_grade(uuid, uuid),
-  public.save_grade(uuid, uuid, numeric, smallint, smallint, uuid),
+  public.save_grade(uuid, uuid, jsonb, uuid),
   public.delete_grade(uuid, uuid),
   private.low_grades(),
   public.low_grades()

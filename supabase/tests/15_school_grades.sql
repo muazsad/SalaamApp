@@ -2,7 +2,7 @@
 -- who hears about a grade under 70.
 begin;
 \ir helpers.psql
-select plan(99);
+select plan(108);
 
 -- Yusuf and Maryam (class A) take math, and Yusuf takes English too. Dawud (class B) takes math and art.
 select pg_temp.be_owner();
@@ -41,11 +41,12 @@ $$;
 create function pg_temp.grade_id(student text, course text, on_day date default private.school_today()) returns uuid language sql security definer as $$
   select id from public.grades where student_id = pg_temp.id(student) and course_id = pg_temp.id(course) and day = on_day;
 $$;
--- Saves, as whoever is signed in, and says how it went.
-create function pg_temp.save(press text, student text, course text, grade numeric, percent integer default null, missing integer default null)
-returns text language sql as $$
-  select pg_temp.try(format('select public.save_grade(%L, %L, %L, %L, %L, %L)',
-    pg_temp.id(student), pg_temp.id(course), grade, percent, missing, pg_temp.id(press)));
+-- Saves, as whoever is signed in, and says how it went. Only the numbers that are named are sent.
+create function pg_temp.change(press text, student text, course text, changes jsonb) returns text language sql as $$
+  select pg_temp.try(format('select public.save_grade(%L, %L, %L, %L)', pg_temp.id(student), pg_temp.id(course), changes, pg_temp.id(press)));
+$$;
+create function pg_temp.save(press text, student text, course text, grade numeric) returns text language sql as $$
+  select pg_temp.change(press, student, course, jsonb_build_object('grade', grade));
 $$;
 create function pg_temp.remove(student text, grade uuid) returns text language sql as $$
   select pg_temp.try(format('select public.delete_grade(%L, %L)', pg_temp.id(student), grade));
@@ -115,8 +116,15 @@ select is((select recorded_by from public.grades where id = pg_temp.grade_id('yu
 select is(pg_temp.save('second', 'yusuf', 'math', 85), 'fine', 'saving again on the same day corrects it');
 select is(pg_temp.kept('yusuf', 'math'), '85.0 - -', 'instead of adding another');
 select is((select count(*) from public.grades where student_id = pg_temp.id('yusuf') and course_id = pg_temp.id('math')), 2::bigint, 'so there is one for each day');
-select is(pg_temp.save('third', 'yusuf', 'math', null, 24, 0), 'fine', 'the other numbers can follow later');
-select is(pg_temp.kept('yusuf', 'math'), '85.0 24 0', 'and a number left out stays as it was. Zero missing work is a number');
+select is(pg_temp.change('third', 'yusuf', 'math', '{"percent_complete": 24, "missing_work": 0}'), 'fine', 'the other numbers can follow later');
+select is(pg_temp.kept('yusuf', 'math'), '85.0 24 0', 'and a number that was not touched stays as it was. Zero missing work is a number');
+select is(pg_temp.change('mistake', 'yusuf', 'math', '{"missing_work": 12}'), 'fine', 'a number in the wrong box');
+select is(pg_temp.change('emptied', 'yusuf', 'math', '{"missing_work": null}'), 'fine', 'can be taken out again');
+select is(pg_temp.kept('yusuf', 'math'), '85.0 24 -', 'and only that one goes');
+select is(pg_temp.change('e1', 'yusuf', 'math', '{"grade": null, "percent_complete": null}'), '23514', 'refused: emptying the last numbers, because that is what deleting is for');
+select is(pg_temp.change('e2', 'yusuf', 'math', '{"grade": null, "missing_work": 3}'), 'fine', 'one can be emptied and another filled at once');
+select is(pg_temp.kept('yusuf', 'math'), '- 24 3', 'as long as one is left');
+select is(pg_temp.change('e3', 'yusuf', 'math', '{"grade": 85, "missing_work": 0}'), 'fine', 'and back');
 select pg_temp.be_owner();
 update public.grades set updated_at = now() - interval '1 hour' where id = pg_temp.grade_id('yusuf', 'math');
 select pg_temp.sign_in('admin');
@@ -128,11 +136,13 @@ select pg_temp.sign_in('teacher_a');
 -- What cannot be right
 select is(pg_temp.save('w1', 'maryam', 'math', 100.1), '23514', 'refused: more than 100');
 select is(pg_temp.save('w2', 'maryam', 'math', -1), '23514', 'refused: less than 0');
-select is(pg_temp.save('w3', 'maryam', 'math', 'NaN'), '23514', 'refused: something that is no number');
-select is(pg_temp.save('w4', 'maryam', 'math', null, 101), '23514', 'refused: more than all of it complete');
-select is(pg_temp.save('w5', 'maryam', 'math', null, null, -1), '23514', 'refused: less than no missing work');
-select is(pg_temp.save('w6', 'maryam', 'math', null), '23514', 'refused: nothing at all');
-select is(pg_temp.try(format('select public.save_grade(%L, %L, 80, null, null, null)', pg_temp.id('maryam'), pg_temp.id('math'))), '23502', 'refused: a save without a number of its own');
+select is(pg_temp.change('w3', 'maryam', 'math', '{"grade": "NaN"}'), '23514', 'refused: something that is no number');
+select is(pg_temp.change('w4', 'maryam', 'math', '{"percent_complete": 101}'), '23514', 'refused: more than all of it complete');
+select is(pg_temp.change('w5', 'maryam', 'math', '{"missing_work": -1}'), '23514', 'refused: less than no missing work');
+select is(pg_temp.change('w6', 'maryam', 'math', '{"grade": null}'), '23514', 'refused: a grade without a number');
+select is(pg_temp.change('w10', 'maryam', 'math', '{}'), '22023', 'refused: nothing at all');
+select is(pg_temp.change('w11', 'maryam', 'math', '{"grade": 80, "day": "2020-01-01"}'), '22023', 'refused: a day of one''s own');
+select is(pg_temp.try(format('select public.save_grade(%L, %L, %L, null)', pg_temp.id('maryam'), pg_temp.id('math'), '{"grade": 80}')), '23502', 'refused: a save without a number of its own');
 select is(pg_temp.save('w7', 'maryam', 'english', 80), 'CP002', 'refused: a school class that the student does not take');
 select is(pg_temp.save('w8', 'maryam', 'no such class', 80), 'CP002', 'refused: one that does not exist');
 select is(pg_temp.save('w9', 'nobody', 'math', 80), '42501', 'refused: a student who does not exist');
@@ -159,7 +169,7 @@ grant all on remembered to authenticated;
 select is(pg_temp.save('one', 'yusuf', 'english', 80), 'fine', 'one person enters a grade');
 insert into remembered values (pg_temp.grade_id('yusuf', 'english'));
 select pg_temp.sign_in('admin');
-select is(pg_temp.save('other', 'yusuf', 'english', null, 40), 'fine', 'the other only what is complete');
+select is(pg_temp.change('other', 'yusuf', 'english', '{"percent_complete": 40}'), 'fine', 'the other only what is complete');
 select is(pg_temp.kept('yusuf', 'english'), '80.0 40 -', 'which does not take the grade away');
 select is(pg_temp.save('last', 'yusuf', 'english', 60), 'fine', 'another grade');
 select is(pg_temp.kept('yusuf', 'english'), '60.0 40 -', 'replaces the first: the last save wins');

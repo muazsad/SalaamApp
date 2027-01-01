@@ -461,7 +461,7 @@ isOneToOne: false
 { Args: { "p_token": string }; Returns: undefined
                            },
 "save_grade":
-{ Args: { "p_course_id": string,"p_grade": number,"p_missing_work": number,"p_percent_complete": number,"p_save_id": string,"p_student_id": string }; Returns: undefined
+{ Args: { "p_changes": Json,"p_course_id": string,"p_save_id": string,"p_student_id": string }; Returns: undefined
                            },
 "save_recitation":
 { Args: { "p_day": string,"p_kind": Database["public"]['Enums']["recitation_kind"],"p_mistakes": number,"p_next"?: Json,"p_note"?: string,"p_portion": Json,"p_result": Database["public"]['Enums']["recitation_result"],"p_save_id"?: string,"p_slot": number,"p_student_id": string }; Returns: string
