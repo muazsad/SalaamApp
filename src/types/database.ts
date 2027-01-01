@@ -113,14 +113,14 @@ isOneToOne: false
                   ]
                 },"earlier_days": {
                   Row: {
-                    "days": (number)[] | null,"student_id": string,"until": string
+                    "days": (number)[] | null,"is_first": boolean,"student_id": string,"until": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "days"?: (number)[] | null,"student_id": string,"until": string
+                    "days"?: (number)[] | null,"is_first"?: boolean,"student_id": string,"until": string
                   }
                   Update: {
-                    "days"?: (number)[] | null,"student_id"?: string,"until"?: string
+                    "days"?: (number)[] | null,"is_first"?: boolean,"student_id"?: string,"until"?: string
                   }
                   Relationships: [
                     {
