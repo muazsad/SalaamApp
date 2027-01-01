@@ -1,0 +1,2 @@
+--------- beginning of main
+01-01 07:10:35.743   561   561 E DeviceConfig: Parsing int failed for location_mode
