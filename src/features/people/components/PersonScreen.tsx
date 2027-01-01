@@ -176,7 +176,7 @@ function DetailsForm({ person, people, onEdited, onSaving, onClose, onSaved }: F
         withPhone={person.staff === null || person.child_ids.length > 0 || person.phone !== null}
       />
       {person.email !== null && details !== null && details.email !== person.email && (
-        <AppText>From now on they sign in with the new email. A phone that is signed in with the old one is signed out within an hour.</AppText>
+        <AppText>From now on they sign in with the new email. A phone that is signed in with the old one is signed out.</AppText>
       )}
       <SaveArea
         label="Save the changes"

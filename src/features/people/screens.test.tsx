@@ -783,6 +783,33 @@ test('the school can start at another time', async () => {
   await waitFor(() => expect(server.saveSettings).toHaveBeenCalledWith({ starts_at: '08:15:00' }));
 });
 
+test('a page under Manage loads the school once', async () => {
+  school = SMALL;
+  await open('/staff/manage/students');
+  await find(/^Yusuf Example/);
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(server.getEveryone).toHaveBeenCalledTimes(1);
+});
+
+test('what was loading during a save does not come back over it', async () => {
+  school = SMALL;
+  await open('/staff/manage/students');
+  await find(/^Yusuf Example/);
+  let arrives = () => {};
+  server.getEveryone.mockImplementationOnce(() => new Promise((resolve) => (arrives = () => resolve(SMALL))));
+  await tap(/^Yusuf Example/);
+  await waitFor(() => expect(server.getEveryone).toHaveBeenCalledTimes(2)); // the school again, slowly
+  await type('Name of the student', 'Yusuf Changed');
+  await tap('Save');
+  await waitFor(() => expect(server.changeStudent).toHaveBeenCalledTimes(1));
+  await act(async () => arrives()); // what was true before the save
+  await find('Saved'); // which waits for the school as it is now
+  await tap('Back');
+  await find(/^Yusuf Changed/);
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(screen.queryByText('Yusuf Example')).toBeNull();
+});
+
 test('a load that fails offers to try again, and what is gone says so', async () => {
   server.getEveryone.mockRejectedValueOnce(NO_CONNECTION).mockRejectedValueOnce(NO_CONNECTION);
   await open('/staff/manage/people/nobody');

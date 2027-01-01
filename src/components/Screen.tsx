@@ -2,6 +2,7 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { useOneScroll } from '@/components/useStacked';
 import { colors, spacing } from '@/theme';
 
@@ -20,15 +21,18 @@ export function Screen({ children, onRefresh, refreshing = false, aboveTabs = fa
   const oneScroll = useOneScroll();
   return (
     <SafeAreaView style={styles.screen} edges={aboveTabs ? ['top', 'left', 'right'] : undefined}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        {children}
-        {oneScroll && footer}
-      </ScrollView>
-      {Boolean(footer) && !oneScroll && <View style={styles.footer}>{footer}</View>}
+      <AboveKeyboard>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+          {children}
+          {oneScroll && footer}
+        </ScrollView>
+        {Boolean(footer) && !oneScroll && <View style={styles.footer}>{footer}</View>}
+      </AboveKeyboard>
     </SafeAreaView>
   );
 }
