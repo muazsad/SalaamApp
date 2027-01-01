@@ -35,7 +35,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Mushaf | Every student may use a different print from a different publisher. Nothing may depend on one publisher's page layout. |
 | What is recorded | Sabaq: how many lines. Sabaq para: how many pages and which ones. Dhor: which juz and how much of it. The teacher can also count mistakes, but never has to. |
 | What parents see | The result and the teacher's note. Never the number of mistakes. |
-| Messages | One message a day with the day's record, and an alert when a student is absent. Admins hear when a parent reports an absence, and that parent when it is decided. The reason is never in a message. Past days are in the app. No signature. |
+| Messages | One message a day with the day's record, and an alert when a student is absent. Admins hear when a parent reports an absence, and that parent when it is decided. Parents hear when there is a new announcement for them. The reason of an absence is never in a message, and neither is the text of an announcement. Past days are in the app. No signature. |
 | Internet | The classroom Wi-Fi is reliable, so there is no offline mode. |
 | School | Salaam Institute only. The app will not serve other schools. |
 | Database | A new, empty one. Nothing is copied from the website. |
@@ -49,7 +49,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Daily summary | One screen for admins: today's problems, and which classes still have attendance or lessons to enter. Section 16. |
 | Fuller attendance | Schedules, such as Quran only, for students who come on fewer days or start later. The time a late student arrived, and how often someone was late. Section 17. |
 | Reporting an absence | A parent reports it in the app, with a reason. An admin decides whether it is excused. Section 18. |
-| Announcements | An admin writes to all parents, or to those of chosen classes. Parents read it in the app. Section 19. |
+| Announcements | An admin writes to all parents, or to those of chosen classes. Parents get a message that there is one, and read it in the app. Section 19. |
 
 ### Assumed until someone confirms
 
@@ -420,12 +420,30 @@ Body    Monday 4 January. If you have a question, please contact the school.
 - When the report is taken back, a message that has not gone out goes with it.
 - A tap opens the child's daily record, where the reports are. When the absence is over, it opens on its last day.
 
+### Announcements
+
+Section 19 is about the announcements themselves. **The message never holds the text,** not even the first words, because it can be read on a locked phone, and an admin may have written why somebody is away. It only says that there is one.
+
+```
+Title   New announcement
+Body    Open the app to read it.
+```
+
+- It goes to every parent who can read that announcement in the app: those with a child who is at the school now, in one of its classes, or in any class when it is for everyone. A parent of several children gets one message, not one for each child. Announcements that are due at the same moment are one message too: "2 new announcements".
+- It goes out two minutes after the announcement is posted, so that an admin can undo a slip.
+- **Right before it goes out, the sender asks the database once more** whom it is still for. A parent who cannot read the announcement any more, or has read it already, gets nothing. Neither does anyone when it is more than two weeks old, because then it is not new in the app either.
+- **A correction of the text sends nothing again.** When it is corrected before the message goes out, that one message opens the corrected text.
+- **When it is corrected to other classes,** the parents who can read it only since then get a message, again after two minutes. Nobody gets a second one, and those who cannot read it any more get none if theirs has not gone out yet.
+- **When it is deleted,** every message that has not gone out goes with it. One that is on a phone already cannot be taken back. It says nothing about what was in it, and a tap opens the app, where the announcement is gone.
+- An admin who is a parent is not told about what they posted themselves.
+- A tap opens the daily record, where the new announcement is on top.
+
 ### How delivery works
 
-The database rules in Appendix A already queue absence alerts and stop duplicates. Migration 0017 does the same for reported absences. `send-messages` runs every minute and does three things:
+The database rules in Appendix A already queue absence alerts and stop duplicates. Migration 0017 does the same for reported absences, and 0018 for announcements. `send-messages` runs every minute and does three things:
 
 1. **Queue the daily record.** On a school day, once the school's local time has reached the message time, write one message per child and parent. Skip students with nothing recorded, and wait until a student's records have not changed for 15 minutes, so a teacher who is still typing at 5:00 pm does not send half a day. The unique rule on `messages` makes this safe to repeat.
-2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification, and their `absence_report` messages into another, because they open different screens. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
+2. **Send what is due.** Take messages with `claim_due_messages()`. Send to every phone the parent has, at most 100 per request to Expo's push service. Combine an admin's `absence_review` messages into one notification, and their `absence_report` messages into another, because they open different screens. Combine a parent's `announcement` messages into one as well. Mark `sent_at` once Expo accepts it, even if `send_after` was changed meanwhile. If the parent has no phone registered, set `last_error` to `no_phone` and leave it unsent.
 3. **Clean up.** Check tickets older than 15 minutes. If Expo answers `DeviceNotRegistered`, delete that phone. If none of a parent's phones got the message, set `last_error` to `not_delivered`, so that staff see "Not reached, please call".
 
 Ask for notification permission after the first sign-in, with one sentence on why. If the answer is no, the app still works and the account screen says that messages are off.
@@ -544,7 +562,7 @@ Three points that are easy to undo by accident:
 
 - **Mistakes have their own table.** Row rules in Postgres hide whole rows, not columns. If `mistakes` moved into `recitations`, every parent's phone could read it, even with nothing on screen.
 - **Recitations are saved through `save_recitation` and deleted through `delete_recitation`.** The first writes the record, the mistakes, attendance and what is next in one step, with the caller's own rights. The second deletes the record and puts what is next back.
-- **Absence alerts are queued by a database trigger,** so they always match what was saved. So are the messages about reported absences.
+- **Absence alerts are queued by a database trigger,** so they always match what was saved. So are the messages about reported absences and about announcements.
 
 Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless at this size.
 
@@ -714,6 +732,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - School grades: everything under "Who may do what" in section 14, also for someone who asks the database without the app.
 - Early warnings: each warning on the day before it is due and on the day itself, with a break, a day off and a booked test in between. Nobody but an active admin gets an answer.
 - Reported absences: a notice for every active admin but the one who reported it, and one for the reporting parent about the decision that stands. None holds the reason. Sending a report or a decision twice adds none.
+- Announcements: one message for every parent who can read it in the app, and for nobody else, however many children they have. None holds the text. Posting it twice, correcting it or a lost answer adds none. A parent who is unlinked, or whose child changes class or leaves, gets none that has not gone out yet.
 
 **Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The right day on a phone whose own date is wrong. The daily message on the day the clocks change.
 
@@ -1014,6 +1033,7 @@ Without schedules, both screens are as before.
 
 - Manage has a page "Announcements", with the latest on top. An admin adds one, changes one and deletes one. It is plain text of at most 1,000 letters, for everyone or for chosen classes. Who it is for has to be chosen each time, so that nothing goes to everyone by mistake.
 - It is there as soon as it is saved. A correction shows the new text, and does not make it new again for whoever has read it.
+- Parents get a message that there is a new one two minutes after it is posted (section 5). Deleting it within that time means that nobody hears of it.
 
 ### A parent
 
@@ -1024,7 +1044,11 @@ Without schedules, both screens are as before.
 
 ### Choices that are not Muaz's yet
 
-- Nothing goes out: no message on the phone, no text and no email. Parents see an announcement when they open the app.
+- The message only says that there is a new announcement. It could show the text, but then whoever picks up the phone can read it.
+- It goes out at any hour, also at night. A phone's own settings can keep it quiet.
+- A correction never sends a second message, also when it changes a date. Then it is safer to delete the announcement and to write a new one.
+- A parent who is added later, or whose child moves to another class, sees the announcements in the app and gets no message about those that were there before.
+- Nothing goes out as a text or an email.
 - It cannot be written ahead for a later day.
 - Teachers do not see announcements, unless they have a child at the school. Then they get what other parents get.
 - An admin does not see who has read one. The database knows it, to show the button once.
@@ -1662,6 +1686,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0016_announcements.sql` is for section 19. Only admins can use the table `announcements`. Parents ask with `my_announcements`, which gives an admin who is a parent no more than any other parent, and `read_announcement` notes what they have read.
 
 `0017_report_notices.sql` is for the messages about reported absences in section 5. A trigger on `absence_reports` queues them in `messages`, under two new kinds: `absence_report` for the admins, and `absence_decision` for the parent. They belong to a report and not to a day, so they have a `report_id` and no `day`, and go when the report goes. There is one of each kind for each person and report. A new decision is written over the old one and is sent again. It also replaces `report_absence` and `decide_absence`, which now refuse a broken report in their own words: the database's own error repeated the reason, and wrote it to its log.
+
+`0018_announcement_notices.sql` is for the messages about announcements in section 5. A trigger on `announcements` queues them in `messages`, under the new kind `announcement`. They belong to an announcement, and not to a student or a day, so they have an `announcement_id` and neither a `student_id` nor a `day`, and go when the announcement goes. There is one for each person and announcement. `announcements_to_send` tells the sender which of the messages it has picked up should still go out. Nobody can read these messages in the app, also not an admin, because they would show who has read what.
 
 ---
 

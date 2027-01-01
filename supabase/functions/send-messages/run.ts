@@ -6,7 +6,7 @@ import type { SupabaseContext } from '@supabase/server';
 import type { Database, Tables } from '../../../src/types/database.ts';
 import { dayText, schoolClock, schoolToday, weekday } from '../_shared/dates.ts';
 import { describeDay } from '../_shared/describe.ts';
-import { dayOfDecision, isDailyRecordDue, isQuiet, isTooLate, type MessageData, NO_PHONE, NOT_DELIVERED, reportNotice, reviewNotice } from '../_shared/messages.ts';
+import { announcementNotice, dayOfDecision, isDailyRecordDue, isQuiet, isTooLate, type MessageData, NO_PHONE, NOT_DELIVERED, reportNotice, reviewNotice } from '../_shared/messages.ts';
 import { SURAH_NAMES } from '../_shared/surah-names.ts';
 import { GONE, isPhone, MOST_IN_ONE_REQUEST, type PushMessage, type PushService } from './push.ts';
 
@@ -77,7 +77,7 @@ export async function queueDailyRecords({ server, now }: Run): Promise<number> {
 
 // 2. Send what is due -------------------------------------------------------------
 
-/** What one person gets at once. For an admin, that is every absence that was marked, in one, and every one that was reported, in another. */
+/** What one person gets at once. For an admin, that is every absence that was marked, in one, and every one that was reported, in another. For a parent, every new announcement is in one. */
 type Notice = { profile_id: string; ids: number[]; urgent: boolean; title: string; body: string; data: MessageData };
 
 export async function sendDue(run: Run): Promise<number> {
@@ -99,7 +99,10 @@ export async function sendDue(run: Run): Promise<number> {
   const isAdmin = new Set(admins.map(({ profile_id }) => profile_id));
   const today = schoolToday(settings.time_zone, now);
   const [late, inTime] = split(claimed, (message) => isTooLate(message, today));
-  const [theirs, notTheirs] = split(inTime, (message) => (isForAdmins(message) ? isAdmin.has(message.profile_id) : isParent.has(link(message))));
+  const toSend = await announcementsToSend(server, claimed);
+  const [theirs, notTheirs] = split(inTime, (message) =>
+    isForAdmins(message) ? isAdmin.has(message.profile_id) : message.student_id === null ? toSend.has(message.id) : isParent.has(link(message)),
+  );
   await neverSend(server, late, 'too_late');
   await neverSend(server, notTheirs, 'not_theirs');
 
@@ -153,6 +156,18 @@ async function claimAll(server: Server): Promise<Message[]> {
 
 const isForAdmins = ({ kind }: Message) => kind === 'absence_review' || kind === 'absence_report';
 
+/**
+ * Which messages about an announcement should still go out. The database knows who can read one, and who has. Someone may
+ * have read it, moved to another class or been unlinked since the message was queued, and the announcement may be gone.
+ */
+async function announcementsToSend(server: Server, messages: readonly Message[]): Promise<Set<number>> {
+  const found = new Set<number>();
+  await inParts(messages.filter(({ kind }) => kind === 'announcement').map(({ id }) => id), async (ids) => {
+    for (const id of must(await server.rpc('announcements_to_send', { p_ids: ids })) ?? []) found.add(id);
+  });
+  return found;
+}
+
 /** The last day of each report that a message to a parent is about. Nothing else of a report is read here, above all not the reason. */
 async function lastDays(server: Server, messages: readonly Message[]): Promise<Map<string, string>> {
   const found = new Map<string, string>();
@@ -164,26 +179,24 @@ async function lastDays(server: Server, messages: readonly Message[]): Promise<M
 }
 
 function toNotices(messages: readonly Message[], names: ReadonlyMap<string, string>, today: string, lastDay: ReadonlyMap<string, string>): Notice[] {
-  const [forAdmins, toParents] = split(messages, isForAdmins);
-  const inOne = (kind: Message['kind'], words: typeof reviewNotice, open: 'attendance' | 'reports'): Notice[] =>
-    [...groupBy(forAdmins.filter((message) => message.kind === kind), ({ profile_id }) => profile_id)].map(([profile_id, ofAdmin]) => ({
+  const inOne = (kind: Message['kind'], words: typeof reviewNotice, open: 'attendance' | 'reports' | 'announcements'): Notice[] =>
+    [...groupBy(messages.filter((message) => message.kind === kind), ({ profile_id }) => profile_id)].map(([profile_id, ofPerson]) => ({
       profile_id,
-      ids: ofAdmin.map(({ id }) => id),
-      urgent: true,
-      ...words(ofAdmin.map(({ student_id }) => names.get(student_id) ?? '')),
-      data: { message: ofAdmin[0].id, open },
+      ids: ofPerson.map(({ id }) => id),
+      urgent: kind !== 'announcement',
+      ...words(ofPerson.map(({ student_id }) => names.get(student_id ?? '') ?? '')),
+      data: { message: ofPerson[0].id, open },
     }));
   return [
     ...inOne('absence_review', reviewNotice, 'attendance'),
     ...inOne('absence_report', reportNotice, 'reports'),
-    ...toParents.map(({ id, profile_id, student_id, day, report_id, kind, title, body }) => ({
-      profile_id,
-      ids: [id],
-      urgent: kind !== 'daily_record',
-      title,
-      body,
-      data: { message: id, open: 'day' as const, child: student_id, day: day ?? dayOfDecision(lastDay.get(report_id ?? '') ?? today, today) },
-    })),
+    ...inOne('announcement', (each) => announcementNotice(each.length), 'announcements'),
+    ...messages.flatMap((message): Notice[] => {
+      const { id, profile_id, student_id, day, report_id, kind, title, body } = message;
+      if (student_id === null || isForAdmins(message)) return [];
+      const data = { message: id, open: 'day' as const, child: student_id, day: day ?? dayOfDecision(lastDay.get(report_id ?? '') ?? today, today) };
+      return [{ profile_id, ids: [id], urgent: kind !== 'daily_record', title, body, data }];
+    }),
   ];
 }
 
@@ -202,7 +215,7 @@ async function markSent(server: Server, ids: readonly number[]): Promise<void> {
 type Ticket = { id: string; token: string; profile_id: string; message_id: number };
 
 /**
- * A message can be gone by now, because a parent took the report back or an admin was first. The database then refuses
+ * A message can be gone by now, because a parent took the report back, an admin was first or an announcement was deleted. The database then refuses
  * all the tickets of the request, and nobody would hear that one of the others was not delivered. So they are saved one
  * by one. Nothing is thrown, because the messages did go out.
  */
@@ -216,8 +229,9 @@ async function saveTickets(server: Server, tickets: readonly Ticket[]): Promise<
 }
 const MESSAGE_GONE = '23503'; // foreign_key_violation
 
+/** As in markSent, attempts is 0 when the message was made new again since. Then it is not this one's to put aside. */
 const neverSend = (server: Server, messages: readonly Message[], why: string) =>
-  inParts(messages.map(({ id }) => id), async (ids) => must(await server.from('messages').update({ send_after: 'infinity', last_error: why }).in('id', ids)));
+  inParts(messages.map(({ id }) => id), async (ids) => must(await server.from('messages').update({ send_after: 'infinity', last_error: why }).in('id', ids).gt('attempts', 0)));
 
 // 3. Clean up -----------------------------------------------------------------------
 
@@ -281,7 +295,7 @@ async function inParts<T>(ids: readonly T[], use: (some: T[]) => Promise<unknown
   for (let n = 0; n < ids.length; n += 100) await use(ids.slice(n, n + 100));
 }
 
-const link = ({ profile_id, student_id }: { profile_id: string; student_id: string }) => `${profile_id} ${student_id}`;
+const link = ({ profile_id, student_id }: { profile_id: string; student_id: string | null }) => `${profile_id} ${student_id}`;
 
 function groupBy<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T[]> {
   const groups = new Map<K, T[]>();

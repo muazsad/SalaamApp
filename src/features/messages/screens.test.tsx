@@ -5,6 +5,7 @@ import '../../../jest.app';
 import { Linking } from 'react-native';
 
 import * as reports from '@/features/absences/api';
+import * as announcements from '@/features/announcements/api';
 import * as auth from '@/features/auth/api';
 import type { Me } from '@/features/auth/rules';
 import * as children from '@/features/children/api';
@@ -17,6 +18,7 @@ import * as api from './api';
 import type { Permission, Phone } from './phone';
 
 jest.mock('@/features/absences/api');
+jest.mock('@/features/announcements/api');
 jest.mock('@/features/auth/api');
 jest.mock('@/features/children/api');
 jest.mock('@/features/grades/api');
@@ -90,13 +92,14 @@ beforeEach(() => {
   });
   jest.mocked(children.getWeek).mockResolvedValue({ lessons: [], attendance: [] });
   jest.mocked(children.getNext).mockResolvedValue([]);
+  jest.mocked(announcements.getAnnouncements).mockResolvedValue([]);
 });
 afterEach(() => jest.useRealTimers());
 
 test('a parent is asked once after signing in, and saying yes puts the phone on the list', async () => {
   await open(PARENT);
   await sees(QUESTION);
-  await sees("The app can tell you when your child is absent and what the school decides about an absence you report, and send you each day's record.");
+  await sees("The app can tell you when your child is absent, what the school decides about an absence you report and when there is an announcement, and send you each day's record.");
   expect(phone.ask).not.toHaveBeenCalled(); // the phone's own question comes after ours
   await press('Turn on messages');
   await waitFor(() => expect(onServer).toEqual([ADDRESS]));
@@ -331,6 +334,24 @@ describe('tapping a message', () => {
     await lands('/staff/summary');
     await sees('Reported by parents');
     await sees(/Fever\. Waiting for your answer/);
+  });
+
+  test('about an announcement brings a parent to the daily record, where it is on top', async () => {
+    jest.mocked(announcements.getAnnouncements).mockResolvedValue([{ id: 'trip', text: 'The library on Thursday', classes: null, posted_on: '2027-01-07', is_new: true }]);
+    await open({ ...TEACHER, isParent: true });
+    await sees("Today's class");
+    await act(async () => tap({ open: 'announcements', message: 1 }));
+    await lands('/parent/record');
+    await sees('The library on Thursday');
+  });
+
+  test('about an announcement that was deleted since shows an ordinary daily record', async () => {
+    await open(PARENT);
+    await press('Account');
+    await act(async () => tap({ open: 'announcements', message: 1 }));
+    await lands('/parent/record');
+    await sees('Safiya Example');
+    expect(screen.queryByText(/^From the school/)).toBeNull();
   });
 
   test('that makes no sense opens nothing', async () => {

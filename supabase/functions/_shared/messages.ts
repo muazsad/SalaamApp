@@ -1,7 +1,7 @@
 // The rules of messages, from section 5 of docs/SPEC.md. The app and the Edge Functions both load
 // this file, so it imports nothing.
 
-export type MessageKind = 'daily_record' | 'absence_review' | 'absence' | 'absence_correction' | 'absence_report' | 'absence_decision';
+export type MessageKind = 'daily_record' | 'absence_review' | 'absence' | 'absence_correction' | 'absence_report' | 'absence_decision' | 'announcement';
 
 /** Lets a teacher who is still typing at the message time finish first. */
 export const QUIET_MINUTES = 15;
@@ -22,7 +22,7 @@ export const isQuiet = (records: readonly { updated_at: string }[], now: Date): 
 
 /**
  * An absence is only news on the day itself. "Yusuf is absent today" is not true the day after. What is about a
- * report has no day, and stays true for as long as it is in the queue.
+ * report or an announcement has no day, and stays true for as long as it is in the queue.
  */
 export const isTooLate = ({ kind, day }: { kind: MessageKind; day: string | null }, today: string): boolean =>
   kind !== 'daily_record' && day !== null && day !== today;
@@ -50,11 +50,17 @@ export function reportNotice(students: readonly string[]): { title: string; body
   return { title: `${students.length} absences reported`, body: `${listed(students)}. Open the app to see the days and to answer.` };
 }
 
+/** One notice for a parent, however many announcements are new. It never says what is in them. */
+export function announcementNotice(how_many: number): { title: string; body: string } {
+  if (how_many === 1) return { title: 'New announcement', body: 'Open the app to read it.' };
+  return { title: `${how_many} new announcements`, body: 'Open the app to read them.' };
+}
+
 /** The day on which the daily record opens for a parent whose report was decided: today, or its last day when it is over. */
 export const dayOfDecision = (last_day: string, today: string): string => (last_day < today ? last_day : today);
 
 /** Travels with a message, and says what a tap on it opens. It holds no names. */
-export type MessageData = { message: number } & ({ open: 'day'; child: string; day: string } | { open: 'attendance' } | { open: 'reports' });
+export type MessageData = { message: number } & ({ open: 'day'; child: string; day: string } | { open: 'attendance' } | { open: 'reports' } | { open: 'announcements' });
 
 // How the alert to parents went -------------------------------------------------
 

@@ -283,17 +283,23 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "after_correction": boolean,"attempts": number,"body": string,"day": string | null,"id": number,"kind": Database["public"]['Enums']["message_kind"],"last_error": string | null,"profile_id": string,"report_id": string | null,"send_after": string,"sent_at": string | null,"student_id": string,"title": string
+                    "after_correction": boolean,"announcement_id": string | null,"attempts": number,"body": string,"day": string | null,"id": number,"kind": Database["public"]['Enums']["message_kind"],"last_error": string | null,"profile_id": string,"report_id": string | null,"send_after": string,"sent_at": string | null,"student_id": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "after_correction"?: boolean,"attempts"?: number,"body": string,"day"?: string | null,"id"?: never,"kind": Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id": string,"report_id"?: string | null,"send_after"?: string,"sent_at"?: string | null,"student_id": string,"title": string
+                    "after_correction"?: boolean,"announcement_id"?: string | null,"attempts"?: number,"body": string,"day"?: string | null,"id"?: never,"kind": Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id": string,"report_id"?: string | null,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string | null,"title": string
                   }
                   Update: {
-                    "after_correction"?: boolean,"attempts"?: number,"body"?: string,"day"?: string | null,"id"?: never,"kind"?: Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id"?: string,"report_id"?: string | null,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string,"title"?: string
+                    "after_correction"?: boolean,"announcement_id"?: string | null,"attempts"?: number,"body"?: string,"day"?: string | null,"id"?: never,"kind"?: Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id"?: string,"report_id"?: string | null,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string | null,"title"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "messages_announcement_id_fkey"
+      columns: ["announcement_id"]
+isOneToOne: false
+      referencedRelation: "announcements"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "messages_profile_id_fkey"
       columns: ["profile_id"]
 isOneToOne: false
@@ -573,9 +579,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "claim_due_messages":
+            "announcements_to_send":
+{ Args: { "p_ids": (number)[] }; Returns: number[]
+                           },
+"claim_due_messages":
 { Args: { "p_limit"?: number }; Returns: {
               "after_correction": boolean,
+"announcement_id": string | null,
 "attempts": number,
 "body": string,
 "day": string | null,
@@ -586,7 +596,7 @@ isOneToOne: false
 "report_id": string | null,
 "send_after": string,
 "sent_at": string | null,
-"student_id": string,
+"student_id": string | null,
 "title": string
             }[]
                           SetofOptions: {
@@ -657,7 +667,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attendance_status": "present"|"late"|"absent"|"excused","message_kind": "daily_record"|"absence_review"|"absence"|"absence_correction"|"absence_report"|"absence_decision","recitation_kind": "sabaq"|"sabaq_para"|"dhor"|"juz_test","recitation_result": "good"|"mistakes"|"fail","report_status": "waiting"|"excused"|"not_excused"
+            "attendance_status": "present"|"late"|"absent"|"excused","message_kind": "daily_record"|"absence_review"|"absence"|"absence_correction"|"absence_report"|"absence_decision"|"announcement","recitation_kind": "sabaq"|"sabaq_para"|"dhor"|"juz_test","recitation_result": "good"|"mistakes"|"fail","report_status": "waiting"|"excused"|"not_excused"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -773,7 +783,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attendance_status": ["present", "late", "absent", "excused"],"message_kind": ["daily_record", "absence_review", "absence", "absence_correction", "absence_report", "absence_decision"],"recitation_kind": ["sabaq", "sabaq_para", "dhor", "juz_test"],"recitation_result": ["good", "mistakes", "fail"],"report_status": ["waiting", "excused", "not_excused"]
+            "attendance_status": ["present", "late", "absent", "excused"],"message_kind": ["daily_record", "absence_review", "absence", "absence_correction", "absence_report", "absence_decision", "announcement"],"recitation_kind": ["sabaq", "sabaq_para", "dhor", "juz_test"],"recitation_result": ["good", "mistakes", "fail"],"report_status": ["waiting", "excused", "not_excused"]
           }
         }
 } as const
