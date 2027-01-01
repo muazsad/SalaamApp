@@ -29,15 +29,14 @@ import { StudentRow } from './StudentRow';
 const TODAY = "Today's class";
 const LOAD_FAILED = 'Could not load the class. Check the connection and try again.';
 
-/** The staff home: who still needs a lesson today. */
-export function ClassScreen() {
+/** The staff home: who still needs a lesson today. It opens on the first class, or on the one that is named. */
+export function ClassScreen({ opensOn = null }: { opensOn?: string | null }) {
   return (
     <WithSchool aboveTabs title={TODAY} after={<AccountButton />}>
-      {({ school, today }) => (school.classes.length === 0 ? <NoClass /> : <ClassList school={school} today={today} />)}
+      {({ school, today }) => (school.classes.length === 0 ? <NoClass /> : <ClassList school={school} today={today} opensOn={opensOn} />)}
     </WithSchool>
   );
 }
-
 
 function NoClass() {
   return (
@@ -48,10 +47,10 @@ function NoClass() {
   );
 }
 
-function ClassList({ school, today }: SchoolProps) {
+function ClassList({ school, today, opensOn }: SchoolProps & { opensOn: string | null }) {
   const router = useRouter();
   const [chosenDay, setChosenDay] = useState<Day | null>(null); // null follows today, also past midnight
-  const [chosenClass, setChosenClass] = useState<string | null>(null);
+  const [chosenClass, setChosenClass] = useState(opensOn);
   const [choosingDay, setChoosingDay] = useState(false);
   const [search, setSearch] = useState('');
   const { refreshing, refresh } = usePullToRefresh();

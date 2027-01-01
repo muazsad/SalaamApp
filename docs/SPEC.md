@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -46,6 +46,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | When a juz was last heard | The app works it out from what was recorded. It never asks. Until something is recorded, it shows "Not heard". |
 | School grades | Entered like a lesson: one student, one school class after the other, never a table of all students. Old grades are kept. A grade under 70 is pointed out to admins only. Section 14. |
 | Early warnings | No new sabaq for 7 school days, a finished juz not heard for more than 21, and several Fails in a row. School breaks do not count. For admins only. Section 15. |
+| Daily summary | One screen for admins: today's problems, and which classes still have attendance or lessons to enter. Section 16. |
 
 ### Assumed until someone confirms
 
@@ -77,7 +78,7 @@ Build with these. The last column shows what changes if one is wrong.
 | See school grades | Own children | Own class | Everyone |
 | Enter school grades, and correct today's | No | Own class | Everyone |
 | See which grades are under 70, as an alert | No | No | Yes |
-| See early warnings | No | No | Yes |
+| See early warnings, and the daily summary | No | No | Yes |
 | Add students, parents, teachers, classes and school classes | No | No | Yes |
 | Change school settings and school breaks | No | No | Yes |
 
@@ -257,7 +258,7 @@ Turn every row into a test. They were produced by running this logic.
 
 ```
 Sign in
-├─ Staff view    Record · Students · Manage (admins only)
+├─ Staff view    Record · Students · Summary (admins only) · Manage (admins only)
 ├─ Parent view   Daily record · Progress · Grades
 └─ Account       opened from the header in either view
 ```
@@ -309,13 +310,17 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 
 ### Students, and the student page
 
-- A searchable list. Admins see all classes, and above the list the early warnings (section 15) and whose grades are under 70 (section 14).
+- A searchable list. Admins see all classes.
 - **School grades:** the student's school classes, each with the last grade. Section 14.
 - **Set-up:** lines per page, publisher, current juz, finished juz, forwards or backwards. A new student has no set-up yet, so ask for it first.
 - **History:** a week at a time, laid out like the record book, with the week's total sabaq lines.
 - **Juz:** 30 squares showing finished, current and not yet. Tapping a finished one shows when it was finished and last heard.
 - **Juz tests:** results, and any booked test.
 - **Pace and estimated finish** (section 3).
+
+### Summary (admins)
+
+Today's problems on one screen. Section 16.
 
 ### Manage (admins)
 
@@ -719,7 +724,7 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 |---|---|---|
 | 1 | School grades | Section 14. |
 | 2 | Early warnings | Section 15. |
-| 3 | Admin's daily summary | Today's problems, and which teachers still have lessons or attendance to enter. |
+| 3 | Admin's daily summary | Section 16. |
 | 4 | Fuller attendance | Arrival times, tardy counts, and separate schedules such as *Full time* and *Quran only*. Until then, make these two separate classes. |
 | 5 | Parents reporting an absence | From the app, or by text once SMS works. An admin approves it. |
 | 6 | Announcements | To everyone or to chosen classes. |
@@ -781,7 +786,7 @@ A third tab, "Grades", for the chosen child: each school class with the last gra
 
 ### Grades under 70
 
-- An admin sees them at the top of Students: each student whose last grade in a school class is under 70, with the class and the grade. Tapping one opens the student page. It goes away with a grade of 70 or more, when the student no longer takes the class, or when the student leaves the school.
+- An admin sees them in the daily summary (section 16): each student whose last grade in a school class is under 70, with the class and the grade. Tapping one opens the student page. It goes away with a grade of 70 or more, when the student no longer takes the class, or when the student leaves the school.
 - It is for admins only. Teachers and parents see the grade itself like any other, with no mark, no colour and no word about the limit. The database answers the question "who is under 70" only for an active admin.
 - Five students show at first, and "Show all" opens the rest.
 - The limit stands in one place, the function `low_grades`. Only the title over the list, "Grades under 70", names it as well.
@@ -841,7 +846,7 @@ The app shows an admin which students are falling behind, before it becomes a pr
 
 ### Where they show
 
-- At the top of Students, for admins only: each student with a warning, and what it is about. One row for each student, however many warnings there are. Students without a new sabaq or with Fails in a row come first. A tap opens the student page.
+- In the daily summary (section 16), for admins only: each student with a warning, and what it is about. One row for each student, however many warnings there are. Students without a new sabaq or with Fails in a row come first. A tap opens the student page.
 - A warning goes away by itself, with the next sabaq, the next time the juz is heard, or the next result that is not Fail.
 - Teachers and parents see nothing about it. The database answers only an active admin.
 - Five students show at first, and "Show all" opens the rest.
@@ -855,6 +860,30 @@ Each is the simplest one. Nothing else is built on them.
 - For admins only, like the grades under 70. The website also texted parents about the first two.
 - Breaks do not show to parents, and the days of a break can still be tapped in the daily record.
 - Left out from the website: half days, days with another start time, and days off for only some students.
+
+---
+
+## 16. The admin's daily summary
+
+A tab "Summary" for admins. It answers two questions: what is wrong today, and who still has something to enter. It is the same screen all day, and it follows what teachers save within a minute. From top to bottom:
+
+1. **Still to enter.** One row for each class that is not done, with its teachers, whether attendance is still to be taken, and which students have no lesson yet. A tap opens that class under Record. When every class is done, it says so.
+2. **Not here today.** Who is absent or excused, how telling the parents went, and the button to correct it. The same as under Students.
+3. **Early warnings** (section 15).
+4. **Grades under 70** (section 14).
+
+- A part with nothing in it does not show.
+- **Attendance is still to be taken** as long as one student of the class has none for today.
+- **No lesson yet** means that nothing was recorded for the student today. One part is enough, because a teacher may hear only the sabaq on a day. Students who are absent or excused do not count, and neither do students without a set-up, because nothing can be recorded for them.
+- On a day without school it says "No school today", with the name of the break, and nobody has anything to enter. The other parts still show.
+- The early warnings and the grades under 70 are here, and not above the list of students, so that the list stays near.
+- Teachers and parents have no such tab, and the database does not answer them.
+
+### Choices that are not Muaz's yet
+
+- The summary is a screen in the app. The website sent it as a text at 3:00 pm.
+- It is about today only. An earlier day is under Record.
+- It does not say how late a teacher is, and keeps no list of it.
 
 ---
 
@@ -1470,6 +1499,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - `school_breaks` holds the breaks. Everyone who is signed in may read them, and only admins change them.
 - `early_warnings` says which students have a warning, one row for each, and answers only an admin.
 
+`0011_daily_summary.sql` is for section 16. `class_progress` says for each class what is still to be entered today, and answers only an admin.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1547,6 +1578,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | The app goes by the server's clock, and nothing can be recorded for a day to come (migration 0007). | On a phone with the wrong date, today's absences were saved for another day, and nobody was told. |
 | The database notes who recorded a lesson and who marked attendance (migration 0008). | Without the app, a teacher could put a note to parents under another teacher's name. |
 | Added section 15, early warnings and school breaks. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
+| Added section 16, the admin's daily summary. The early warnings and the grades under 70 are there. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 

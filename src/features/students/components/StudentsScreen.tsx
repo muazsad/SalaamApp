@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
@@ -11,15 +10,13 @@ import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { AccountButton } from '@/features/auth/components/AccountButton';
-import { useIsAdmin } from '@/features/auth/hooks';
-import { LowGrades } from '@/features/grades/components/LowGrades';
 import { NameRow } from '@/features/recitations/components/StudentRow';
-import { awayText, isAway, matches } from '@/features/recitations/lesson';
-import { EarlyWarnings } from '@/features/warnings/components/EarlyWarnings';
+import { matches } from '@/features/recitations/lesson';
 import { colors, spacing } from '@/theme';
 
 import { usePullToRefresh, useStudents } from '../hooks';
-import type { ListedStudent, SchoolClass } from '../types';
+import type { ListedStudent } from '../types';
+import { NotHere } from './NotHere';
 import { type SchoolProps, WithSchool } from './WithSchool';
 
 const TITLE = 'Students';
@@ -36,7 +33,6 @@ export function StudentsScreen() {
 function StudentList({ school, today }: SchoolProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
-  const isAdmin = useIsAdmin();
   const students = useStudents(school, today);
   const { refreshing, refresh } = usePullToRefresh();
   const open = (studentId: string) => router.push({ pathname: '/staff/students/[studentId]', params: { studentId } });
@@ -61,8 +57,6 @@ function StudentList({ school, today }: SchoolProps) {
             onOpen={open}
             onCorrect={(classId) => router.push({ pathname: '/staff/attendance', params: { classId } })}
           />
-          {isAdmin && <EarlyWarnings students={all} onOpen={open} />}
-          {isAdmin && <LowGrades students={all} onOpen={open} />}
           <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
           {all.length > 0 && found.length === 0 && <EmptyState title={`Nobody here is called "${search.trim()}".`} />}
           {classes.map(({ id, name, everyone }) => (
@@ -77,42 +71,6 @@ function StudentList({ school, today }: SchoolProps) {
         </>
       )}
     </Screen>
-  );
-}
-
-type NotHereProps = {
-  students: ListedStudent[];
-  classes: SchoolClass[];
-  onOpen: (studentId: string) => void;
-  onCorrect: (classId: string) => void;
-};
-
-/**
- * Who is absent or excused today, and how telling the parents went. At the top, because it may say to
- * call. A message about an absence leads an admin here, so this is also where it can be corrected.
- */
-function NotHere({ students, classes, onOpen, onCorrect }: NotHereProps) {
-  const away = students.filter(isAway);
-  if (away.length === 0) return null;
-  const ofClasses = classes.filter(({ id }) => away.some(({ class_id }) => class_id === id));
-  const nameOf = (classId: string) => classes.find(({ id }) => id === classId)?.name;
-  return (
-    <View style={styles.section}>
-      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-        Not here today
-      </AppText>
-      {away.map((student) => (
-        <NameRow
-          key={student.id}
-          name={student.full_name}
-          line={classes.length > 1 ? `${awayText(student)} (${nameOf(student.class_id)})` : awayText(student)}
-          onPress={() => onOpen(student.id)}
-        />
-      ))}
-      {ofClasses.map(({ id, name }) => (
-        <Button key={id} kind="plain" label={classes.length > 1 ? `Correct attendance, ${name}` : 'Correct attendance'} onPress={() => onCorrect(id)} />
-      ))}
-    </View>
   );
 }
 

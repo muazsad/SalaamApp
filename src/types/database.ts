@@ -455,6 +455,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"class_progress":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "class": string,"class_id": string,"no_attendance": number,"no_lesson": (string)[],"teachers": (string)[]
+            }[]
+                           },
 "delete_grade":
 { Args: { "p_grade_id": string,"p_student_id": string }; Returns: undefined
                            },
