@@ -7,9 +7,11 @@ import { mondayOf, sundayOf } from '@/features/children/days';
 import * as lessons from '@/features/recitations/api';
 import { paceStarts } from '@/features/recitations/pace';
 import * as students from '@/features/students/api';
+import { NotYourStudent } from '@/features/recitations/problems';
 import type { SetupToSave } from '@/features/students/setup';
 import { getToday } from '@/features/summary/api';
 import { getWarnings } from '@/features/warnings/api';
+import type { Setup } from '@/features/students/types';
 import { now } from '@/lib/clock';
 import { addDays, schoolToday, weekday } from '@/lib/dates';
 import { newId } from '@/lib/newId';
@@ -27,8 +29,10 @@ const HAROON = student(13); // no new sabaq for 8 school days
 const NEW_YORK = 'America/New_York';
 const today = schoolToday(NEW_YORK);
 const LAST_WEEK = addDays(today, -7);
+const NEW_SETUP: Setup = { lines_per_page: 16, print_name: 'Made-up print', current_juz: 3, surah_order: 'backward' };
 const SETUP: SetupToSave = {
-  setup: { lines_per_page: 16, print_name: 'Made-up print', current_juz: 3, surah_order: 'backward' },
+  setup: NEW_SETUP,
+  changes: NEW_SETUP,
   finished: [30, 1],
   notFinished: [],
 };
@@ -124,6 +128,9 @@ test.each([
   await expect(attendance.saveAttendance(today, { assumedPresent: [], marked: [{ id, status: 'absent' }] })).rejects.toMatchObject(refused);
   await expect(students.saveSetup(id, today, SETUP)).rejects.toMatchObject(refused);
   await expect(students.saveSetup(id, today, { ...SETUP, finished: [], notFinished: [1, 2, 30] })).rejects.toMatchObject(refused);
+  for (const changes of [{ current_juz: 9 }, {}]) {
+    await expect(students.saveSetup(id, today, { setup: null, changes, finished: [], notFinished: [1, 2, 30] })).rejects.toBeInstanceOf(NotYourStudent);
+  }
   expect(await look()).toEqual(before);
 });
 
@@ -190,11 +197,15 @@ test('a new student is set up, and the set-up is changed', async () => {
   expect(saved.setup).toEqual(SETUP.setup);
   expect(saved.finished.map(({ juz, finished_on }) => [juz, finished_on]).sort()).toEqual([[1, today], [30, today]].sort());
 
-  const changed = { ...SETUP.setup, lines_per_page: null, print_name: null, current_juz: 4 };
-  await students.saveSetup(AISHA, today, { setup: changed, finished: [3], notFinished: [30] });
+  await students.saveSetup(AISHA, today, { setup: null, changes: { lines_per_page: null, print_name: null }, finished: [3], notFinished: [30] });
+  await students.saveSetup(AISHA, today, { setup: null, changes: { current_juz: 4 }, finished: [], notFinished: [] }); // from a page that is older
   const after = await students.getDetails(AISHA, LAST_WEEK);
-  expect(after.setup).toEqual(changed);
+  expect(after.setup).toEqual({ ...NEW_SETUP, lines_per_page: null, print_name: null, current_juz: 4 });
   expect(after.finished.map(({ juz }) => juz).sort()).toEqual([1, 3]);
+
+  // Someone who still saw a student without a set-up: only what they touched counts.
+  await students.saveSetup(AISHA, today, { setup: { ...NEW_SETUP, surah_order: 'forward', current_juz: 5 }, changes: { current_juz: 5 }, finished: [], notFinished: [] });
+  expect((await students.getDetails(AISHA, LAST_WEEK)).setup).toEqual({ ...NEW_SETUP, lines_per_page: null, print_name: null, current_juz: 5 });
 });
 
 test('a student who has left is no longer in the list, but still on the days before', async () => {

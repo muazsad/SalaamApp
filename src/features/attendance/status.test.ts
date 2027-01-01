@@ -1,4 +1,4 @@
-import { arrivalText, type AttendanceStatus, attendanceToSave, byComing, hereText, howToMark, isMarked, type Mark, markAfter, type Marks, type RollRow, shownMark, withArrival } from './status';
+import { arrivalText, type AttendanceStatus, attendanceToSave, byComing, hereText, howToMark, isMarked, type Mark, markAfter, type Marks, marksIn, type RollRow, shownMark, withArrival } from './status';
 
 const row = (id: string, status: RollRow['status'] = null, comes: RollRow['comes'] = 'now', starts_at = '08:00:00'): RollRow => ({ id, full_name: id, status, arrived_at: null, comes, starts_at });
 const as = (status: AttendanceStatus, arrived_at: string | null = null): Mark => ({ status, arrived_at });
@@ -25,6 +25,11 @@ describe('a student who is not expected yet, or not today', () => {
     expect(tapped(roll[1], 6)).toEqual(['present', 'late', 'absent', 'excused', null, 'present']);
     expect(isMarked(roll, { b: as('present') })).toBe(true);
     expect(isMarked(roll, { b: null })).toBe(false);
+  });
+
+  test('stays marked after a try that may have arrived', () => {
+    expect(markAfter(roll[1], { b: as('excused') }, null)).toBeNull();
+    expect(markAfter(roll[1], { b: as('excused') }, null, [{ b: as('present') }])).toEqual(as('present'));
   });
 
   test('is not saved as present, unless a teacher says so', () => {
@@ -78,6 +83,25 @@ test('a full round of taps is the same as none', () => {
   expect(isMarked(roll, marks)).toBe(false);
   expect(attendanceToSave(roll, marks)).toEqual({ assumedPresent: ['b'], marked: [] });
   expect(isMarked(roll, { a: as('present') })).toBe(true);
+});
+
+test('an absence that may have arrived is taken back out loud', () => {
+  const roll = [row('a'), row('b', 'present'), row('c')];
+  const tried = [marksIn(attendanceToSave(roll, { a: as('absent'), b: as('absent') }))];
+  const back = { a: as('present'), b: as('present') };
+  expect(attendanceToSave(roll, back, tried)).toEqual({
+    assumedPresent: ['c'],
+    marked: [{ id: 'a', status: 'present' }, { id: 'b', status: 'present' }],
+  });
+  expect(isMarked(roll, back, tried)).toBe(true);
+  // Once the list has loaded again and shows it, nothing is left to send.
+  expect(attendanceToSave([row('a', 'absent')], { a: as('absent') }, tried)).toEqual({ assumedPresent: [], marked: [] });
+});
+
+test('a time that may have arrived is corrected out loud', () => {
+  const late = { ...row('a', 'late'), arrived_at: '08:25:00' };
+  const tried = [marksIn(attendanceToSave([late], { a: as('late', '09:00:00') }))];
+  expect(attendanceToSave([late], { a: as('late', '08:25:00') }, tried).marked).toEqual([{ id: 'a', status: 'late', arrived_at: '08:25:00' }]);
 });
 
 test('late students are here, absent and excused ones are not', () => {

@@ -17,13 +17,14 @@ import { DaySheet } from '@/features/recitations/components/DaySheet';
 import { WithSchool } from '@/features/students/components/WithSchool';
 import { usePullToRefresh } from '@/features/students/hooks';
 import type { SchoolClass } from '@/features/students/types';
+import type { Tried } from '@/lib/changes';
 import type { Day } from '@/lib/dates';
 import { schoolTime } from '@/lib/times';
 import { colors, corners, spacing, touch } from '@/theme';
 
 import { useRoll, useSaveAttendance } from '../hooks';
 import { ArrivalSheet } from './ArrivalSheet';
-import { arrivalText, type AttendanceStatus, attendanceToSave, byComing, hereText, howToMark, isMarked, type Mark, markAfter, type Marks, type RollRow, shownMark, STATUS_WORDS } from '../status';
+import { arrivalText, type AttendanceStatus, attendanceToSave, byComing, hereText, howToMark, isMarked, type Mark, markAfter, type Marks, marksIn, type RollRow, shownMark, STATUS_WORDS } from '../status';
 
 type Props = {
   classId: string;
@@ -58,8 +59,8 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
   const goBack = useGoBack(list);
   const [chosenDay, setChosenDay] = useState(openedOn); // null follows today, also past midnight
   const day = chosenDay ?? today;
-  const [marked, setMarked] = useState<{ day: Day; marks: Marks }>({ day, marks: {} });
-  const marks = marked.day === day ? marked.marks : {}; // what was tapped for one day never counts for another
+  const [marked, setMarked] = useState<{ day: Day; marks: Marks; tried: Tried<Marks> }>({ day, marks: {}, tried: [] });
+  const { marks, tried } = marked.day === day ? marked : { marks: {}, tried: [] }; // what was tapped for one day never counts for another
   const [choosingDay, setChoosingDay] = useState(false);
   const [timing, setTiming] = useState<RollRow | null>(null); // whose arrival is being corrected
   const roll = useRoll(schoolClass.id, day);
@@ -67,26 +68,30 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
   const { refreshing, refresh } = usePullToRefresh();
 
   const students = roll.data ?? [];
-  const edited = isMarked(students, marks);
-  const forget = () => setMarked({ day, marks: {} });
+  const edited = isMarked(students, marks, tried);
+  const forget = () => setMarked({ day, marks: {}, tried: [] });
   const guard = useLeaveGuard({ edited, saving: save.isPending, message: 'The attendance you marked will be lost.', onLeave: forget });
 
-  const toSave = attendanceToSave(students, marks);
+  const toSave = attendanceToSave(students, marks, tried);
   const isSaved = toSave.assumedPresent.length + toSave.marked.length === 0;
-  const send = () =>
+  const notSaved = save.isError && !isSaved; // the list loads again after a failed try, which may show that it arrived
+  const send = () => {
+    setMarked({ day, marks, tried: [...tried, marksIn(toSave)] });
     save.mutate(toSave, {
       onSuccess: () => {
+        setMarked({ day, marks, tried: [] });
         if (day !== today) return; // an earlier day stays open, to go on to the next one
         guard.stop();
         goBack();
       },
     });
+  };
 
   // A student who was tapped here keeps their place until it is saved.
   const { expected, others } = byComing(students, ({ status }) => status !== null);
   const mark = (student: RollRow, as: Mark | null) => {
     save.reset(); // "Not saved" was about what was there before
-    setMarked({ day, marks: { ...marks, [student.id]: as } });
+    setMarked({ day, marks: { ...marks, [student.id]: as }, tried });
   };
   const clock = () => (day === today ? schoolTime(timeZone) : null);
   const row = (student: RollRow) => {
@@ -96,8 +101,8 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
         <StudentStatus
           name={student.full_name}
           status={shown?.status ?? null}
-          next={markAfter(student, marks, null)?.status ?? null}
-          onPress={() => mark(student, markAfter(student, marks, clock()))}
+          next={markAfter(student, marks, null, tried)?.status ?? null}
+          onPress={() => mark(student, markAfter(student, marks, clock(), tried))}
         />
         {shown?.status === 'late' && (
           <TextLink
@@ -117,13 +122,13 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
       footer={
         students.length > 0 && (
           <View style={styles.footer}>
-            {save.isError && (
+            {notSaved && (
               <AppText accessibilityRole="alert" weight="medium">
                 Not saved. Check the connection and try again.
               </AppText>
             )}
             <Button
-              label={save.isPending ? 'Saving' : save.isError ? 'Retry' : isSaved ? 'Saved' : 'Save attendance'}
+              label={save.isPending ? 'Saving' : notSaved ? 'Retry' : isSaved ? 'Saved' : 'Save attendance'}
               disabled={save.isPending || isSaved}
               onPress={send}
             />
@@ -169,7 +174,7 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
           chosen={day}
           onChoose={(chosen) => {
             save.reset();
-            setMarked({ day: chosen, marks: {} });
+            setMarked({ day: chosen, marks: {}, tried: [] });
             setChosenDay(chosen === today ? null : chosen);
             setChoosingDay(false);
           }}

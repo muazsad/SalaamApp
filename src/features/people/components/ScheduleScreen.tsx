@@ -14,11 +14,12 @@ import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
 import { newId } from '@/lib/newId';
 import { clockText, LAST_QUARTER, quartersOf, timeOf } from '@/lib/times';
+import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { addSchedule, changeSchedule, deleteSchedule, saveOnSchedule } from '../api';
 import { changesSince, linksSince, MAX_NAME, missingFromSchedule, tidyName, toggledDay, WEEKDAYS } from '../form';
-import { useDraft, useRemove, useSave } from '../hooks';
+import { useRemove, useSave } from '../hooks';
 import type { Schedule, ScheduleRow } from '../types';
 import { notSaved } from '../wording';
 import { Choices } from './Choices';

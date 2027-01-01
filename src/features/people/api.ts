@@ -7,6 +7,7 @@
 
 import { getUserId } from '@/features/auth/api';
 import type { Day } from '@/lib/dates';
+import { hasSome, type Links } from '@/lib/changes';
 import { callFunction, Refused, rows, supabase } from '@/lib/supabase';
 
 import { LAST_ADMIN } from '../../../supabase/functions/_shared/people';
@@ -92,12 +93,6 @@ function checkChanged({ data, error }: Answer): void {
   if (data?.length === 0) throw new Refused('not_found');
 }
 
-/** An update without any changes would look like one that was refused. */
-const hasSome = (changes: object): boolean => Object.keys(changes).length > 0;
-
-/** Which classes a teacher has, which teachers a class has, which children a parent has, or who takes a school class. */
-export type Links = { add: string[]; remove: string[] };
-
 /**
  * The class first and its teachers after. Saving again repeats both without harm. The name is null when it was
  * not changed.
@@ -165,10 +160,14 @@ export async function saveOnSchedule(id: string, { add, remove }: Links): Promis
   }
 }
 
-/** For someone who was not a teacher yet. */
-export async function makeTeacher(personId: string, staff: StaffRow, classIds: string[]): Promise<void> {
-  check(await supabase.from('staff').upsert({ profile_id: personId, ...staff }));
-  await saveTeachersClasses(personId, { add: classIds, remove: [] });
+/**
+ * For someone who was not a teacher yet when the page was opened. If another admin has made them one since, only
+ * the changes are saved: what was not touched, such as "not an admin", must not undo what that admin chose.
+ */
+export async function makeTeacher(personId: string, staff: StaffRow, changes: Partial<StaffRow>, classes: Links): Promise<void> {
+  const added = await supabase.from('staff').upsert({ profile_id: personId, ...staff }, { ignoreDuplicates: true }).select('profile_id');
+  check(added);
+  await changeStaff(personId, added.data?.length === 0 ? changes : {}, classes);
 }
 
 export async function changeStaff(personId: string, changes: Partial<StaffRow>, classes: Links): Promise<void> {
