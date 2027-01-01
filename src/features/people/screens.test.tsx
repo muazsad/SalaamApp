@@ -26,11 +26,12 @@ const ME: Person = {
 };
 const EMPTY: Everyone = {
   me: 'me',
-  settings: { school_name: 'Made-up School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 },
+  settings: { school_name: 'Made-up School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], starts_at: '08:00:00', daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 },
   classes: [],
   students: [],
   courses: [],
   breaks: [],
+  schedules: [],
   people: [ME],
 };
 let school: Everyone;
@@ -87,7 +88,7 @@ afterEach(() => jest.useRealTimers());
 const SMALL: Everyone = {
   ...EMPTY,
   classes: [{ id: 'a', name: 'Class A' }, { id: 'b', name: 'Class B' }],
-  students: [{ id: 'yusuf', full_name: 'Yusuf Example', class_id: 'a', left_on: null }],
+  students: [{ id: 'yusuf', full_name: 'Yusuf Example', class_id: 'a', schedule_id: null, left_on: null }],
   people: [ME, { id: 'amina', full_name: 'Amina Example', email: 'amina@example.com', phone: null, staff: null, child_ids: ['yusuf'], messages_on: true }],
 };
 
@@ -373,7 +374,7 @@ describe('a page that was opened before someone else saved', () => {
 });
 
 describe('a choice that is taken back after its answer was lost', () => {
-  const SAFIYA = { id: 'safiya', full_name: 'Safiya Example', class_id: 'a', left_on: null };
+  const SAFIYA = { id: 'safiya', full_name: 'Safiya Example', class_id: 'a', schedule_id: null, left_on: null };
   /** The save arrives, and its answer does not. */
   const lost = (arrives: () => void) => async () => {
     arrives();
@@ -578,7 +579,7 @@ test('a class page that was opened before a rename does not undo it', async () =
 test('a school class is added for a whole class at once, and changed for one student', async () => {
   school = {
     ...SMALL,
-    students: [...SMALL.students, { id: 'musa', full_name: 'Musa Example', class_id: 'a', left_on: null }, { id: 'layla', full_name: 'Layla Example', class_id: 'b', left_on: null }, { id: 'gone', full_name: 'Gone Example', class_id: 'a', left_on: '2026-12-01' }],
+    students: [...SMALL.students, { id: 'musa', full_name: 'Musa Example', class_id: 'a', schedule_id: null, left_on: null }, { id: 'layla', full_name: 'Layla Example', class_id: 'b', schedule_id: null, left_on: null }, { id: 'gone', full_name: 'Gone Example', class_id: 'a', schedule_id: null, left_on: '2026-12-01' }],
   };
   await open('/staff/manage');
   await tap('School classes, Math, English and so on');
@@ -634,6 +635,151 @@ test('a school class with a name that is taken is not saved, and one that is gon
   await tap('Leave');
   await open('/staff/manage/school-classes/nothing');
   await sees('This school class is not there any more.');
+});
+
+describe('schedules', () => {
+  const QURAN = { id: 'quran', name: 'Quran only', days: [1, 2, 3, 4], starts_at: '11:00:00' };
+  const TWO = { ...SMALL, students: [...SMALL.students, { id: 'musa', full_name: 'Musa Example', class_id: 'a', schedule_id: null, left_on: null }] };
+
+  beforeEach(() => {
+    // As the database does it: a schedule that is there already is only corrected.
+    server.addSchedule.mockImplementation(async (id, row, corrected = {}) => {
+      const there = school.schedules.find((one) => one.id === id);
+      school = { ...school, schedules: [there ? { ...there, ...corrected } : { id, ...row }] };
+    });
+    server.changeSchedule.mockImplementation(async (id, changes) => {
+      school = { ...school, schedules: school.schedules.map((one) => (one.id === id ? { ...one, ...changes } : one)) };
+    });
+    server.saveOnSchedule.mockImplementation(async (id, { add, remove }) => {
+      for (const one of add) changeStudent(one, { schedule_id: id });
+      for (const one of remove) if (school.students.find((student) => student.id === one)?.schedule_id === id) changeStudent(one, { schedule_id: null });
+    });
+    server.deleteSchedule.mockImplementation(async (id) => {
+      school = { ...school, schedules: [], students: school.students.map((one) => ({ ...one, schedule_id: one.schedule_id === id ? null : one.schedule_id })) };
+    });
+  });
+
+  test('an admin adds one, puts a student on it, and deletes it', async () => {
+    school = TWO;
+    await open('/staff/manage');
+    await tap('Schedules, For students who come on fewer days');
+    await sees(/Everyone else comes on every school day, from 8:00 am\./);
+    await tap('Add a schedule');
+    expect(await find('Enter the name of the schedule')).toBeDisabled();
+    await type('Name of the schedule', ' Quran  only ');
+    expect(await find('Choose the days')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Friday' })).toBeNull(); // no school
+    for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Saturday', 'Saturday', 'Thursday']) await tap(day);
+    for (let quarter = 0; quarter < 12; quarter++) await tap('They start at, one more');
+    await sees('11:00 am');
+    await tap('Choose the students');
+    await tap('Yusuf Example');
+    await tap('Done');
+    await tap('Save the schedule');
+    await tap('Quran only, Monday to Thursday, from 11:00 am. 1 student');
+    expect(server.addSchedule).toHaveBeenCalledWith(expect.any(String), { name: 'Quran only', days: [1, 2, 3, 4], starts_at: '11:00:00' }, {});
+    await tap('Delete the schedule');
+    await tap('Keep the schedule');
+    await tap('Delete the schedule');
+    await tap('Delete');
+    await sees('There are no schedules yet.');
+    expect(school.students[0].schedule_id).toBeNull();
+  });
+
+  test('a correction counts after a save whose answer got lost, and leaves what someone else changed', async () => {
+    school = TWO;
+    await open('/staff/manage/schedules/new');
+    await type('Name of the schedule', 'Quran');
+    await tap('Monday');
+    await tap('Choose the students');
+    await tap('Yusuf Example');
+    await tap('Done');
+    server.saveOnSchedule.mockImplementationOnce(async (id, { add }) => {
+      for (const one of add) changeStudent(one, { schedule_id: id });
+      throw NO_CONNECTION;
+    });
+    await tap('Save the schedule');
+    await sees(NOT_SAVED);
+    school = { ...school, schedules: [{ ...school.schedules[0], starts_at: '11:00:00' }] }; // on another phone
+    await type('Name of the schedule', 'Quran only');
+    await tap('Change the students');
+    await tap('Yusuf Example');
+    await tap('Musa Example');
+    await tap('Done');
+    await tap('Save the schedule');
+    await find('Quran only, Monday, from 11:00 am. 1 student');
+    expect(school.students.map(({ schedule_id }) => schedule_id === school.schedules[0].id)).toEqual([false, true]);
+  });
+
+  test('a student added by mistake comes off again after a save whose answer got lost', async () => {
+    school = { ...TWO, schedules: [QURAN] };
+    await open('/staff/manage/schedules/quran');
+    await tap('Choose the students');
+    await tap('Musa Example');
+    await tap('Done');
+    server.saveOnSchedule.mockImplementationOnce(async (id, { add }) => {
+      for (const one of add) changeStudent(one, { schedule_id: id });
+      throw NO_CONNECTION;
+    });
+    await tap('Save the schedule');
+    await sees(NOT_SAVED);
+    await tap('Change the students');
+    await tap('Musa Example');
+    await tap('Done');
+    await tap('Back'); // not without a question
+    await tap('Keep editing');
+    await tap('Save the schedule');
+    await find('Quran only, Monday to Thursday, from 11:00 am. 0 students');
+    expect(server.saveOnSchedule).toHaveBeenLastCalledWith('quran', { add: [], remove: ['musa'] });
+    expect(server.changeSchedule).toHaveBeenLastCalledWith('quran', {});
+  });
+
+  test('changing one sends only the change, says where a student is now, and a name that is taken', async () => {
+    school = { ...TWO, schedules: [QURAN, { id: 'early', name: 'Early', days: [1, 5], starts_at: '07:00:00' }] };
+    changeStudent('musa', { schedule_id: 'early' });
+    await open('/staff/manage/schedules/quran');
+    await tap('Thursday');
+    await tap('Choose the students');
+    await find('Musa Example, Early');
+    await tap('Done');
+    server.changeSchedule.mockRejectedValueOnce(new Refused('name_taken'));
+    await tap('Save the schedule');
+    await sees('There is already a schedule with this name.');
+    await tap('Save the schedule');
+    await find('Quran only, Monday to Wednesday, from 11:00 am. 0 students');
+    expect(server.changeSchedule).toHaveBeenLastCalledWith('quran', { days: [1, 2, 3] });
+    expect(server.saveOnSchedule).toHaveBeenLastCalledWith('quran', { add: [], remove: [] });
+    await find('Early, Monday, from 7:00 am. 1 student');
+    await tap(/^Early/);
+    await find('Friday, Not a school day'); // can still be taken away
+    await open('/staff/manage/schedules/nothing');
+    await sees('This schedule is not there any more.');
+  });
+
+  test('a student can be put on one from their own page, where it shows only once there is one', async () => {
+    school = TWO;
+    await open('/staff/manage/students/yusuf');
+    await find('Class A');
+    expect(screen.queryByText('Schedule')).toBeNull();
+    school = { ...TWO, schedules: [QURAN] };
+    void queryClient.invalidateQueries();
+    await tap('Quran only, Monday to Thursday, from 11:00 am');
+    await tap('Save');
+    await find('Saved');
+    expect(server.changeStudent).toHaveBeenLastCalledWith('yusuf', { schedule_id: 'quran' });
+    await tap('Every school day, From 8:00 am');
+    await tap('Save');
+    await waitFor(() => expect(server.changeStudent).toHaveBeenLastCalledWith('yusuf', { schedule_id: null }));
+  });
+});
+
+test('the school can start at another time', async () => {
+  school = SMALL;
+  server.saveSettings.mockResolvedValue();
+  await open('/staff/manage/school');
+  await tap('The school starts at, one more');
+  await tap('Save the settings');
+  await waitFor(() => expect(server.saveSettings).toHaveBeenCalledWith({ starts_at: '08:15:00' }));
 });
 
 test('a load that fails offers to try again, and what is gone says so', async () => {

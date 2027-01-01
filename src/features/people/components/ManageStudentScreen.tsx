@@ -15,40 +15,42 @@ import { Screen } from '@/components/Screen';
 import { fullDate } from '@/features/children/days';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { newId } from '@/lib/newId';
+import { clockText } from '@/lib/times';
 import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { addStudent, changeStudent, deleteStudent, setLeft } from '../api';
 import { hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
 import { useRefreshEveryone, useRemove, useSave } from '../hooks';
-import type { Everyone, ManagedClass, ManagedStudent, StudentRow } from '../types';
-import { messagesText, notSaved } from '../wording';
+import type { Everyone, ManagedStudent, StudentRow } from '../types';
+import { messagesText, notSaved, scheduleText } from '../wording';
 import { Choices } from './Choices';
 import { SaveArea } from './SaveArea';
 import { LoadProblem, type ManageProps, WithEveryone } from './WithEveryone';
 
 const LIST = '/staff/manage/students';
+const EVERY_DAY = 'every-day'; // no schedule
 
 /** Adds a student, then opens the student's page, where the parents are added. */
 export function NewStudentScreen() {
   return (
     <WithEveryone title="Add a student" back={LIST}>
-      {({ everyone }) => <NewStudent classes={everyone.classes} />}
+      {({ everyone }) => <NewStudent everyone={everyone} />}
     </WithEveryone>
   );
 }
 
-function NewStudent({ classes }: { classes: ManagedClass[] }) {
+function NewStudent({ everyone }: { everyone: Everyone }) {
   const router = useRouter();
   const [id] = useState(newId);
-  const form = useDraft((): Draft => ({ full_name: '', class_id: onlyClass(classes) }));
+  const form = useDraft((): Draft => ({ full_name: '', class_id: onlyClass(everyone.classes), schedule_id: null }));
   const save = useSave(addStudent);
   const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you entered for this student will be lost.', onLeave: () => {} });
   return (
     <Screen>
       <Header title="Add a student" before={<BackButton to={LIST} />} />
       <Card>
-        <StudentFields {...form} classes={classes} />
+        <StudentFields {...form} everyone={everyone} />
         <SaveArea
           label="Add the student"
           lacks={missing(form.draft)}
@@ -56,7 +58,7 @@ function NewStudent({ classes }: { classes: ManagedClass[] }) {
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
           onSave={() =>
-            save.mutate([id, { full_name: tidyName(form.draft.full_name), class_id: form.draft.class_id ?? '' }], {
+            save.mutate([id, { ...form.draft, full_name: tidyName(form.draft.full_name), class_id: form.draft.class_id ?? '' }], {
               onSuccess: () => {
                 guard.stop();
                 router.replace({ pathname: '/staff/manage/students/[studentId]', params: { studentId: id } });
@@ -70,11 +72,13 @@ function NewStudent({ classes }: { classes: ManagedClass[] }) {
   );
 }
 
-type Draft = { full_name: string; class_id: string | null };
+type Draft = Omit<StudentRow, 'class_id'> & { class_id: string | null };
 
 const missing = ({ full_name, class_id }: Draft) => (tidyName(full_name) === '' ? 'Enter a name' : class_id === null ? 'Choose a class' : null);
 
-function StudentFields({ draft, change, classes }: { draft: Draft; change: (changes: Partial<StudentRow>) => void; classes: ManagedClass[] }) {
+type FieldsProps = { draft: Draft; change: (changes: Partial<StudentRow>) => void; everyone: Everyone };
+
+function StudentFields({ draft, change, everyone: { classes, schedules, settings } }: FieldsProps) {
   return (
     <>
       <Field label="Name of the student" value={draft.full_name} onChangeText={(full_name) => change({ full_name })} maxLength={MAX_NAME} autoCorrect={false} />
@@ -86,6 +90,18 @@ function StudentFields({ draft, change, classes }: { draft: Draft; change: (chan
           onPress={(class_id) => change({ class_id })}
         />
       </FormPart>
+      {schedules.length > 0 && (
+        <FormPart title="Schedule">
+          <Choices
+            choices={[
+              { id: EVERY_DAY, label: 'Every school day', caption: `From ${clockText(settings.starts_at)}` },
+              ...schedules.map((one) => ({ id: one.id, label: one.name, caption: scheduleText(one, settings.school_days) })),
+            ]}
+            chosen={[draft.schedule_id ?? EVERY_DAY]}
+            onPress={(id) => change({ schedule_id: id === EVERY_DAY ? null : id })}
+          />
+        </FormPart>
+      )}
     </>
   );
 }
@@ -108,19 +124,19 @@ export function ManageStudentScreen({ studentId }: { studentId: string }) {
   );
 }
 
+const asSaved = ({ full_name, class_id, schedule_id }: ManagedStudent): StudentRow => ({ full_name, class_id, schedule_id });
+
 function StudentPage({ student, everyone, today }: ManageProps & { student: ManagedStudent }) {
   const goBack = useGoBack(LIST);
   const { refreshing, onRefresh } = useRefreshEveryone();
   const save = useSave(changeStudent);
   const left = useSave(setLeft);
   const remove = useRemove(deleteStudent);
-  const form = useDraft((): StudentRow => ({ full_name: student.full_name, class_id: student.class_id }), {
-    tidy: (typed) => ({ ...typed, full_name: tidyName(typed.full_name) }),
-  });
+  const form = useDraft((): StudentRow => asSaved(student), { tidy: (typed) => ({ ...typed, full_name: tidyName(typed.full_name) }) });
   const [seen, setSeen] = useState(student);
-  if (seen.full_name !== student.full_name || seen.class_id !== student.class_id) {
+  if (seen.full_name !== student.full_name || seen.class_id !== student.class_id || seen.schedule_id !== student.schedule_id) {
     setSeen(student);
-    form.follow({ full_name: student.full_name, class_id: student.class_id });
+    form.follow(asSaved(student));
   }
   // Nothing is left to save when an answer got lost after all: the student loads again, and is what was typed.
   const { edited } = form;
@@ -135,7 +151,7 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
       <Header title={student.full_name} before={<BackButton to={LIST} />} />
       <LoadProblem />
       <Card>
-        <StudentFields {...form} classes={everyone.classes} />
+        <StudentFields {...form} everyone={everyone} />
         <SaveArea
           label={edited ? 'Save' : 'Saved'}
           lacks={missing(form.draft)}

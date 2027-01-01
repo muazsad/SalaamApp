@@ -1,4 +1,4 @@
-import { changedDetails, hasLeft, LAST_QUARTER, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose, startDetails, tidyDetails, missingFromBreak, sortBreaks, startingOn } from './form';
+import { hasLeft, missingFromBreak, missingFromSchedule, missingFromSettings, onlyClass, readDetails, readPhone, phoneText, settingsToSave, sortBreaks, startingOn, startTeaching, teachersToChoose, tidyName, toggled, toggledDay, WEEKDAYS, withAll, zonesToChoose, studentsToChoose, changedDetails, startDetails, tidyDetails } from './form';
 import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
@@ -68,7 +68,7 @@ test('the only class is chosen already', () => {
 });
 
 test('a student who has left can stay linked, but not be chosen anew', () => {
-  const student = (id: string, left_on: string | null): ManagedStudent => ({ id, full_name: id, class_id: 'a', left_on });
+  const student = (id: string, left_on: string | null): ManagedStudent => ({ id, full_name: id, class_id: 'a', schedule_id: null, left_on });
   const students = [student('here', null), student('gone', '2026-12-30'), student('leaving', '2026-12-31')];
   expect(students.map((one) => hasLeft(one, '2026-12-30'))).toEqual([false, true, false]);
   expect(studentsToChoose(students, [], '2026-12-30').map(({ id }) => id)).toEqual(['here', 'leaving']);
@@ -76,16 +76,8 @@ test('a student who has left can stay linked, but not be chosen anew', () => {
 });
 
 describe('school settings', () => {
-  const settings: Settings = { school_name: 'School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 };
+  const settings: Settings = { school_name: 'School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], starts_at: '08:00:00', daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 };
 
-  test('the message time moves by a quarter of an hour', () => {
-    expect(quartersOf('17:00:00')).toBe(68);
-    expect(timeOf(69)).toBe('17:15:00');
-    expect([timeOf(0), timeOf(LAST_QUARTER)]).toEqual(['00:00:00', '23:45:00']);
-    expect(timeOf(quartersOf('17:10:00'))).toBe('17:10:00'); // one that was set some other way
-    expect(timeOf(quartersOf('17:10:00') + 1)).toBe('17:25:00');
-    expect(['00:00:00', '09:05:00', '12:30:00', '17:00:00', '23:45:00'].map(clockText)).toEqual(['12:00 am', '9:05 am', '12:30 pm', '5:00 pm', '11:45 pm']);
-  });
   test('needs a name and at least one school day', () => {
     expect(missingFromSettings(settings)).toBeNull();
     expect(missingFromSettings({ ...settings, school_name: '  ' })).toBe('Enter the name of the school');
@@ -132,4 +124,13 @@ test('breaks that are over come last, the latest first. One that ends today is n
   const ids = ({ coming, over }: ReturnType<typeof sortBreaks>) => [coming.map(({ id }) => id), over.map(({ id }) => id)];
   expect(ids(sortBreaks(breaks, '2026-12-30'))).toEqual([['winter', 'spring'], ['november', 'autumn']]);
   expect(ids(sortBreaks(breaks, '2026-12-31'))).toEqual([['spring'], ['winter', 'november', 'autumn']]);
+});
+
+test('a schedule needs a name and a day', () => {
+  const draft = { name: 'Quran only', days: [1], starts_at: '11:00:00' };
+  expect(missingFromSchedule(draft)).toBeNull();
+  expect(missingFromSchedule({ ...draft, name: ' ' })).toBe('Enter the name of the schedule');
+  expect(missingFromSchedule({ ...draft, days: [] })).toBe('Choose the days');
+  expect(toggledDay([1, 3], 2)).toEqual([1, 2, 3]);
+  expect(toggledDay([1, 3], 3)).toEqual([1]);
 });

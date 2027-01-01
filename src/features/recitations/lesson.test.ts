@@ -28,6 +28,7 @@ const student = (id: string, change: Partial<Student> = {}): Student => ({
   next: [],
   heard: [],
   last_para: null,
+  comes: 'now', starts_at: '08:00:00',
   ...change,
 });
 const all = [record(SABAQ), record(PARA), record(DHOR)];
@@ -94,6 +95,30 @@ describe('the class list', () => {
   test('counts who is here once attendance is taken for everyone', () => {
     expect(hereText(list)).toBe('3 of 5 here');
     expect(hereText([...list, student('New', { attendance: null })])).toBeNull();
+  });
+
+  describe('with students who come at other times', () => {
+    const later = student('Later', { attendance: null, comes: 'later', starts_at: '11:00:00' });
+    const notToday = student('Not today', { attendance: null, comes: 'not_today', recitations: [] });
+    const early = student('Early', { comes: 'later', starts_at: '11:00:00' }); // here already
+
+    test('they stand apart, and the count does not wait for them', () => {
+      const { toDo, others } = classList([student('Half'), later, notToday, early]);
+      expect(toDo.map(({ id }) => id)).toEqual(['Half', 'Early']);
+      expect(others.map(({ title, rows }) => [title, rows.map(({ id }) => id)])).toEqual([
+        ['Coming at 11:00 am', ['Later']],
+        ['No class on this day', ['Not today']],
+      ]);
+      expect(hereText([student('Half'), later, notToday, early])).toBe('2 of 2 here');
+      expect(hereText([later, notToday])).toBeNull();
+      expect(hereText([student('Half'), { ...later, comes: 'now' }])).toBeNull(); // half an hour before they start
+    });
+
+    test('Save does not go on to them, unless they are here', () => {
+      const students = [student('Last', { recitations: all }), later, notToday];
+      expect(afterSave(students, 'Last', partsOf(students[0]), DHOR)).toBeNull();
+      expect(afterSave([...students, early], 'Last', partsOf(students[0]), DHOR)).toEqual({ studentId: 'Early', part: SABAQ });
+    });
   });
 
   test('lessons can be recorded before attendance is taken', () => {

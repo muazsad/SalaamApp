@@ -4,7 +4,7 @@ import { emailInput } from '@/features/auth/rules';
 import { type Day, daysBetween } from '@/lib/dates';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
-import type { BreakRow, Details, ManagedClass, ManagedStudent, Person, SchoolBreak, Settings, Staff } from './types';
+import type { BreakRow, Details, ManagedClass, ManagedStudent, Person, ScheduleRow, SchoolBreak, Settings, Staff } from './types';
 
 export const MAX_NAME = 100;
 
@@ -129,6 +129,17 @@ export const sortBreaks = (breaks: readonly SchoolBreak[], today: Day) => ({
   over: breaks.filter(({ ends_on }) => ends_on < today).reverse(),
 });
 
+// Schedules ---------------------------------------------------------------------
+
+export const toggledDay = (days: readonly number[], day: number): number[] =>
+  days.includes(day) ? days.filter((one) => one !== day) : [...days, day].sort();
+
+/** What is still missing, in the words of the Save button. Null when it can be saved. */
+export function missingFromSchedule({ name, days }: ScheduleRow): string | null {
+  if (tidyName(name) === '') return 'Enter the name of the schedule';
+  return days.length === 0 ? 'Choose the days' : null;
+}
+
 // School settings ---------------------------------------------------------------
 
 /** The zones of the United States. The school is in Massachusetts, so this is more than enough. */
@@ -147,28 +158,6 @@ export const zonesToChoose = (current: string) =>
   TIME_ZONES.some(({ zone }) => zone === current) ? TIME_ZONES : [{ zone: current, name: current.replace(/_/g, ' ') }, ...TIME_ZONES];
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, n) => ({ day: n + 1, name }));
-
-/** The message time goes up and down by a quarter of an hour. */
-const QUARTER = 15;
-export const LAST_QUARTER = (24 * 60) / QUARTER - 1;
-
-/** "17:00:00" is 68 quarters of an hour after midnight. */
-export function quartersOf(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number);
-  return (hours * 60 + minutes) / QUARTER;
-}
-
-export function timeOf(quarters: number): string {
-  const minutes = Math.round(quarters * QUARTER);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}:00`;
-}
-
-/** "5:00 pm" */
-export function clockText(time: string): string {
-  const [hours, minutes] = time.split(':');
-  return `${Number(hours) % 12 || 12}:${minutes} ${Number(hours) < 12 ? 'am' : 'pm'}`;
-}
 
 /** What is still missing, in the words of the Save button. Null when it can be saved. */
 export function missingFromSettings({ school_name, school_days }: Settings): string | null {

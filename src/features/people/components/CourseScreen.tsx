@@ -66,7 +66,7 @@ function CourseForm({ title, opened, everyone, today }: ManageProps & { title: s
       <Header title={title} before={<BackButton to={LIST} />} />
       <Card>
         <Field label="Name of the school class" value={draft.name} onChangeText={(text) => change({ name: text })} maxLength={MAX_NAME} autoCorrect={false} />
-        <TakersField everyone={everyone} today={today} chosen={draft.students} onChange={(students) => change({ students })} />
+        <TakersField title="Students who take it" question="Who takes it?" everyone={everyone} today={today} chosen={draft.students} onChange={(students) => change({ students })} />
         <AppText variant="label" color={colors.quiet}>
           A student who no longer takes it keeps the grades. They show again if the student takes it again.
         </AppText>

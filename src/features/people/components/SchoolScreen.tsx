@@ -7,11 +7,12 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
+import { clockText, LAST_QUARTER, quartersOf, timeOf } from '@/lib/times';
 import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { saveSettings } from '../api';
-import { clockText, LAST_QUARTER, MAX_NAME, missingFromSettings, quartersOf, settingsToSave, timeOf, WEEKDAYS, zonesToChoose } from '../form';
+import { MAX_NAME, missingFromSettings, settingsToSave, toggledDay, WEEKDAYS, zonesToChoose } from '../form';
 import { useSave } from '../hooks';
 import type { Settings } from '../types';
 import { notSaved } from '../wording';
@@ -35,8 +36,6 @@ function SchoolForm({ settings }: { settings: Settings }) {
   const { draft, change } = form;
   const save = useSave(saveSettings);
   const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you changed for the school will be lost.', onLeave: () => {} });
-  const toggleDay = (day: number) =>
-    change({ school_days: draft.school_days.includes(day) ? draft.school_days.filter((one) => one !== day) : [...draft.school_days, day] });
 
   return (
     <Screen>
@@ -47,7 +46,17 @@ function SchoolForm({ settings }: { settings: Settings }) {
           <Choices
             choices={WEEKDAYS.map(({ day, name }) => ({ id: String(day), label: name }))}
             chosen={draft.school_days.map(String)}
-            onPress={(id) => toggleDay(Number(id))}
+            onPress={(day) => change({ school_days: toggledDay(draft.school_days, Number(day)) })}
+          />
+        </FormPart>
+        <FormPart title="Start of the day">
+          <Stepper
+            label="The school starts at"
+            value={quartersOf(draft.starts_at)}
+            say={(quarters) => clockText(timeOf(quarters))}
+            min={0}
+            max={LAST_QUARTER}
+            onChange={(quarters) => quarters !== null && change({ starts_at: timeOf(quarters) })}
           />
         </FormPart>
         <FormPart title="Messages to parents">

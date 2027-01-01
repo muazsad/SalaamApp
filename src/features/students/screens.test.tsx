@@ -50,7 +50,7 @@ beforeEach(async () => {
   jest.useFakeTimers({ now: new Date('2026-12-30T17:00:00Z'), advanceTimers: true });
   jest.clearAllMocks();
   queryClient.clear();
-  roll = NAMES.map((name) => ({ id: name.toLowerCase(), full_name: `${name} Example`, status: null }));
+  roll = NAMES.map((name) => ({ id: name.toLowerCase(), full_name: `${name} Example`, status: null, comes: 'now', starts_at: '08:00:00' }));
   details = { yusuf: KNOWN };
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
@@ -67,8 +67,9 @@ beforeEach(async () => {
     roll.map(({ id, full_name, status }): ListedStudent => ({ id, full_name, class_id: 'class-1', current_juz: details[id]?.setup?.current_juz ?? null, attendance: status, alert: status === 'absent' ? { state: 'told' } : null })),
   );
   jest.mocked(lessons.getClassDay).mockImplementation(async ({ day }) =>
-    roll.map(({ id, full_name, status }): Student => ({
+    roll.map(({ id, full_name, status, comes, starts_at }): Student => ({
       ...{ id, full_name, lines_per_page: null, surah_order: 'forward', finished_juz: [], recitations: [], next: [], heard: [], last_para: null, alert: null },
+      ...{ comes, starts_at },
       current_juz: details[id]?.setup?.current_juz ?? null,
       attendance: day === TODAY ? status : null,
     })),
@@ -110,6 +111,33 @@ test('attendance for ten students takes three taps, and one to three more for ea
       marked: [{ id: 'aisha', status: 'absent' }, { id: 'ibrahim', status: 'late' }],
     },
   ]);
+});
+
+test('a student who comes later stands apart, and is not saved as present', async () => {
+  roll = roll.map((row) => (row.id === 'musa' ? { ...row, comes: 'later', starts_at: '11:00:00' } : row.id === 'yusuf' ? { ...row, comes: 'not_today' } : row));
+  await act(() => queryClient.invalidateQueries());
+  await sees('Coming at 11:00 am (1)');
+  await sees('No class on this day (1)');
+  await tap('Take attendance');
+  await sees(/8 of 8 here/);
+  await tap('Yusuf Example, Not marked'); // came all the same
+  await tap('Musa Example, Not marked');
+  for (const word of ['Present', 'Late', 'Absent', 'Excused']) await tap(`Musa Example, ${word}`);
+  await find('Musa Example, Not marked');
+  await sees(/9 of 9 here/);
+  await tap('Save attendance');
+  await sees('Class 1: 9 of 9 here');
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toEqual({
+    assumedPresent: ['aisha', 'dawud', 'hafsa', 'ibrahim', 'ismail', 'ruqayya', 'sumayya', 'zaynab'],
+    marked: [{ id: 'yusuf', status: 'present' }],
+  });
+  await sees('Coming at 11:00 am (1)');
+  expect(screen.queryByText('No class on this day (1)')).toBeNull();
+
+  roll = roll.map((row) => ({ ...row, comes: 'now' })); // half an hour before they start
+  await act(() => queryClient.invalidateQueries());
+  await tap('Take attendance');
+  await find('Musa Example, Present');
 });
 
 test('attendance can be corrected, and only the change is sent', async () => {

@@ -111,6 +111,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"earlier_days": {
+                  Row: {
+                    "days": (number)[] | null,"is_first": boolean,"student_id": string,"until": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "days"?: (number)[] | null,"is_first"?: boolean,"student_id": string,"until": string
+                  }
+                  Update: {
+                    "days"?: (number)[] | null,"is_first"?: boolean,"student_id"?: string,"until"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "earlier_days_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"finished_juz": {
                   Row: {
                     "finished_on": string,"juz": number,"student_id": string
@@ -341,6 +361,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"schedules": {
+                  Row: {
+                    "days": (number)[],"id": string,"name": string,"starts_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "days": (number)[],"id"?: string,"name": string,"starts_at": string
+                  }
+                  Update: {
+                    "days"?: (number)[],"id"?: string,"name"?: string,"starts_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"school_breaks": {
                   Row: {
                     "ends_on": string,"id": string,"name": string,"starts_on": string
@@ -357,14 +391,14 @@ isOneToOne: false
                   ]
                 },"school_settings": {
                   Row: {
-                    "absence_alert_minutes": number,"daily_message_at": string,"id": boolean,"school_days": (number)[],"school_name": string,"study_days_per_year": number,"time_zone": string
+                    "absence_alert_minutes": number,"daily_message_at": string,"id": boolean,"school_days": (number)[],"school_name": string,"starts_at": string,"study_days_per_year": number,"time_zone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name": string,"study_days_per_year"?: number,"time_zone": string
+                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name": string,"starts_at"?: string,"study_days_per_year"?: number,"time_zone": string
                   }
                   Update: {
-                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name"?: string,"study_days_per_year"?: number,"time_zone"?: string
+                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name"?: string,"starts_at"?: string,"study_days_per_year"?: number,"time_zone"?: string
                   }
                   Relationships: [
                     
@@ -411,14 +445,14 @@ isOneToOne: true
                   ]
                 },"students": {
                   Row: {
-                    "class_id": string,"created_at": string,"full_name": string,"id": string,"left_on": string | null
+                    "class_id": string,"created_at": string,"full_name": string,"id": string,"left_on": string | null,"schedule_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "class_id": string,"created_at"?: string,"full_name": string,"id"?: string,"left_on"?: string | null
+                    "class_id": string,"created_at"?: string,"full_name": string,"id"?: string,"left_on"?: string | null,"schedule_id"?: string | null
                   }
                   Update: {
-                    "class_id"?: string,"created_at"?: string,"full_name"?: string,"id"?: string,"left_on"?: string | null
+                    "class_id"?: string,"created_at"?: string,"full_name"?: string,"id"?: string,"left_on"?: string | null,"schedule_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -426,6 +460,12 @@ isOneToOne: true
       columns: ["class_id"]
 isOneToOne: false
       referencedRelation: "classes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "students_schedule_id_fkey"
+      columns: ["schedule_id"]
+isOneToOne: false
+      referencedRelation: "schedules"
       referencedColumns: ["id"]
     }
                   ]
@@ -512,6 +552,11 @@ isOneToOne: false
                            },
 "server_time":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"who_comes":
+{ Args: { "p_class_id": string,"p_day": string }; Returns: {
+              "comes": string,"starts_at": string,"student_id": string
+            }[]
                            }
           }
           Enums: {

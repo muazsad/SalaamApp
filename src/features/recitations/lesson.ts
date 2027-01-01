@@ -1,5 +1,7 @@
 // The parts of a student's lesson, the order of the class list, and where Save goes next.
 
+import { byComing } from '@/features/attendance/status';
+
 import { hasSecondDhor } from './next';
 import type { AbsenceAlert, Part, Recitation, Student } from './types';
 import { RESULT_WORDS } from './wording';
@@ -37,21 +39,26 @@ export const isNew = ({ current_juz }: Pick<Student, 'current_juz'>) => current_
 /** Whether a tap on the row opens the record form. */
 export const canRecord = (student: Student) => !isAway(student) && !isNew(student);
 
-/** Students who still need something, then the new and the finished ones, then those who are not here. */
+const hasAttendance = ({ attendance }: Student) => attendance !== null;
+
+/** Students who still need something, then the new and the finished ones, those who are not here, and those who are not expected. */
 export function classList(students: readonly Student[]) {
-  const ready = students.filter(canRecord);
+  const { expected, others } = byComing(students, hasAttendance);
+  const ready = expected.filter(canRecord);
   return {
     toDo: ready.filter((student) => partsLeft(student).length > 0),
-    notSetUp: students.filter((student) => !isAway(student) && isNew(student)),
+    notSetUp: expected.filter((student) => !isAway(student) && isNew(student)),
     finished: ready.filter((student) => partsLeft(student).length === 0),
-    away: students.filter(isAway),
+    away: expected.filter(isAway),
+    others,
   };
 }
 
-/** "13 of 15 here", or null until attendance is taken for everyone. */
+/** "13 of 15 here", or null until attendance is taken for everyone who is expected. */
 export function hereText(students: readonly Student[]): string | null {
-  if (students.length === 0 || students.some(({ attendance }) => attendance === null)) return null;
-  return `${students.filter((student) => !isAway(student)).length} of ${students.length} here`;
+  const { expected } = byComing(students, hasAttendance);
+  if (expected.length === 0 || !expected.every(hasAttendance)) return null;
+  return `${expected.filter((student) => !isAway(student)).length} of ${expected.length} here`;
 }
 
 export const SEARCH_FROM = 16; // a search box appears when the class has more than 15 students
@@ -79,7 +86,7 @@ export function afterSave(
   if (part) return { studentId, part };
 
   const others = [...students.slice(at + 1), ...students.slice(0, at)];
-  const next = others.find((student) => canRecord(student) && partsLeft(student).length > 0);
+  const next = others.find((student) => canRecord(student) && (student.comes === 'now' || hasAttendance(student)) && partsLeft(student).length > 0);
   return next ? { studentId: next.id, part: partToOpen(next) } : null;
 }
 

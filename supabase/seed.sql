@@ -8,6 +8,7 @@
 -- parent has something to read. Only Aisha and Noor are new: they have no set-up and no lessons yet.
 -- An admin sees early warnings about a few of them: Haroon has had no new sabaq for 8 school days, Yahya's
 -- last three dhors were Fail, and some students with many finished juz have not recited all of them lately.
+-- Huda and Zakariya in Class 2 are on the schedule Quran only: from Monday to Thursday, starting at 11.
 --
 --   admin@example.com       admin
 --   kareem@example.com      teaches Class 1, and is a parent of Idris in Class 2
@@ -94,6 +95,11 @@ from unnest(array[
   'Idris', 'Safiya', 'Haroon', 'Asma', 'Sulayman', 'Layla', 'Yunus', 'Huda', 'Zakariya', 'Noor',
   'Bilal', 'Maryam', 'Yahya', 'Khadija', 'Umar'
 ]) with ordinality as students (name, n);
+
+insert into public.schedules (id, name, days, starts_at) values
+  ('00000000-0000-4000-8000-000000000401', 'Quran only', '{1,2,3,4}', '11:00');
+update public.students set schedule_id = '00000000-0000-4000-8000-000000000401'
+where id in ('00000000-0000-4000-8000-000000000318', '00000000-0000-4000-8000-000000000319');
 
 -- parent01 has Yusuf (1) and Safiya (12). parent02 is Yusuf's other parent. Kareem has Idris (11).
 -- Hana, who only gets texts, has Aisha (2). parent03 to parent17 have the other children.
@@ -296,6 +302,7 @@ begin
     ayah := one.first_ayah;
     half := one.n;
     for on_day in select back, day from seed_days where back <= 20 order by back desc loop
+      continue when one.n in (18, 19) and extract(isodow from on_day.day) = 6;  -- Quran only
       if (one.n * 7 + on_day.back * 5) % 23 = 0 then
         insert into public.attendance values (who, on_day.day, 'absent', teacher);
         continue;

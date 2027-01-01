@@ -28,7 +28,7 @@ export function ManageScreen() {
   );
 }
 
-function Menu({ everyone: { settings, classes, students, courses, breaks, people } }: { everyone: Everyone }) {
+function Menu({ everyone: { settings, classes, students, courses, breaks, schedules, people } }: { everyone: Everyone }) {
   const router = useRouter();
   const today = useToday(settings.time_zone);
   const here = students.filter((student) => !hasLeft(student, today));
@@ -40,6 +40,7 @@ function Menu({ everyone: { settings, classes, students, courses, breaks, people
     { name: 'Classes', line: count(classes.length, 'class', 'classes'), href: '/staff/manage/classes' },
     { name: 'School classes', line: courses.map(({ name }) => name).join(', ') || 'Math, English and so on', href: '/staff/manage/school-classes' },
     { name: 'School breaks', line: nextBreak ? `${nextBreak.name}, ${breakText(nextBreak, today)}` : 'Holidays, such as spring break', href: '/staff/manage/breaks' },
+    { name: 'Schedules', line: schedules.map(({ name }) => name).join(', ') || 'For students who come on fewer days', href: '/staff/manage/schedules' },
     { name: 'School', line: settings.school_name, href: '/staff/manage/school' },
   ];
   return (

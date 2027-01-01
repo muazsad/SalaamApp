@@ -16,7 +16,7 @@ import { useToday } from '@/lib/useToday';
 import { colors, spacing, touch } from '@/theme';
 
 import { useClassDay } from '../hooks';
-import { classList, matches, SEARCH_FROM } from '../lesson';
+import { canRecord, matches, SEARCH_FROM } from '../lesson';
 import { testText } from '../form';
 import { NameRow } from './StudentRow';
 
@@ -70,8 +70,7 @@ function Students({ classId, day, school }: Props & { school: School }) {
   const students = useClassDay({ classId, day, today, timeZone: school.time_zone });
   const [search, setSearch] = useState('');
   const all = students.data;
-  const { toDo, finished } = classList(all ?? []);
-  const here = (all ?? []).filter((student) => (toDo.includes(student) || finished.includes(student)) && matches(student.full_name, search));
+  const here = (all ?? []).filter((student) => canRecord(student) && matches(student.full_name, search));
 
   return (
     <Screen onRefresh={() => void students.refetch()}>

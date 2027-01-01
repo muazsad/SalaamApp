@@ -1,9 +1,9 @@
 import { Refused } from '@/lib/supabase';
 
 import type { Everyone, ManagedStudent, Person } from './types';
-import { classText, courseText, invitationText, listed, messagesText, notSaved, roleText } from './wording';
+import { classText, courseText, daysText, invitationText, listed, messagesText, notSaved, roleText, scheduleText } from './wording';
 
-const student = (id: string, left_on: string | null = null): ManagedStudent => ({ id, full_name: `${id} Example`, class_id: 'class', left_on });
+const student = (id: string, left_on: string | null = null): ManagedStudent => ({ id, full_name: `${id} Example`, class_id: 'class', schedule_id: null, left_on });
 const person = (changes: Partial<Person>): Person => ({ id: 'p', full_name: 'Kareem Example', email: 'kareem@example.com', phone: null, staff: null, child_ids: [], messages_on: false, ...changes });
 const TEACHER = { display_name: 'Ustadh Kareem', is_admin: false, is_active: true, class_ids: ['class'] };
 
@@ -54,4 +54,17 @@ test('an invitation holds the email to sign in with, and the link once there is 
     'Made-up Quran School uses the ControlPad app.\nGet the app: https://example.com/app\nSign in with this email: amina@example.com\nThere is no password. The app sends a 6-digit code to that email.',
   );
   expect(invitationText({ ...invitation, link: null })).toMatch(/The school will tell you where to get the app\./);
+});
+
+test.each([
+  [[1, 2, 3, 4, 6], 'Monday to Thursday and Saturday'],
+  [[4, 1], 'Monday and Thursday'],
+  [[5, 6], 'Friday and Saturday'],
+  [[1, 2, 4, 5, 6, 7], 'Monday, Tuesday and Thursday to Sunday'],
+  [[7], 'Sunday'],
+])('the days %j are %s', (days, text) => expect(daysText(days)).toBe(text));
+
+test('a schedule is told by its days and its start, without the days on which the school is closed', () => {
+  expect(scheduleText({ days: [1, 2, 3, 5], starts_at: '11:00:00' }, [1, 2, 3, 4])).toBe('Monday to Wednesday, from 11:00 am');
+  expect(scheduleText({ days: [5], starts_at: '08:15:00' }, [1, 2, 3, 4])).toBe('No school day, from 8:15 am');
 });

@@ -127,6 +127,8 @@ export function openSchool({ now = () => new Date() } = {}) {
       surah_order: made.backward ? 'backward' : 'forward',
       finished_juz: made.finished,
       alert: made.alert ?? null,
+      comes: 'now',
+      starts_at: '08:00:00',
     });
     if (made.sabaq) {
       const [surah, ayah] = made.sabaq.from;

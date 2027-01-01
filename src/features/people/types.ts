@@ -17,10 +17,15 @@ export type BreakRow = { name: string; starts_on: Day; ends_on: Day };
 
 export type SchoolBreak = BreakRow & { id: string };
 
-/** What an admin enters about a student. */
-export type StudentRow = { full_name: string; class_id: string };
+/** What an admin enters about a schedule, such as "Quran only". 1 is Monday. It starts at a time such as "11:00:00". */
+export type ScheduleRow = { name: string; days: number[]; starts_at: string };
 
-export type ManagedStudent = { id: string; full_name: string; class_id: string; left_on: Day | null };
+export type Schedule = ScheduleRow & { id: string };
+
+/** What an admin enters about a student. Without a schedule, they come on every school day. */
+export type StudentRow = { full_name: string; class_id: string; schedule_id: string | null };
+
+export type ManagedStudent = StudentRow & { id: string; left_on: Day | null };
 
 /** What the database keeps about someone who works at the school, apart from their classes. */
 export type StaffRow = Omit<Staff, 'class_ids'> & { is_active: boolean };
@@ -39,6 +44,8 @@ export type Settings = {
   time_zone: string;
   /** 1 is Monday. */
   school_days: number[];
+  /** When the school starts, for everyone without a schedule. Such as "08:00:00". */
+  starts_at: string;
   /** Such as "17:00:00". */
   daily_message_at: string;
   absence_alert_minutes: number;
@@ -54,5 +61,6 @@ export type Everyone = {
   courses: Course[];
   /** In the order of the calendar. */
   breaks: SchoolBreak[];
+  schedules: Schedule[];
   people: Person[];
 };
