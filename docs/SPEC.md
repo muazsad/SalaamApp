@@ -574,7 +574,7 @@ supabase/
   functions/
     _shared/              describe.ts (wording), surah-names.ts, dates.ts, messages.ts and people.ts, used by the app as well
     send-messages/  manage-people/  delete-my-account/
-scripts/                  build-quran-index.mjs, create-first-admin.mjs
+scripts/                  build-quran-index.mjs, create-first-admin.mjs, paperwork-pages.mjs
 .maestro/                 the whole-app flows (section 10)
 docs/                     SPEC.md, screens/
 CLAUDE.md
