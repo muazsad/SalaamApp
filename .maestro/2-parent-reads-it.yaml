@@ -37,7 +37,10 @@ name: 2-parent-reads-it
           id: The week before
 - tapOn:
     id: ${YESTERDAY}
-- assertVisible: ${YESTERDAY}
+- assertVisible:
+    text: ${YESTERDAY}
+    below: # an announcement above it can have the same date
+      id: The week before
 - assertVisible:
     id: "Sabaq: An-Nisa 96 to 97. Good"
 - assertVisible: Fluent sabaq today\..*

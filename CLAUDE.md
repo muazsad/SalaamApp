@@ -45,6 +45,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run messages:test`: runs the sender of messages on the running local stack, with the clock moved and a stand-in for Expo's push service. Stop `npm run phone` first, because both use the stand-in's port.
 - `npm run real-build:test`: makes the real iPhone, Android and web builds, and proves that nothing of the test site is in them.
 - `npm run test-site:test`: checks the rules and the nightly reset of the test site on the running local stack, and empties the local database at the end.
+- `npm run app:test`: presses through the app in Chrome with Maestro: the three flows in `.maestro`. It builds the web version and starts the local database again with every day a school day. `npx supabase db reset` brings the usual made-up school back. Never point it at the test site.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
@@ -83,6 +84,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `src/lib/dates.ts` only passes on `supabase/functions/_shared/dates.ts`, so that the app and the sender always agree on what day it is.
 - A phone's own clock can be wrong. For what time or day it is now, use `now()` from `src/lib/clock.ts`, never `new Date()` or `Date.now()`. `getMe` sets it by the server's clock, every minute.
 - Asking for a code must never show whether an email has an account. Keep `sendCodeProblem` in `features/auth/rules.ts` strict, and do not make the screen wait for the server's answer.
+- The flows in `.maestro` find things by the words on the screen (`text`) and by what a screen reader says (`id`, which in a browser is the `accessibilityLabel`). So changing either can break a flow. Change the flow with it, and never make a check looser to get it through.
 - All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
 - When things sit side by side, use `useStacked()` to put them under each other at large text sizes.
 - `com.example.controlpad` in `app.json` is a placeholder. The school chooses the real bundle ID before the first store build (A9 in the spec), because it is permanent after that.
