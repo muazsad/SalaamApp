@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   changed: { borderColor: colors.pen, backgroundColor: colors.penTint },
-  name: { flexShrink: 1 },
+  name: { flexShrink: 1, minWidth: 0, maxWidth: '100%' }, // so that a browser breaks a very long word
   footer: { gap: spacing.s },
   pressed: { opacity: 0.7 },
 });
