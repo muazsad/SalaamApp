@@ -21,6 +21,9 @@ type Props = {
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/** Seven columns leave no room for the largest text, and a number on two lines cannot be read. So it shrinks to fit. */
+const FITS = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
+
 /** A calendar, for a day that may be months away. For the days around today, a DaySheet is quicker. */
 export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: Props) {
   const [month, setMonth] = useState(() => monthOf(chosen ?? opensOn));
@@ -37,7 +40,7 @@ export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: 
         {/* Each day says its own weekday to a screen reader. */}
         <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {WEEKDAYS.map((name) => (
-            <AppText key={name} variant="small" color={colors.quiet} numberOfLines={1} style={styles.weekday}>
+            <AppText key={name} variant="small" color={colors.quiet} {...FITS} style={styles.weekday}>
               {name}
             </AppText>
           ))}
@@ -69,7 +72,7 @@ function DayCell({ day, chosen, disabled, onPress }: CellProps) {
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.day, chosen && styles.chosen, pressed && styles.pressed]}>
-      <AppText variant="control" weight={disabled ? 'regular' : 'semibold'} color={chosen ? colors.paper : disabled ? colors.quiet : colors.thread}>
+      <AppText variant="control" {...FITS} style={styles.number} weight={disabled ? 'regular' : 'semibold'} color={chosen ? colors.paper : disabled ? colors.quiet : colors.thread}>
         {Number(day.slice(8))}
       </AppText>
     </Pressable>
@@ -81,6 +84,7 @@ const styles = StyleSheet.create({
   month: { flex: 1, textAlign: 'center' },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center' },
+  number: { alignSelf: 'stretch', textAlign: 'center' },
   day: { flex: 1, minHeight: touch.target, alignItems: 'center', justifyContent: 'center', borderRadius: touch.target / 2 },
   chosen: { backgroundColor: colors.thread },
   pressed: { opacity: 0.7 },

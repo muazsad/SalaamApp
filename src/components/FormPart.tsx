@@ -16,4 +16,4 @@ export function FormPart({ title, children }: PropsWithChildren<{ title: string 
   );
 }
 
-const styles = StyleSheet.create({ part: { gap: spacing.s } });
+const styles = StyleSheet.create({ part: { gap: spacing.s, paddingTop: spacing.s } });

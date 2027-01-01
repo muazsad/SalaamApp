@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
@@ -207,14 +208,16 @@ function Parents({ student, people }: { student: ManagedStudent; people: Everyon
   return (
     <Section title="Parents">
       {parents.length === 0 && <AppText color={colors.quiet}>Nobody gets messages about this student yet.</AppText>}
-      {parents.map((parent) => (
-        <NameRow
-          key={parent.id}
-          name={parent.full_name}
-          line={messagesText(parent)}
-          onPress={() => router.push({ pathname: '/staff/manage/people/[personId]', params: { personId: parent.id } })}
-        />
-      ))}
+      <View>
+        {parents.map((parent) => (
+          <NameRow
+            key={parent.id}
+            name={parent.full_name}
+            line={messagesText(parent)}
+            onPress={() => router.push({ pathname: '/staff/manage/people/[personId]', params: { personId: parent.id } })}
+          />
+        ))}
+      </View>
       <Button
         kind="plain"
         label="Add a parent"
