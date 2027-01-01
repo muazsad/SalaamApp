@@ -21,9 +21,11 @@ type Props = Range & {
   widePlus?: boolean;
   /** Tapping the number opens the keypad. */
   keypad?: boolean;
+  /** Puts the label right next to the buttons, when something else starts the line. */
+  close?: boolean;
 };
 
-export function Stepper({ label, value, onChange, emptyText = '', say = String, widePlus = false, keypad = false, min, max }: Props) {
+export function Stepper({ label, value, onChange, emptyText = '', say = String, widePlus = false, keypad = false, close = false, min, max }: Props) {
   const stacked = useStacked();
   const [typing, setTyping] = useState(false);
   const shown = value === null ? emptyText : say(value);
@@ -75,7 +77,7 @@ export function Stepper({ label, value, onChange, emptyText = '', say = String, 
   const beside = !stacked && !widePlus; // the label and everything else on one line
   return (
     <View style={beside ? styles.row : styles.stepper}>
-      <AppText variant="control" weight="medium" style={beside && styles.fill}>
+      <AppText variant="control" weight="medium" style={beside && [styles.fill, close && styles.right]}>
         {label}
       </AppText>
       {stacked && valueText}
@@ -126,6 +128,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   together: { flexShrink: 1, gap: 0 },
   fill: { flex: 1 },
+  right: { textAlign: 'right' },
   value: { textAlign: 'center' },
   room: { minWidth: touch.target, flexShrink: 1, paddingHorizontal: spacing.xs },
   typed: { minHeight: touch.target, justifyContent: 'center', borderBottomWidth: line.thread, borderColor: colors.thread },

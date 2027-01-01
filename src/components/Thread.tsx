@@ -11,9 +11,9 @@ type BeadProps = PropsWithChildren<{
   edge?: string;
 }>;
 
-/** A bead. With large text it grows by half as much as the text, which still fits in it. */
+/** A bead. What is in it still fits with large text, which grows by fewer times when it is large to start with. */
 export function Bead({ size, fill, edge = fill ?? colors.thread, children }: BeadProps) {
-  const across = useBeadSize(size);
+  const across = useShapeSize(size);
   return (
     <View
       style={[
@@ -25,7 +25,8 @@ export function Bead({ size, fill, edge = fill ?? colors.thread, children }: Bea
   );
 }
 
-export function useBeadSize(size: number): number {
+/** With large text a bead or an icon grows by half as much, which leaves room for the words next to it. */
+export function useShapeSize(size: number): number {
   const { fontScale } = useWindowDimensions();
   return Math.round(size * (1 + Math.max(0, fontScale - 1) / 2));
 }

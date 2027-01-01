@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { useColumns } from '@/components/Grid';
-import { Bead, Strand, useBeadSize } from '@/components/Thread';
+import { columnWidth, useColumns } from '@/components/Grid';
+import { Bead, Strand, useShapeSize } from '@/components/Thread';
 import { colors, spacing, touch } from '@/theme';
 
 export type BeadChoice = {
@@ -33,7 +33,7 @@ type Props = {
 /** Things to choose from that follow each other, such as ayahs, days or juz, as beads on a thread. */
 export function Beads({ beads, most = 5, cell = 0, even, run = false }: Props) {
   const { fontScale } = useWindowDimensions();
-  const size = useBeadSize(touch.target);
+  const size = useShapeSize(touch.target);
   const columns = useColumns(beads.length, { cell: Math.max(cell, (size + spacing.xs) / fontScale), most, even });
   const joined = (n: number) => run && Boolean(beads[n]?.selected && beads[n + 1]?.selected);
   return (
@@ -48,7 +48,7 @@ export function Beads({ beads, most = 5, cell = 0, even, run = false }: Props) {
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={onPress}
-            style={({ pressed }) => [styles.cell, { width: `${100 / columns}%` }, pressed && styles.pressed]}>
+            style={({ pressed }) => [styles.cell, { width: columnWidth(columns) }, pressed && styles.pressed]}>
             {above !== undefined && (
               <AppText variant="label" weight={selected ? 'semibold' : 'regular'} color={color} style={styles.text}>
                 {above}
@@ -76,7 +76,7 @@ export function Beads({ beads, most = 5, cell = 0, even, run = false }: Props) {
 }
 
 const styles = StyleSheet.create({
-  thread: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.s },
+  thread: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6 },
   cell: { minHeight: touch.target, alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
   text: { textAlign: 'center' },

@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { TextLink } from '@/components/TextLink';
 import { NameRow } from '@/features/recitations/components/StudentRow';
-import { colors, spacing } from '@/theme';
 
 const AT_FIRST = 5; // more would push everything under it off the screen
 
@@ -27,16 +25,11 @@ export function NoticeList({ title, notices, students, onOpen }: Props) {
   });
   if (found.length === 0) return null;
   return (
-    <View style={styles.section}>
-      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-        {title}
-      </AppText>
+    <Section rows title={title}>
       {found.slice(0, all ? undefined : AT_FIRST).map(({ studentId, name, text }) => (
         <NameRow key={studentId} name={name} line={text} onPress={() => onOpen(studentId)} />
       ))}
       {!all && found.length > AT_FIRST && <TextLink label={`Show all ${found.length}`} onPress={() => setAll(true)} />}
-    </View>
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({ section: { gap: spacing.s } });

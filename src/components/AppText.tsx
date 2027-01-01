@@ -11,25 +11,16 @@ type Props = TextProps & { color?: string } & (
 /** All text in the app. It follows the phone's text size setting, with no upper limit. */
 export function AppText({ variant = 'body', weight = 'regular', color = colors.ink, style, ...rest }: Props) {
   const { fontScale } = useWindowDimensions();
-  const look = variant in display ? displayLook(variant as keyof typeof display, fontScale) : looks[variant as keyof typeof textSizes];
-  return <Text {...rest} style={[look, !(variant in display) && { fontFamily: fonts[weight] }, { color }, style]} />;
+  const isDisplay = variant in display;
+  const { size, font } = isDisplay ? display[variant as keyof typeof display] : { size: textSizes[variant as keyof typeof textSizes], font: fonts[weight] };
+  const fontSize = atScale(size, fontScale);
+  return <Text {...rest} style={[{ fontSize, lineHeight: Math.round(fontSize * (isDisplay ? 1.1 : 1.35)), fontFamily: font, color }, style]} />;
 }
-
-const sized = (fontSize: number) => ({ fontSize, lineHeight: Math.round(fontSize * 1.35) });
-
-const looks = {
-  control: sized(textSizes.control),
-  body: sized(textSizes.body),
-  label: sized(textSizes.label),
-  small: sized(textSizes.small),
-};
 
 /**
  * Large text makes a title as many points larger than the body text as it always is, not as many
  * times. Three times a title would leave room for half a word on a line.
  */
-function displayLook(variant: keyof typeof display, fontScale: number) {
-  const { size, font } = display[variant];
-  const fontSize = fontScale <= 1 ? size : textSizes.body + (size - textSizes.body) / fontScale;
-  return { fontSize, lineHeight: Math.round(fontSize * 1.1), fontFamily: font };
+function atScale(size: number, fontScale: number): number {
+  return fontScale <= 1 || size <= textSizes.body ? size : textSizes.body + (size - textSizes.body) / fontScale;
 }

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
@@ -52,14 +53,11 @@ function Top() {
         onPress={() => (router.canDismiss() ? router.dismissTo('/staff/record') : router.replace('/staff/record'))}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
         <Icon name="back" color={colors.thread} />
-        <AppText variant="control" weight="semibold" color={colors.thread} style={styles.backText}>
+        <AppText variant="control" weight="medium" color={colors.thread} style={styles.backText}>
           Class
         </AppText>
       </Pressable>
-      <AppText variant="title" accessibilityRole="header">
-        Juz test
-      </AppText>
-      <AppText color={colors.quiet}>Who is taking a test?</AppText>
+      <Header title="Juz test" line="Who is taking a test?" />
     </View>
   );
 }
@@ -81,7 +79,7 @@ function Students({ classId, day, school }: Props & { school: School }) {
       {students.isError && <ErrorState message={LOAD_FAILED} onRetry={() => void students.refetch()} />}
       {students.isPending && <Loading />}
       {all && here.length === 0 && <EmptyState title="Nobody to show." />}
-      <View style={styles.list}>
+      <View>
         {here.map((student) => (
           <NameRow
             key={student.id}
@@ -98,8 +96,7 @@ function Students({ classId, day, school }: Props & { school: School }) {
 }
 
 const styles = StyleSheet.create({
-  back: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target },
+  back: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target, marginLeft: -spacing.xs },
   backText: { flexShrink: 1 },
-  list: { gap: spacing.s },
   pressed: { opacity: 0.7 },
 });

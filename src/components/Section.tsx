@@ -4,10 +4,16 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { colors, spacing } from '@/theme';
 
+type Props = PropsWithChildren<{
+  title?: string;
+  /** For rows, which have room of their own. */
+  rows?: boolean;
+}>;
+
 /** Things that belong together, under a heading. The heading and the space keep them apart from the rest. */
-export function Section({ title, children }: PropsWithChildren<{ title?: string }>) {
+export function Section({ title, rows = false, children }: Props) {
   return (
-    <View style={styles.section}>
+    <View style={!rows && styles.section}>
       {title !== undefined && <SectionTitle>{title}</SectionTitle>}
       {children}
     </View>

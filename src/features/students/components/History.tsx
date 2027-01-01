@@ -6,11 +6,11 @@ import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
-import { useStacked } from '@/components/useStacked';
+import { OnThread } from '@/components/Thread';
 import { STATUS_WORDS, withArrival } from '@/features/attendance/status';
 import { WeekArrows } from '@/features/children/components/WeekPicker';
 import { fullDate, mondayOf } from '@/features/children/days';
-import { PartMark } from '@/features/recitations/components/PartMark';
+import { ResultBead, wordColor } from '@/features/recitations/components/PartMark';
 import type { Day } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
 
@@ -25,15 +25,12 @@ export function History({ studentId, schoolDays, today }: Props) {
   const [monday, setMonday] = useState(() => mondayOf(today));
   const week = useStaffWeek(studentId, monday);
   return (
-    <View style={styles.section}>
-      <AppText variant="heading" accessibilityRole="header">
-        History
-      </AppText>
+    <Section title="History">
       <WeekArrows monday={monday} today={today} onChoose={setMonday} />
       {week.isError && <ErrorState message="Could not load this week. Check the connection and try again." onRetry={() => void week.refetch()} />}
       {week.isPending && <Loading />}
       {week.data && <BookPage week={week.data} days={bookDays(monday, schoolDays, week.data, today)} today={today} />}
-    </View>
+    </Section>
   );
 }
 
@@ -41,11 +38,11 @@ function BookPage({ week, days, today }: { week: StaffWeek; days: BookDay[]; tod
   if (days.length === 0) return <EmptyState title="There is no school day in this week yet." />;
   const total = weekTotal(week);
   return (
-    <Section>
+    <>
       <View accessible accessibilityLabel={`Sabaq this week: ${total.text}`}>
-        <AppText weight="semibold">{`Sabaq this week: ${total.text}`}</AppText>
+        <AppText weight="semibold" style={styles.middle}>{`Sabaq this week: ${total.text}`}</AppText>
         {total.leftOut && (
-          <AppText variant="label" color={colors.quiet}>
+          <AppText variant="label" color={colors.quiet} style={styles.middle}>
             Lines marked Fail are not counted.
           </AppText>
         )}
@@ -53,7 +50,7 @@ function BookPage({ week, days, today }: { week: StaffWeek; days: BookDay[]; tod
       {days.map((day) => (
         <DayRow key={day.day} {...day} today={today} />
       ))}
-    </Section>
+    </>
   );
 }
 
@@ -61,8 +58,8 @@ function DayRow({ day, mark, lines, today }: BookDay & { today: Day }) {
   const status = mark?.status ?? null;
   return (
     <View style={styles.day}>
-      <View style={styles.dayTop}>
-        <AppText variant="control" weight="semibold">
+      <View style={styles.top}>
+        <AppText variant="name">
           {fullDate(day, today)}
         </AppText>
         {mark !== null && (
@@ -71,9 +68,13 @@ function DayRow({ day, mark, lines, today }: BookDay & { today: Day }) {
           </AppText>
         )}
       </View>
-      {lines.map((line) => (
-        <Recited key={line.id} line={line} />
-      ))}
+      {lines.length > 0 && (
+        <View>
+          {lines.map((line, n) => (
+            <Recited key={line.id} line={line} last={n === lines.length - 1} />
+          ))}
+        </View>
+      )}
       {lines.length === 0 && status !== 'absent' && status !== 'excused' && (
         <AppText variant="control" color={colors.quiet}>
           Nothing was recorded.
@@ -83,38 +84,28 @@ function DayRow({ day, mark, lines, today }: BookDay & { today: Day }) {
   );
 }
 
-/** One part of a lesson on one line, as in the book. With large text its columns go under each other. */
-function Recited({ line: { name, portion, counts, result, word, note } }: { line: BookLine }) {
-  const stacked = useStacked();
+/** One part of a lesson, as in the book: the name, the portion, the counts, the result and the note. */
+function Recited({ line: { name, portion, counts, result, word, note }, last }: { line: BookLine; last: boolean }) {
   return (
-    <View accessible accessibilityLabel={[`${name}: ${portion}`, counts, word, note].filter(Boolean).join('. ')}>
-      <View style={stacked ? styles.stacked : styles.columns}>
-        <AppText variant="label" weight="medium" color={colors.quiet} style={!stacked && styles.name}>
-          {name}
-        </AppText>
-        <View style={!stacked && styles.portion}>
-          <AppText variant="control" weight="medium" color={colors.thread}>
-            {portion}
+    <OnThread bead={<ResultBead result={result} />} last={last}>
+      <View accessible accessibilityLabel={[`${name}: ${portion}`, counts, word, note].filter(Boolean).join('. ')}>
+        <View style={styles.top}>
+          <AppText weight="medium">{portion}</AppText>
+          <AppText variant="label" weight="semibold" color={wordColor(result)}>
+            {word}
           </AppText>
-          {counts !== null && (
-            <AppText variant="label" color={colors.quiet}>
-              {counts}
-            </AppText>
-          )}
         </View>
-        <PartMark name={word} result={result} />
+        <AppText variant="label" color={colors.quiet}>
+          {[name, counts].filter(Boolean).join(', ')}
+        </AppText>
+        {note !== null && <AppText variant="label">{note}</AppText>}
       </View>
-      {note !== null && <AppText variant="label">{note}</AppText>}
-    </View>
+    </OnThread>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.s },
-  day: { gap: spacing.s, borderTopWidth: 1, borderColor: colors.wash, paddingTop: spacing.m },
-  dayTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.s },
-  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s },
-  stacked: { alignItems: 'flex-start', gap: spacing.xs },
-  name: { width: 76 }, // room for "Sabaq para"
-  portion: { flex: 1 },
+  middle: { textAlign: 'center' },
+  day: { gap: spacing.s, paddingTop: spacing.s },
+  top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.s },
 });

@@ -20,13 +20,16 @@ export function useColumns(count: number, { cell, most = 6, even = false }: Colu
   return columns;
 }
 
+/** The width of one of them. Rounded down, or the last one goes to the next line when a phone adds them up. */
+export const columnWidth = (columns: number) => `${Math.floor(10000 / columns) / 100}%` as const;
+
 /** Tiles in equal columns that fill the width of the screen. */
 export function Grid({ children, ...fit }: PropsWithChildren<Columns>) {
   const columns = useColumns(Children.count(children), fit, spacing.s);
   return (
     <View style={styles.grid}>
       {Children.map(children, (child) => (
-        <View style={[styles.cell, { width: `${100 / columns}%` }]}>{child}</View>
+        <View style={[styles.cell, { width: columnWidth(columns) }]}>{child}</View>
       ))}
     </View>
   );

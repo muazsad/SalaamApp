@@ -134,7 +134,7 @@ describe('beads on a thread', () => {
   ])('at %i wide and text %f times as large, %i fit on a line', async (width, fontScale, count) => {
     setPhone(width, fontScale);
     await render(<Beads beads={ayahs(3)} cell={46} />);
-    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'An-Nisa 98, 2 lines' }).props.style).width).toBe(`${100 / count}%`);
+    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'An-Nisa 98, 2 lines' }).props.style).width).toBe(`${Math.floor(10000 / count) / 100}%`);
   });
 });
 

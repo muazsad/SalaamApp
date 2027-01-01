@@ -1,5 +1,7 @@
-import { useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+
+import { useShapeSize } from '@/components/Thread';
 
 /** Our own icons, drawn with the same round line as the thread, on 24 by 24 points. */
 const PATHS = {
@@ -16,15 +18,17 @@ const PATHS = {
 } as const;
 
 export type IconName = keyof typeof PATHS;
-type Props = { name: IconName; color: string; size?: number; thickness?: number };
+type Props = {
+  name: IconName;
+  color: string;
+  /** In normal-size text. With large text it grows, like a bead. */
+  size?: number;
+  thickness?: number;
+};
 
-/**
- * An icon that grows with the phone's text size. It is hidden from screen readers, so whatever
- * holds it must carry the label.
- */
+/** It is hidden from screen readers, so whatever holds it must carry the label. */
 export function Icon({ name, color, size = 22, thickness = 2.6 }: Props) {
-  const { fontScale } = useWindowDimensions();
-  const box = size * fontScale;
+  const box = useShapeSize(size);
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
       <Svg width={box} height={box} viewBox="0 0 24 24">
