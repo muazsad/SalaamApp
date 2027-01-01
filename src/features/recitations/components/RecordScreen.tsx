@@ -10,13 +10,16 @@ import { Icon } from '@/components/Icon';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { useOneScroll } from '@/components/useStacked';
+import { useSchool } from '@/features/students/hooks';
+import type { School } from '@/features/students/types';
 import type { Day } from '@/lib/dates';
 import { useToday } from '@/lib/useToday';
 import { colors, spacing, touch } from '@/theme';
 
-import { useChangeLesson, useClassDay, useStaffHome } from '../hooks';
-import { afterSave, isAway, partName, partsOf, recordOf, samePart } from '../lesson';
+import { useChangeLesson, useClassDay } from '../hooks';
+import { afterSave, isAway, isNew, partName, partsOf, recordOf, samePart } from '../lesson';
 import type { Part, Student } from '../types';
+import { notDone } from '../problems';
 import { FinishedJuzSheet } from './FinishedJuzSheet';
 import { RecordForm } from './RecordForm';
 
@@ -30,14 +33,75 @@ type Props = RecordParams & {
   onGo: (to: { studentId: string; part: Part }) => void;
 };
 
-/** Loads the student, asks before anything unsaved is lost, and decides where Save goes. */
-export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
+const LOAD_FAILED = 'Could not load the class. Check the connection and try again.';
+
+/** Only opens for one of this teacher's own classes: they may read their own child in another one too. */
+export function RecordScreen(props: Props) {
+  const school = useSchool();
+  const backToList = useBackToList(props);
+  if (school.data?.classes.some(({ id }) => id === props.classId)) return <Lesson {...props} school={school.data} />;
+  return (
+    <Page isTest={props.part.kind === 'juz_test'} onBack={backToList}>
+      {school.data ? (
+        <EmptyState title="This is not one of your classes." />
+      ) : school.isError ? (
+        <ErrorState message={LOAD_FAILED} onRetry={() => void school.refetch()} />
+      ) : (
+        <Loading />
+      )}
+    </Page>
+  );
+}
+
+function useBackToList({ part, classId, day }: RecordParams): () => void {
   const router = useRouter();
-  const home = useStaffHome();
-  const students = useClassDay(classId, day);
-  const change = useChangeLesson(classId, day);
+  const list: Href = part.kind === 'juz_test' ? { pathname: '/staff/record/juz-test', params: { classId, day } } : '/staff/record';
+  return () => (router.canDismiss() ? router.dismissTo(list) : router.replace(list));
+}
+
+type PageProps = {
+  isTest: boolean;
+  onBack: () => void;
+  /** While something is being saved, leaving waits for the answer. */
+  waiting?: boolean;
+  /** What was just saved. */
+  saved?: string | null;
+  children: ReactNode;
+};
+
+function Page({ isTest, onBack, waiting = false, saved = null, children }: PageProps) {
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isTest ? 'Back to juz tests' : 'Back to the class'}
+          disabled={waiting}
+          onPress={onBack}
+          style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+          <Icon name="back" color={colors.pen} />
+          <AppText variant="control" weight="semibold" color={colors.pen} style={styles.backText}>
+            {isTest ? 'Juz tests' : 'Class'}
+          </AppText>
+        </Pressable>
+        {saved !== null && (
+          <AppText variant="label" color={colors.quiet} accessibilityLiveRegion="polite" style={styles.saved}>
+            {saved}
+          </AppText>
+        )}
+      </View>
+      {children}
+    </SafeAreaView>
+  );
+}
+
+/** Loads the student, asks before anything unsaved is lost, and decides where Save goes. */
+function Lesson({ classId, day, studentId, part, onGo, school }: Props & { school: School }) {
+  const today = useToday(school.time_zone);
+  const of = { classId, day, today, timeZone: school.time_zone };
+  const students = useClassDay(of);
+  const change = useChangeLesson(of);
   const oneScroll = useOneScroll();
-  const today = useToday(home.data?.time_zone ?? 'America/New_York');
 
   const [edited, setEdited] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -54,46 +118,30 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
   });
 
   const isTest = part.kind === 'juz_test';
-  const list: Href = isTest ? { pathname: '/staff/record/juz-test', params: { classId, day } } : '/staff/record';
+  const leave = useBackToList({ classId, day, studentId, part });
   const backToList = () => {
     guard.stop();
-    if (router.canDismiss()) router.dismissTo(list);
-    else router.replace(list);
+    leave();
   };
 
   const page = (body: ReactNode) => (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isTest ? 'Back to practice juz tests' : 'Back to the practice class'}
-          disabled={change.isPending}
-          onPress={() => guard.askFirst(backToList)}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-          <Icon name="back" color={colors.pen} />
-          <AppText variant="control" weight="semibold" color={colors.pen} style={styles.backText}>
-            {/* Without "practice" once api.ts is connected to the database. */}
-            {isTest ? 'Practice juz tests' : 'Practice class'}
-          </AppText>
-        </Pressable>
-        {saved !== null && !oneScroll && (
-          <AppText variant="label" color={colors.quiet} accessibilityLiveRegion="polite" style={styles.saved}>
-            {saved}
-          </AppText>
-        )}
-      </View>
+    <Page isTest={isTest} waiting={change.isPending} saved={oneScroll ? null : saved} onBack={() => guard.askFirst(backToList)}>
       {body}
-    </SafeAreaView>
+    </Page>
   );
 
   if (students.data === undefined) {
-    return page(
-      students.isError ? <ErrorState message="Could not load the class. Check the connection and try again." onRetry={() => void students.refetch()} /> : <Loading />,
-    );
+    return page(students.isError ? <ErrorState message={LOAD_FAILED} onRetry={() => void students.refetch()} /> : <Loading />);
   }
   if (!student) return page(<EmptyState title="This student is not in the class." />);
-  if (isAway(student)) {
+  // Someone else may mark the student absent while the lesson is being entered. That never takes away
+  // what was entered: it can still be saved, and the absence stays as it is.
+  if (isAway(student) && !edited) {
     return page(<EmptyState title={`${student.full_name} is marked ${student.attendance}.`} message="Correct the attendance before recording a lesson." />);
+  }
+
+  if (isNew(student)) {
+    return page(<EmptyState title={`${student.full_name} is not set up yet.`} message="Open the student page from the class list, and set the student up first." />);
   }
 
   const usual = partsOf(student);
@@ -136,6 +184,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
         }
         sending={change.isPending}
         failed={change.isError ? change.variables.do : null}
+        problem={change.error && notDone(change.error, change.variables.do === 'delete' ? 'deleted' : 'saved')}
         onEdited={setEdited}
         onPart={(to) => guard.askFirst(() => go({ studentId: student.id, part: to }))}
         onAddSecondDhor={
@@ -174,7 +223,7 @@ export function RecordScreen({ classId, day, studentId, part, onGo }: Props) {
           student={student}
           juz={finished}
           sending={change.isPending}
-          failed={change.isError}
+          problem={change.error && notDone(change.error, 'saved')}
           onFinish={(nextJuz) => {
             change.mutate({ do: 'finish-juz', studentId: student.id, juz: finished, nextJuz }, { onSuccess: closeFinished });
           }}

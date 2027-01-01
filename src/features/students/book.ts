@@ -1,7 +1,7 @@
 // A week of a student's lessons, the way the record book has it: a row for each school day, and in it
 // each part of the lesson. From section 4 of docs/SPEC.md.
 
-import type { AttendanceStatus } from '@/features/attendance/status';
+import type { Mark } from '@/features/attendance/status';
 import { daysToTap } from '@/features/children/days';
 import { linesText } from '@/features/children/progress';
 import { inOrder, nameOf } from '@/features/recitations/wording';
@@ -24,7 +24,7 @@ export type BookLine = {
   note: string | null;
 };
 
-export type BookDay = { day: Day; status: AttendanceStatus | null; lines: BookLine[] };
+export type BookDay = { day: Day; mark: Mark | null; lines: BookLine[] };
 
 /** The days of the week up to today, with everything recorded on each. */
 export const bookDays = (monday: Day, schoolDays: readonly number[], week: StaffWeek, today: Day): BookDay[] =>
@@ -34,7 +34,7 @@ export const bookDays = (monday: Day, schoolDays: readonly number[], week: Staff
       const lessons = week.lessons.filter((lesson) => lesson.day === day).sort(inOrder);
       return {
         day,
-        status: week.attendance.find((one) => one.day === day)?.status ?? null,
+        mark: week.attendance.find((one) => one.day === day) ?? null,
         lines: lessons.map((lesson) => ({
           id: lesson.id,
           name: nameOf(lesson, lessons),

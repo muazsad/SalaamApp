@@ -9,9 +9,11 @@ type Props = Omit<ComponentProps<typeof TextField>, 'accessibilityLabel'> & {
   label: string;
   /** What is wrong with what was typed. It is not red, because red only ever means Fail. */
   problem?: string | null;
+  /** Small text under the field, such as what was entered last time. */
+  caption?: string;
 };
 
-export function Field({ label, problem = null, ...rest }: Props) {
+export function Field({ label, problem = null, caption, ...rest }: Props) {
   const id = useId();
   return (
     <View style={styles.field}>
@@ -19,6 +21,11 @@ export function Field({ label, problem = null, ...rest }: Props) {
         {label}
       </AppText>
       <TextField accessibilityLabel={label} accessibilityLabelledBy={id} {...rest} />
+      {caption !== undefined && (
+        <AppText variant="label" color={colors.quiet}>
+          {caption}
+        </AppText>
+      )}
       {problem !== null && (
         <AppText weight="medium" accessibilityRole="alert">
           {problem}

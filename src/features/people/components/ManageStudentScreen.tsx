@@ -15,39 +15,42 @@ import { Screen } from '@/components/Screen';
 import { fullDate } from '@/features/children/days';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { newId } from '@/lib/newId';
+import { clockText } from '@/lib/times';
+import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
-import { deleteStudent, saveStudent, setLeft } from '../api';
+import { addStudent, changeStudent, deleteStudent, setLeft } from '../api';
 import { hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
-import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
-import type { Everyone, ManagedClass, ManagedStudent } from '../types';
-import { messagesText, notSaved } from '../wording';
+import { useRefreshEveryone, useRemove, useSave } from '../hooks';
+import type { Everyone, ManagedStudent, StudentRow } from '../types';
+import { messagesText, notSaved, scheduleText } from '../wording';
 import { Choices } from './Choices';
 import { SaveArea } from './SaveArea';
 import { LoadProblem, type ManageProps, WithEveryone } from './WithEveryone';
 
 const LIST = '/staff/manage/students';
+const EVERY_DAY = 'every-day'; // no schedule
 
 /** Adds a student, then opens the student's page, where the parents are added. */
 export function NewStudentScreen() {
   return (
     <WithEveryone title="Add a student" back={LIST}>
-      {({ everyone }) => <NewStudent classes={everyone.classes} />}
+      {({ everyone }) => <NewStudent everyone={everyone} />}
     </WithEveryone>
   );
 }
 
-function NewStudent({ classes }: { classes: ManagedClass[] }) {
+function NewStudent({ everyone }: { everyone: Everyone }) {
   const router = useRouter();
   const [id] = useState(newId);
-  const form = useDraft((): Draft => ({ name: '', classId: onlyClass(classes) }));
-  const save = useSave(saveStudent);
+  const form = useDraft((): Draft => ({ full_name: '', class_id: onlyClass(everyone.classes), schedule_id: null }));
+  const save = useSave(addStudent);
   const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you entered for this student will be lost.', onLeave: () => {} });
   return (
     <Screen>
       <Header title="Add a student" before={<BackButton to={LIST} />} />
       <Card>
-        <StudentFields {...form} classes={classes} />
+        <StudentFields {...form} everyone={everyone} />
         <SaveArea
           label="Add the student"
           lacks={missing(form.draft)}
@@ -55,7 +58,7 @@ function NewStudent({ classes }: { classes: ManagedClass[] }) {
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
           onSave={() =>
-            save.mutate([{ id, full_name: tidyName(form.draft.name), class_id: form.draft.classId ?? '' }, true], {
+            save.mutate([id, { ...form.draft, full_name: tidyName(form.draft.full_name), class_id: form.draft.class_id ?? '' }], {
               onSuccess: () => {
                 guard.stop();
                 router.replace({ pathname: '/staff/manage/students/[studentId]', params: { studentId: id } });
@@ -69,22 +72,36 @@ function NewStudent({ classes }: { classes: ManagedClass[] }) {
   );
 }
 
-type Draft = { name: string; classId: string | null };
+type Draft = Omit<StudentRow, 'class_id'> & { class_id: string | null };
 
-const missing = ({ name, classId }: Draft) => (tidyName(name) === '' ? 'Enter a name' : classId === null ? 'Choose a class' : null);
+const missing = ({ full_name, class_id }: Draft) => (tidyName(full_name) === '' ? 'Enter a name' : class_id === null ? 'Choose a class' : null);
 
-function StudentFields({ draft, change, classes }: { draft: Draft; change: (changes: Partial<Draft>) => void; classes: ManagedClass[] }) {
+type FieldsProps = { draft: Draft; change: (changes: Partial<StudentRow>) => void; everyone: Everyone };
+
+function StudentFields({ draft, change, everyone: { classes, schedules, settings } }: FieldsProps) {
   return (
     <>
-      <Field label="Name of the student" value={draft.name} onChangeText={(name) => change({ name })} maxLength={MAX_NAME} autoCorrect={false} />
+      <Field label="Name of the student" value={draft.full_name} onChangeText={(full_name) => change({ full_name })} maxLength={MAX_NAME} autoCorrect={false} />
       <FormPart title="Class">
         {classes.length === 0 && <AppText>There are no classes yet. Add one under Classes first.</AppText>}
         <Choices
           choices={classes.map(({ id, name }) => ({ id, label: name }))}
-          chosen={draft.classId === null ? [] : [draft.classId]}
-          onPress={(classId) => change({ classId })}
+          chosen={draft.class_id === null ? [] : [draft.class_id]}
+          onPress={(class_id) => change({ class_id })}
         />
       </FormPart>
+      {schedules.length > 0 && (
+        <FormPart title="Schedule">
+          <Choices
+            choices={[
+              { id: EVERY_DAY, label: 'Every school day', caption: `From ${clockText(settings.starts_at)}` },
+              ...schedules.map((one) => ({ id: one.id, label: one.name, caption: scheduleText(one, settings.school_days) })),
+            ]}
+            chosen={[draft.schedule_id ?? EVERY_DAY]}
+            onPress={(id) => change({ schedule_id: id === EVERY_DAY ? null : id })}
+          />
+        </FormPart>
+      )}
     </>
   );
 }
@@ -107,15 +124,24 @@ export function ManageStudentScreen({ studentId }: { studentId: string }) {
   );
 }
 
+const asSaved = ({ full_name, class_id, schedule_id }: ManagedStudent): StudentRow => ({ full_name, class_id, schedule_id });
+
 function StudentPage({ student, everyone, today }: ManageProps & { student: ManagedStudent }) {
   const goBack = useGoBack(LIST);
   const { refreshing, onRefresh } = useRefreshEveryone();
-  const save = useSave(saveStudent);
+  const save = useSave(changeStudent);
   const left = useSave(setLeft);
   const remove = useRemove(deleteStudent);
-  const form = useDraft((): Draft => ({ name: student.full_name, classId: student.class_id }));
+  const form = useDraft((): StudentRow => asSaved(student), { tidy: (typed) => ({ ...typed, full_name: tidyName(typed.full_name) }) });
+  const [seen, setSeen] = useState(student);
+  if (seen.full_name !== student.full_name || seen.class_id !== student.class_id || seen.schedule_id !== student.schedule_id) {
+    setSeen(student);
+    form.follow(asSaved(student));
+  }
+  // Nothing is left to save when an answer got lost after all: the student loads again, and is what was typed.
+  const { edited } = form;
   const guard = useLeaveGuard({
-    edited: form.edited,
+    edited,
     saving: save.isPending || left.isPending || remove.isPending,
     message: `What you changed for ${student.full_name} will be lost.`,
     onLeave: () => {},
@@ -125,16 +151,16 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
       <Header title={student.full_name} before={<BackButton to={LIST} />} />
       <LoadProblem />
       <Card>
-        <StudentFields {...form} classes={everyone.classes} />
+        <StudentFields {...form} everyone={everyone} />
         <SaveArea
-          label={form.edited ? 'Save' : 'Saved'}
+          label={edited ? 'Save' : 'Saved'}
           lacks={missing(form.draft)}
-          edited={form.edited}
+          edited={edited}
           saving={save.isPending}
-          problem={save.error && notSaved(save.error)}
+          problem={edited && save.error ? notSaved(save.error) : null}
           onSave={() => {
-            const now = { name: tidyName(form.draft.name), classId: form.draft.classId ?? student.class_id };
-            save.mutate([{ id: student.id, full_name: now.name, class_id: now.classId }, false], { onSuccess: () => form.saved(now) });
+            const { changes } = form.send();
+            save.mutate([student.id, changes], { onSuccess: () => form.saved(changes) });
           }}
         />
       </Card>
@@ -218,7 +244,7 @@ function DeleteStudent({ name, deleting, problem, onDelete }: DeleteProps) {
       {asking === 'first' && (
         <Question
           title={`Delete ${name} for good?`}
-          message="This deletes every lesson, juz, test and day of attendance, for teachers and parents too. For a student who has left the school, use Mark as left instead."
+          message="This deletes every lesson, juz, test, grade and day of attendance, for teachers and parents too. For a student who has left the school, use Mark as left instead."
           yes="Delete for good"
           no="Keep the student"
           onYes={() => setAsking('second')}

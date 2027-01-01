@@ -8,6 +8,7 @@
 import { getUserId } from '@/features/auth/api';
 import { absenceAlert } from '@/features/messages/rules';
 import type { Day } from '@/lib/dates';
+import { NotYourStudent } from '@/features/recitations/problems';
 import { rows, supabase } from '@/lib/supabase';
 
 import type { SetupToSave } from './setup';
@@ -32,19 +33,21 @@ export async function getStudents(classIds: string[], today: Day, timeZone: stri
   const students = rows(
     await supabase
       .from('students')
-      .select('id, full_name, class_id, student_setup(current_juz), attendance(status), messages(send_after, sent_at, attempts, last_error)')
+      .select('id, full_name, class_id, student_setup(current_juz), attendance(status), absence_reports(reported_by), messages(profile_id, send_after, sent_at, attempts, last_error, after_correction)')
       .in('class_id', classIds)
       .or(`left_on.is.null,left_on.gt.${today}`)
       .eq('attendance.day', today)
       .eq('messages.day', today)
-      .eq('messages.kind', 'absence'),
+      .eq('messages.kind', 'absence')
+      .lte('absence_reports.first_day', today)
+      .gte('absence_reports.last_day', today),
   );
   return students
-    .map(({ student_setup, attendance: [marked], messages, ...student }) => ({
+    .map(({ student_setup, attendance: [marked], messages, absence_reports, ...student }) => ({
       ...student,
       current_juz: student_setup?.current_juz ?? null,
       attendance: marked?.status ?? null,
-      alert: marked?.status === 'absent' ? absenceAlert(messages, timeZone) : null,
+      alert: marked?.status === 'absent' ? absenceAlert(messages, timeZone, absence_reports.map(({ reported_by }) => reported_by)) : null,
     }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
@@ -67,7 +70,7 @@ export async function getDetails(studentId: string, paceSince: Day): Promise<Stu
       .eq('kind', 'juz_test')
       .maybeSingle(),
     supabase.from('recitations').select('day, lines, result').eq('student_id', studentId).eq('kind', 'sabaq').gte('day', paceSince),
-    supabase.from('attendance').select('day, status').eq('student_id', studentId).gte('day', paceSince),
+    supabase.from('attendance').select('day, status, arrived_at').eq('student_id', studentId).gte('day', paceSince),
   ]);
   // These two may be missing: a new student has no set-up, and most have no test booked.
   if (setup.error) throw setup.error;
@@ -91,7 +94,7 @@ export async function getWeek(studentId: string, from: Day, to: Day): Promise<St
       .eq('student_id', studentId)
       .gte('day', from)
       .lte('day', to),
-    supabase.from('attendance').select('day, status').eq('student_id', studentId).gte('day', from).lte('day', to),
+    supabase.from('attendance').select('day, status, arrived_at').eq('student_id', studentId).gte('day', from).lte('day', to),
     // Asked for apart from the recitations: teachers cannot read the profiles that lie between them.
     supabase.from('staff').select('profile_id, display_name'),
   ]);
@@ -110,7 +113,7 @@ export async function getWeek(studentId: string, from: Day, to: Day): Promise<St
  * The finished juz go first and the set-up last. If the connection drops in between, a new student
  * still counts as not set up. Saving again repeats all of it without harm.
  */
-export async function saveSetup(studentId: string, today: Day, { setup, finished, notFinished }: SetupToSave): Promise<void> {
+export async function saveSetup(studentId: string, today: Day, { setup, changes, finished, notFinished }: SetupToSave): Promise<void> {
   if (finished.length > 0) {
     const { error } = await supabase
       .from('finished_juz')
@@ -121,6 +124,12 @@ export async function saveSetup(studentId: string, today: Day, { setup, finished
     const { error } = await supabase.from('finished_juz').delete().eq('student_id', studentId).in('juz', notFinished);
     if (error) throw error;
   }
-  const { error } = await supabase.from('student_setup').upsert({ student_id: studentId, ...setup });
-  if (error) throw error;
+  if (setup) {
+    const added = rows(await supabase.from('student_setup').upsert({ student_id: studentId, ...setup }, { ignoreDuplicates: true }).select('student_id'));
+    if (added.length > 0) return;
+    // Someone else has set the student up since this page was opened. What was not touched here stays as they chose.
+  }
+  // Also without any changes, with the id it has already: no rows back means that this person may not change it.
+  const changed = rows(await supabase.from('student_setup').update({ student_id: studentId, ...changes }).eq('student_id', studentId).select('student_id'));
+  if (changed.length === 0) throw new NotYourStudent('This student is not in one of your classes.');
 }

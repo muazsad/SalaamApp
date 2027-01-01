@@ -12,37 +12,41 @@ import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { JuzSquares } from '@/features/children/components/JuzSquares';
+import { SchoolGrades } from '@/features/grades/components/SchoolGrades';
 import type { Day } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
 
 import { paceAndFinish } from '../finish';
 import { useDetails, usePullToRefresh, useSaveSetup, useStudents } from '../hooks';
+import { punctuality } from '../punctual';
 import { orderText, printText } from '../setup';
-import type { ListedStudent, School, Setup, StudentDetails } from '../types';
+import type { List } from '../lists';
+import type { ListedStudent, Setup, StudentDetails } from '../types';
 import { History } from './History';
 import { JuzTests } from './JuzTests';
 import { SetupForm } from './SetupForm';
 import { type SchoolProps, WithSchool } from './WithSchool';
 
-const LIST = '/staff/students';
+/** The list it was opened from, which is where Back leads. */
+type FromList = { list: List };
 
-/** One student: the set-up, the lessons week by week, the juz, the tests and the pace. */
-export function StudentScreen({ studentId }: { studentId: string }) {
+/** One student: the school grades, the set-up, the lessons week by week, the juz, the tests and the pace. */
+export function StudentScreen({ studentId, list }: { studentId: string } & FromList) {
   return (
-    <WithSchool title="Student" before={<BackButton to={LIST} />}>
-      {(props) => <FindStudent studentId={studentId} {...props} />}
+    <WithSchool title="Student" before={<BackButton to={list} />}>
+      {(props) => <FindStudent studentId={studentId} list={list} {...props} />}
     </WithSchool>
   );
 }
 
 /** Only opens for a student in the list. A teacher may read their own child in another class as well. */
-function FindStudent({ studentId, school, today }: SchoolProps & { studentId: string }) {
+function FindStudent({ studentId, list, school, today }: SchoolProps & FromList & { studentId: string }) {
   const students = useStudents(school, today);
   const student = students.data?.find(({ id }) => id === studentId);
-  if (student) return <StudentPage student={student} school={school} today={today} />;
+  if (student) return <StudentPage student={student} list={list} school={school} today={today} />;
   return (
     <Screen>
-      <Header title="Student" before={<BackButton to={LIST} />} />
+      <Header title="Student" before={<BackButton to={list} />} />
       {students.isPending && <Loading />}
       {students.isError && (
         <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void students.refetch()} />
@@ -52,7 +56,7 @@ function FindStudent({ studentId, school, today }: SchoolProps & { studentId: st
   );
 }
 
-function StudentPage({ student, school, today }: { student: ListedStudent; school: School; today: Day }) {
+function StudentPage({ student, list, school, today }: SchoolProps & FromList & { student: ListedStudent }) {
   const details = useDetails(student.id, today);
   const saveSetup = useSaveSetup(student.id, today);
   const { refreshing, refresh } = usePullToRefresh();
@@ -63,27 +67,36 @@ function StudentPage({ student, school, today }: { student: ListedStudent; schoo
     setEdited(false);
     saveSetup.reset();
   };
+  const setup = details.data?.setup;
+  // A first set-up whose answer got lost shows as it was saved once the student loads again, without the form.
+  const isFormOpen = changing || !setup;
   const guard = useLeaveGuard({
-    edited,
+    edited: edited && isFormOpen,
     saving: saveSetup.isPending,
     message: `What you entered for ${student.full_name} will be lost.`,
     onLeave: closeForm,
   });
-  const setup = details.data?.setup;
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
       <View>
-        <Header title={student.full_name} before={<BackButton to={LIST} />} />
+        <Header title={student.full_name} before={<BackButton to={list} />} />
         <AppText color={colors.quiet}>{school.classes.find(({ id }) => id === student.class_id)?.name}</AppText>
       </View>
+      <SchoolGrades studentId={student.id} today={today} list={list} />
       {details.isError && (
         <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void details.refetch()} />
       )}
       {details.isPending && <Loading />}
       {details.data &&
-        (setup && !changing ? (
-          <SetupCard setup={setup} onChange={() => setChanging(true)} />
+        (setup && !isFormOpen ? (
+          <SetupCard
+            setup={setup}
+            onChange={() => {
+              saveSetup.reset();
+              setChanging(true);
+            }}
+          />
         ) : (
           <SetupForm
             name={student.full_name}
@@ -96,6 +109,7 @@ function StudentPage({ student, school, today }: { student: ListedStudent; schoo
             onCancel={setup ? () => guard.askFirst(closeForm) : null}
           />
         ))}
+      {details.data && <Attendance attendance={details.data.attendance} today={today} />}
       <History studentId={student.id} schoolDays={school.school_days} today={today} />
       {details.data && setup && (
         <>
@@ -118,6 +132,27 @@ function SetupCard({ setup, onChange }: { setup: Setup; onChange: () => void }) 
         <AppText>{orderText(setup.surah_order)}</AppText>
       </View>
       <Button kind="plain" label="Change the set-up" onPress={onChange} />
+    </Card>
+  );
+}
+
+/** Of the same four weeks as the pace. */
+function Attendance({ attendance, today }: Pick<StudentDetails, 'attendance'> & { today: Day }) {
+  const found = punctuality(attendance, today);
+  if (found === null) return null;
+  return (
+    <Card title="Attendance in the last four weeks">
+      <AppText>{found.text}</AppText>
+      {found.late.length > 0 && (
+        <View>
+          <AppText variant="label" weight="medium" color={colors.quiet}>
+            Late on
+          </AppText>
+          {found.late.map(({ day, text }) => (
+            <AppText key={day}>{text}</AppText>
+          ))}
+        </View>
+      )}
     </Card>
   );
 }

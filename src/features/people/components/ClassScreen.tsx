@@ -10,11 +10,12 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Screen } from '@/components/Screen';
 import { newId } from '@/lib/newId';
+import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { saveClass } from '../api';
-import { linksToSave, MAX_NAME, teachersToChoose, tidyName, toggled } from '../form';
-import { useDraft, useSave } from '../hooks';
+import { MAX_NAME, teachersToChoose, tidyName, toggled } from '../form';
+import { useSave } from '../hooks';
 import type { Everyone, ManagedClass } from '../types';
 import { notSaved } from '../wording';
 import { Choices } from './Choices';
@@ -45,23 +46,24 @@ export function ClassScreen({ classId }: { classId?: string }) {
 function ClassForm({ title, opened, everyone: { people } }: { title: string; opened: ManagedClass | null; everyone: Everyone }) {
   const goBack = useGoBack(LIST);
   const [id] = useState(() => opened?.id ?? newId());
-  const form = useDraft(() => ({
-    name: opened?.name ?? '',
-    teachers: people.filter(({ staff }) => staff?.class_ids.includes(id)).map((one) => one.id),
-  }));
+  const form = useDraft(
+    () => ({ name: opened?.name ?? '', teachers: people.filter(({ staff }) => staff?.class_ids.includes(id)).map((one) => one.id) }),
+    { tidy: (typed) => ({ ...typed, name: tidyName(typed.name) }) },
+  );
   const { draft, change } = form;
   const save = useSave(saveClass);
   const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you entered for this class will be lost.', onLeave: () => {} });
   const teachers = teachersToChoose(people, form.opened.teachers);
-  const name = tidyName(draft.name);
 
-  const send = () =>
-    save.mutate([id, name, linksToSave(form.opened.teachers, draft.teachers)], {
+  const send = () => {
+    const { changes, links } = form.send();
+    save.mutate([id, changes.name ?? null, links('teachers')], {
       onSuccess: () => {
         guard.stop();
         goBack();
       },
     });
+  };
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
@@ -84,7 +86,7 @@ function ClassForm({ title, opened, everyone: { people } }: { title: string; ope
         </FormPart>
         <SaveArea
           label="Save the class"
-          lacks={name === '' ? 'Enter the name of the class' : null}
+          lacks={tidyName(draft.name) === '' ? 'Enter the name of the class' : null}
           edited={form.edited}
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}

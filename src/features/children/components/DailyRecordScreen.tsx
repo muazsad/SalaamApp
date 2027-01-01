@@ -7,6 +7,9 @@ import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
+import { ChildsReports } from '@/features/absences/components/ChildsReports';
+import { AllAnnouncements, NewAnnouncement } from '@/features/announcements/components/Announcements';
+import { withArrival } from '@/features/attendance/status';
 import type { OpenedDay } from '@/features/messages/rules';
 import { PartMark } from '@/features/recitations/components/PartMark';
 import type { Day } from '@/lib/dates';
@@ -28,7 +31,7 @@ export function DailyRecordScreen({ opened, message }: { opened: OpenedDay | nul
   const open = useEffectEvent(() => opened && choose(opened.child, opened.day));
   // The message is there because two of them can be about the same child and day.
   useEffect(() => void open(), [opened?.child, opened?.day, message]);
-  return <ParentScreen title="Daily record" view={DailyRecord} />;
+  return <ParentScreen title="Daily record" view={DailyRecord} top={NewAnnouncement} />;
 }
 
 function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
@@ -56,21 +59,23 @@ function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
       {week.data && day !== null && <DayRecord week={week.data} day={day} today={today} />}
       {week.data && day === null && <EmptyState title="There is no school day in this week yet." />}
       {week.data && isLatest && <WhatIsNext child={child} today={today} />}
+      {child.left_on === null && <ChildsReports child={child} today={today} />}
       {week.data && !isLatest && <Button kind="plain" label="Back to the latest day" onPress={() => setPicked(null)} />}
+      <AllAnnouncements today={today} />
     </>
   );
 }
 
 function DayRecord({ week, day, today }: { week: Week; day: Day; today: Day }) {
   const lessons = week.lessons.filter((lesson) => lesson.day === day);
-  const status = week.attendance.find((one) => one.day === day)?.status;
+  const mark = week.attendance.find((one) => one.day === day);
   return (
     <>
       <View>
         <AppText variant="heading" weight="semibold" accessibilityRole="header">
           {fullDate(day, today)}
         </AppText>
-        {status && <AppText color={colors.quiet}>{ATTENDANCE_WORDS[status]}</AppText>}
+        {mark && <AppText color={colors.quiet}>{withArrival(ATTENDANCE_WORDS[mark.status], mark.arrived_at)}</AppText>}
       </View>
       {lessons.length === 0 ? <EmptyState title="Nothing was recorded on this day." /> : <Recited lessons={lessons} />}
     </>

@@ -3,13 +3,21 @@ import { Pressable, StyleSheet } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { colors, touch } from '@/theme';
 
-type Props = { label: string; onPress: () => void; disabled?: boolean; role?: 'button' | 'link' };
+type Props = {
+  label: string;
+  /** For a screen reader, when the label does not say what a tap does. */
+  hint?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  role?: 'button' | 'link';
+};
 
 /** Something small to tap that must not look like the main button. */
-export function TextLink({ label, onPress, disabled = false, role = 'button' }: Props) {
+export function TextLink({ label, hint, onPress, disabled = false, role = 'button' }: Props) {
   return (
     <Pressable
       accessibilityRole={role}
+      accessibilityHint={hint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

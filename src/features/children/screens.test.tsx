@@ -1,13 +1,21 @@
 // Goes through the parent screens the way a parent does, in the real routes, with the server made up.
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import '../../../jest.app';
 
+import * as absences from '@/features/absences/api';
+import * as announcements from '@/features/announcements/api';
 import * as auth from '@/features/auth/api';
+import * as grades from '@/features/grades/api';
+import type { Course } from '@/features/grades/types';
 import { queryClient } from '@/lib/query';
 
 import * as api from './api';
 import type { Child, Lesson, Next, Progress, Week } from './types';
 
+jest.mock('@/features/absences/api');
+jest.mock('@/features/announcements/api');
 jest.mock('@/features/auth/api');
+jest.mock('@/features/grades/api');
 jest.mock('./api');
 
 const server = jest.mocked(api);
@@ -26,9 +34,9 @@ const LESSONS = [
   lesson('2026-12-18', { kind: 'juz_test', juz: 4, quarters: [1, 2, 3, 4] }), // a Friday
 ];
 const ATTENDANCE: Week['attendance'] = [
-  { day: '2026-12-29', status: 'present' },
-  { day: '2026-12-28', status: 'late' },
-  { day: '2026-12-26', status: 'absent' },
+  { day: '2026-12-29', status: 'present', arrived_at: null },
+  { day: '2026-12-28', status: 'late', arrived_at: null },
+  { day: '2026-12-26', status: 'absent', arrived_at: null },
 ];
 const NEXT: Next[] = [
   { kind: 'sabaq', slot: 1, start_surah: 4, start_ayah: 77 },
@@ -41,6 +49,16 @@ const PROGRESS: Progress = {
   booked: NEXT[1],
   sabaqs: [{ day: '2026-12-29', lines: 7, result: 'good' }],
 };
+
+const MATH: Course = {
+  id: 'math',
+  name: 'Math',
+  grades: [['2026-12-22', 65, 40, 2], ['2026-12-15', 91.5, null, null], ['2026-12-08', 80, null, null], ['2026-12-01', 82, null, null], ['2026-11-24', 84, null, null]].map(
+    ([day, grade, percent_complete, missing_work]) => ({ id: day as string, day, grade, percent_complete, missing_work }) as Course['grades'][number],
+  ),
+  known: { grade: [{ day: '2026-12-22', value: 65 }], percent_complete: [{ day: '2026-12-22', value: 40 }], missing_work: [{ day: '2026-12-22', value: 2 }] },
+};
+const NEW_CLASS: Course = { id: 'science', name: 'Science', grades: [], known: { grade: [], percent_complete: [], missing_work: [] } };
 
 const press = async (name: string | RegExp, role = 'button') =>
   fireEvent.press(await waitFor(() => screen.getAllByRole(role, { name }).at(-1)!));
@@ -56,6 +74,8 @@ beforeEach(() => {
   jest.mocked(auth.getUserId).mockResolvedValue('parent');
   jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Amina Example', email: null, staffName: null, isAdmin: false, isParent: true });
   server.getParentHome.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], children: [YUSUF] });
+  jest.mocked(announcements.getAnnouncements).mockResolvedValue([]);
+  jest.mocked(absences.getReports).mockResolvedValue([]);
   server.getWeek.mockImplementation(async (id, from, to) => {
     const inWeek = ({ day }: { day: string }) => id === 'yusuf' && day >= from && day <= to;
     return { lessons: LESSONS.filter(inWeek), attendance: ATTENDANCE.filter(inWeek) };
@@ -63,6 +83,7 @@ beforeEach(() => {
   server.getNext.mockImplementation(async (id) => (id === 'yusuf' ? NEXT : []));
   server.getProgress.mockResolvedValue(PROGRESS);
   server.getLastHeard.mockResolvedValue('2026-12-22');
+  jest.mocked(grades.getCourses).mockImplementation(async (id) => (id === 'yusuf' ? [MATH, NEW_CLASS] : []));
 });
 afterEach(() => jest.useRealTimers());
 
@@ -166,4 +187,42 @@ test('a child who has left keeps the past, without what is next', async () => {
   await act(async () => {});
   expect(screen.queryByText('What is next')).toBeNull();
   expect(server.getNext).not.toHaveBeenCalled();
+});
+
+test('a screen that cannot be drawn says so, and does not leave a blank page', async () => {
+  const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
+  server.getNext.mockResolvedValue([{ kind: 'sabaq', slot: 1 }]); // without a first ayah there is nothing to say
+  await open();
+  await sees(/^Something went wrong in the app/);
+  server.getNext.mockResolvedValue(NEXT);
+  await press('Try again');
+  await sees('What is next');
+  quiet.mockRestore();
+});
+
+test('grades shows each school class, and a low grade is like any other', async () => {
+  await open();
+  await press('Grades', 'tab');
+  expect(await screen.findByLabelText('Math, last grade 65, Tuesday 22 December. 40% complete, 2 missing')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Science, no grade yet')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Tuesday 15 December, grade 91.5')).toBeOnTheScreen();
+  expect(screen.queryByLabelText(/^Tuesday 22 December/)).toBeNull(); // it stands above already
+  expect(screen.queryByLabelText(/24 November/)).toBeNull();
+  await press('Show all 4');
+  expect(screen.getByLabelText('Tuesday 24 November, grade 84')).toBeOnTheScreen();
+  expect(screen.queryByText(/70|low|under|behind/i)).toBeNull();
+});
+
+test('grades are of the chosen child, and say when there are none or they do not load', async () => {
+  server.getParentHome.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], children: [YUSUF, SAFIYA] });
+  const fails = new Error('no connection');
+  jest.mocked(grades.getCourses).mockRejectedValueOnce(fails).mockRejectedValueOnce(fails);
+  await open('/parent/grades');
+  expect(await screen.findByText(/^Could not load the grades\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
+  await press('Try again');
+  await sees('Math');
+  await press(/choose another child/);
+  await press(/^Safiya/);
+  await sees('No school classes yet.');
+  expect(screen.queryByText('Math')).toBeNull();
 });

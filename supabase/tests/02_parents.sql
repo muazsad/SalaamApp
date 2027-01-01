@@ -62,8 +62,7 @@ select throws_ok($$
 $$, '42501', null, 'a parent cannot add a mistake count');
 select is(pg_temp.rows_changed($$ update public.attendance set status = 'excused' $$), 0,
   'a parent cannot change attendance');
-select is(pg_temp.rows_changed($$ delete from public.attendance $$), 0,
-  'a parent cannot delete attendance');
+select throws_ok($$ delete from public.attendance $$, '42501', null, 'a parent cannot delete attendance');
 select throws_ok($$
   insert into public.attendance (student_id, day, status)
   values (pg_temp.id('yusuf'), private.school_today() - 1, 'present')

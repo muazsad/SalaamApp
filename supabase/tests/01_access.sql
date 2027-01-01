@@ -2,7 +2,7 @@
 -- on purpose. Section 10: "Someone signed out can read nothing."
 begin;
 \ir helpers.psql
-select plan(30);
+select plan(35);
 
 select is_empty($$
   select c.relname from pg_class c
@@ -28,9 +28,23 @@ select results_eq($$
     and has_function_privilege('authenticated', p.oid, 'execute')
   order by 1
 $$, $$ values
-  ('register_push_token(text)' collate "C"),
-  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb)')
-$$, 'signed in: only these two functions can be called from the app');
+  ('class_progress()' collate "C"),
+  ('decide_absence(uuid,report_status,report_status)'),
+  ('delete_grade(uuid,uuid)'),
+  ('delete_recitation(uuid,uuid,jsonb)'),
+  ('early_warnings()'),
+  ('juz_heard(uuid,date,uuid)'),
+  ('low_grades()'),
+  ('my_announcements()'),
+  ('read_announcement(uuid)'),
+  ('register_push_token(text)'),
+  ('report_absence(uuid,uuid,date,date,text)'),
+  ('save_grade(uuid,uuid,jsonb,uuid)'),
+  ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
+  ('server_time()'),
+  ('take_back_absence(uuid)'),
+  ('who_comes(uuid,date)')
+$$, 'signed in: only these sixteen functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -38,10 +52,10 @@ select results_eq($$
     and has_table_privilege('authenticated', c.oid, 'insert, update, delete, truncate')
   order by 1
 $$, $$ values
-  ('attendance' collate "C"), ('class_teachers'), ('classes'), ('finished_juz'), ('guardians'),
-  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('school_settings'),
-  ('staff'), ('student_setup'), ('students')
-$$, 'signed in: profiles, messages and push_tickets can never be written from the app');
+  ('announcements' collate "C"), ('attendance'), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
+  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('schedules'), ('school_breaks'),
+  ('school_settings'), ('staff'), ('student_setup'), ('students')
+$$, 'signed in: profiles, messages, push_tickets, grades and absence_reports can never be written from the app');
 
 select ok(not has_table_privilege('authenticated', 'public.push_tickets', 'select'),
   'signed in: push_tickets cannot even be read');
@@ -53,11 +67,15 @@ select throws_ok('select * from public.' || t, '42501', null, 'signed out: canno
 from unnest(array[
   'profiles', 'staff', 'classes', 'class_teachers', 'students', 'guardians', 'student_setup',
   'finished_juz', 'attendance', 'recitations', 'recitation_mistakes', 'next_portions',
-  'push_tokens', 'messages', 'push_tickets', 'school_settings'
+  'push_tokens', 'messages', 'push_tickets', 'school_settings', 'courses', 'course_students', 'grades'
 ]) as t;
 
 select throws_ok($$ select pg_temp.save_sabaq('yusuf', 0) $$, '42501', null,
   'signed out: cannot save a recitation');
+select throws_ok($$ select public.delete_recitation(pg_temp.id('yusuf'), pg_temp.id('a lesson')) $$, '42501', null,
+  'signed out: cannot delete a recitation');
+select throws_ok($$ select * from public.juz_heard(pg_temp.id('class_a'), current_date) $$, '42501', null,
+  'signed out: cannot ask when a juz was heard');
 select throws_ok($$ select public.register_push_token('token') $$, '42501', null,
   'signed out: cannot register a phone');
 select throws_ok($$ select public.claim_due_messages() $$, '42501', null,

@@ -1,4 +1,4 @@
-import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, zonesToChoose, childrenToChoose } from './form';
+import { hasLeft, missingFromBreak, missingFromSchedule, missingFromSettings, onlyClass, readDetails, readPhone, phoneText, settingsToSave, sortBreaks, startingOn, startTeaching, teachersToChoose, tidyName, toggled, toggledDay, WEEKDAYS, withAll, zonesToChoose, studentsToChoose, changedDetails, startDetails, tidyDetails } from './form';
 import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
@@ -45,17 +45,20 @@ describe('who someone is', () => {
   });
 });
 
-test('only what was added or taken away is sent', () => {
-  expect(linksToSave(['a', 'b'], ['b', 'c'])).toEqual({ add: ['c'], remove: ['a'] });
+test('choosing one or a whole group, and taking it out again', () => {
   expect(toggled(['a'], 'b')).toEqual(['a', 'b']);
   expect(toggled(['a', 'b'], 'a')).toEqual(['b']);
+  expect(withAll(['a', 'c'], ['a', 'b'])).toEqual(['a', 'c', 'b']); // some were missing
+  expect(withAll(['a', 'c', 'b'], ['a', 'b'])).toEqual(['c']); // all were there
 });
 
-test('a form is changed only when what it would save is', () => {
-  const opened = { name: 'A', ids: ['1', '2'], on: true };
-  expect(isChanged(opened, { ...opened, ids: ['2', '1'] })).toBe(false);
-  expect(isChanged(opened, { ...opened, ids: ['1'] })).toBe(true);
-  expect(isChanged(opened, { ...opened, on: false })).toBe(true);
+test('a phone number or an email that is typed another way is the same one', () => {
+  const details = { full_name: 'Amina Example', email: 'amina@example.com', phone: '+14135550123' };
+  const opened = startDetails(details);
+  expect(tidyDetails({ name: ' Amina  Example', email: ' Amina@Example.com', phone: '413 555 0123' })).toEqual(tidyDetails(opened));
+  expect(tidyDetails({ name: '', email: ' amina ', phone: ' 12 ' })).toEqual({ name: '', email: 'amina', phone: '12' });
+  expect(changedDetails(details, {})).toEqual({});
+  expect(changedDetails({ ...details, email: null }, { name: 'Amina Example', email: '' })).toEqual({ full_name: 'Amina Example', email: null });
 });
 
 test('the only class is chosen already', () => {
@@ -65,24 +68,16 @@ test('the only class is chosen already', () => {
 });
 
 test('a student who has left can stay linked, but not be chosen anew', () => {
-  const student = (id: string, left_on: string | null): ManagedStudent => ({ id, full_name: id, class_id: 'a', left_on });
+  const student = (id: string, left_on: string | null): ManagedStudent => ({ id, full_name: id, class_id: 'a', schedule_id: null, left_on });
   const students = [student('here', null), student('gone', '2026-12-30'), student('leaving', '2026-12-31')];
   expect(students.map((one) => hasLeft(one, '2026-12-30'))).toEqual([false, true, false]);
-  expect(childrenToChoose(students, [], '2026-12-30').map(({ id }) => id)).toEqual(['here', 'leaving']);
-  expect(childrenToChoose(students, ['gone'], '2026-12-30')).toHaveLength(3);
+  expect(studentsToChoose(students, [], '2026-12-30').map(({ id }) => id)).toEqual(['here', 'leaving']);
+  expect(studentsToChoose(students, ['gone'], '2026-12-30')).toHaveLength(3);
 });
 
 describe('school settings', () => {
-  const settings: Settings = { school_name: 'School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 };
+  const settings: Settings = { school_name: 'School', time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], starts_at: '08:00:00', daily_message_at: '17:00:00', absence_alert_minutes: 60, study_days_per_year: 200 };
 
-  test('the message time moves by a quarter of an hour', () => {
-    expect(quartersOf('17:00:00')).toBe(68);
-    expect(timeOf(69)).toBe('17:15:00');
-    expect([timeOf(0), timeOf(LAST_QUARTER)]).toEqual(['00:00:00', '23:45:00']);
-    expect(timeOf(quartersOf('17:10:00'))).toBe('17:10:00'); // one that was set some other way
-    expect(timeOf(quartersOf('17:10:00') + 1)).toBe('17:25:00');
-    expect(['00:00:00', '09:05:00', '12:30:00', '17:00:00', '23:45:00'].map(clockText)).toEqual(['12:00 am', '9:05 am', '12:30 pm', '5:00 pm', '11:45 pm']);
-  });
   test('needs a name and at least one school day', () => {
     expect(missingFromSettings(settings)).toBeNull();
     expect(missingFromSettings({ ...settings, school_name: '  ' })).toBe('Enter the name of the school');
@@ -105,4 +100,37 @@ test('a new teacher is active and no admin, and only teachers who work here can 
     ({ id, staff: is_active === null ? null : { display_name: id, is_admin: false, is_active, class_ids: [] } }) as unknown as Person;
   const people = [someone('here', true), someone('gone', false), someone('still in this class', false), someone('parent', null)];
   expect(teachersToChoose(people, ['still in this class']).map(({ id }) => id)).toEqual(['here', 'still in this class']);
+});
+
+test('a break needs a name and a day, and never lasts longer than a year', () => {
+  const draft = { name: 'Spring break', starts_on: '2027-02-01', ends_on: '2027-02-05' };
+  expect(missingFromBreak(draft)).toBeNull();
+  expect(missingFromBreak({ ...draft, name: '  ' })).toBe('Enter the name of the break');
+  expect(missingFromBreak({ name: 'Spring break', starts_on: null, ends_on: null })).toBe('Choose the first day');
+  expect(missingFromBreak({ ...draft, ends_on: '2028-02-02' })).toBeNull(); // as many days as the database takes
+  expect(missingFromBreak({ ...draft, ends_on: '2028-02-03' })).toBe('Longer than a year');
+});
+
+test('the first day of a break is its last day too, until another one is chosen', () => {
+  expect(startingOn({ name: '', starts_on: null, ends_on: null }, '2027-02-01')).toEqual({ starts_on: '2027-02-01', ends_on: '2027-02-01' });
+  const draft = { name: '', starts_on: '2027-02-01', ends_on: '2027-02-05' };
+  expect(startingOn(draft, '2027-02-05')).toEqual({ starts_on: '2027-02-05' });
+  expect(startingOn(draft, '2027-02-06')).toEqual({ starts_on: '2027-02-06', ends_on: '2027-02-06' });
+});
+
+test('breaks that are over come last, the latest first. One that ends today is not over', () => {
+  const made = (id: string, starts_on: string, ends_on: string) => ({ id, name: id, starts_on, ends_on });
+  const breaks = [made('autumn', '2026-10-05', '2026-10-09'), made('november', '2026-11-26', '2026-11-27'), made('winter', '2026-12-24', '2026-12-30'), made('spring', '2027-02-01', '2027-02-05')];
+  const ids = ({ coming, over }: ReturnType<typeof sortBreaks>) => [coming.map(({ id }) => id), over.map(({ id }) => id)];
+  expect(ids(sortBreaks(breaks, '2026-12-30'))).toEqual([['winter', 'spring'], ['november', 'autumn']]);
+  expect(ids(sortBreaks(breaks, '2026-12-31'))).toEqual([['spring'], ['winter', 'november', 'autumn']]);
+});
+
+test('a schedule needs a name and a day', () => {
+  const draft = { name: 'Quran only', days: [1], starts_at: '11:00:00' };
+  expect(missingFromSchedule(draft)).toBeNull();
+  expect(missingFromSchedule({ ...draft, name: ' ' })).toBe('Enter the name of the schedule');
+  expect(missingFromSchedule({ ...draft, days: [] })).toBe('Choose the days');
+  expect(toggledDay([1, 3], 2)).toEqual([1, 2, 3]);
+  expect(toggledDay([1, 3], 3)).toEqual([1]);
 });

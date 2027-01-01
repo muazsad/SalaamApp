@@ -1,5 +1,5 @@
-// Stands in for the database while the lesson screens are tried out. Everything stays in the phone's
-// memory, so closing the app starts the class again. Only ../api.ts may use this file.
+// Stands in for the database in the tests of the lesson screens. The app never loads this file. What the
+// real database does is checked in supabase/checks/lessons.live.ts.
 //
 // Saving does what the database function `save_recitation` does, including what it refuses.
 
@@ -7,9 +7,9 @@ import type { AttendanceStatus } from '@/features/attendance/status';
 import { addDays, dayText, schoolToday, weekday, type Day } from '@/lib/dates';
 
 import { ALL_QUARTERS, ayahTiles, chooseEnd, edit, saveInput, startDraft, type FormFor } from '../form';
-import type { AbsenceAlert, Part, Recitation, SaveInput, StaffHome, Student } from '../types';
+import type { AbsenceAlert, Part, Recitation, SaveInput, Student } from '../types';
 import type { NextPortion, Result } from '../wording';
-import { CLASS, LARGE_CLASS, type MadeUpStudent } from './school';
+import { CLASS, type MadeUpStudent } from './school';
 
 type Row = Recitation & { student_id: string };
 type StudentRow = Omit<Student, 'attendance' | 'alert' | 'recitations' | 'next' | 'heard' | 'last_para'> & { class_id: string; alert: AbsenceAlert | null };
@@ -17,8 +17,7 @@ type StudentRow = Omit<Student, 'attendance' | 'alert' | 'recitations' | 'next' 
 const TIME_ZONE = 'America/New_York';
 const SCHOOL_DAYS = [1, 2, 3, 4, 6];
 
-export function openSchool({ large = false, now = () => new Date() } = {}) {
-  const classes = [{ id: 'class-1', name: 'Practice class' }, ...(large ? [{ id: 'class-2', name: 'Class of 50' }] : [])];
+export function openSchool({ now = () => new Date() } = {}) {
   const students = new Map<string, StudentRow>();
   const attendance = new Map<string, AttendanceStatus>(); // by student and day
   const recitations = new Map<string, Row>(); // by student, day, kind and slot
@@ -90,7 +89,7 @@ export function openSchool({ large = false, now = () => new Date() } = {}) {
 
   const school = {
     today,
-    staffHome: (): StaffHome => ({ time_zone: TIME_ZONE, school_days: SCHOOL_DAYS, classes }),
+    home: { time_zone: TIME_ZONE, school_days: SCHOOL_DAYS, study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] },
     classDay: (classId: string, day: Day): Student[] =>
       [...students.values()].filter((row) => row.class_id === classId).map((row) => studentOn(row, day)),
     save,
@@ -128,6 +127,9 @@ export function openSchool({ large = false, now = () => new Date() } = {}) {
       surah_order: made.backward ? 'backward' : 'forward',
       finished_juz: made.finished,
       alert: made.alert ?? null,
+      comes: 'now',
+      reported: false,
+      starts_at: '08:00:00',
     });
     if (made.sabaq) {
       const [surah, ayah] = made.sabaq.from;
@@ -177,7 +179,6 @@ export function openSchool({ large = false, now = () => new Date() } = {}) {
   }
 
   CLASS.forEach(enrol('class-1'));
-  if (large) LARGE_CLASS.forEach(enrol('class-2'));
   return school;
 }
 

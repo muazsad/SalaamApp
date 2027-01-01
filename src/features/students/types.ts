@@ -1,11 +1,10 @@
 // What the students list and the student page are given. Staff only: unlike the parent screens, these
 // hold mistake counts. The names are the database's own column names.
 
-import type { AttendanceStatus } from '@/features/attendance/status';
+import type { AttendanceStatus, Attended } from '@/features/attendance/status';
 import type { Lesson, Next, Progress, Week } from '@/features/children/types';
 import type { SurahOrder } from '@/features/recitations/next';
 import type { AbsenceAlert } from '@/features/recitations/types';
-import type { Day } from '@/lib/dates';
 
 export type SchoolClass = { id: string; name: string };
 
@@ -42,7 +41,7 @@ export type StudentDetails = Pick<Progress, 'finished'> & {
   booked: Next | null;
   /** Of the last four weeks, for the pace. */
   sabaqs: Progress['sabaqs'];
-  attendance: { day: Day; status: AttendanceStatus }[];
+  attendance: Attended[];
 };
 
 export type StaffLesson = Lesson & Counted & { lines: number | null };

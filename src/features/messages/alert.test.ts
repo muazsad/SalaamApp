@@ -17,7 +17,7 @@ test('an absence is only news on the same day, and a daily record also later', (
 });
 
 const NOW = new Date('2027-01-06T14:05:00Z');
-const alert = (rest: Partial<QueuedAlert> = {}): QueuedAlert => ({ send_after: '2027-01-06T15:05:00+00:00', sent_at: null, attempts: 0, last_error: null, ...rest });
+const alert = (rest: Partial<QueuedAlert> = {}): QueuedAlert => ({ profile_id: 'mother', after_correction: false, send_after: '2027-01-06T15:05:00+00:00', sent_at: null, attempts: 0, last_error: null, ...rest });
 const TOLD = alert({ attempts: 1, sent_at: '2027-01-06T14:01:00+00:00' });
 const NO_PHONE = alert({ attempts: 1, last_error: 'no_phone' });
 const WAITING: AlertState = { state: 'waiting', until: '2027-01-06T15:05:00+00:00' };
@@ -35,3 +35,12 @@ test.each<[string, QueuedAlert[], AlertState]>([
   ['the sender is a minute late', [alert({ send_after: '2027-01-06T14:04:00+00:00' })], { state: 'waiting', until: '2027-01-06T14:04:00+00:00' }],
   ['the sender does not run at all', [alert({ send_after: '2027-01-06T13:59:00+00:00' })], { state: 'not_reached' }],
 ])('%s', (_, alerts, state) => expect(alertState(alerts, NOW)).toEqual(state));
+
+const FATHER = { profile_id: 'father' };
+test.each<[string, QueuedAlert[], AlertState]>([
+  ['the alert of the one who reported it waits for ever', [alert({ send_after: '2027-01-06T13:00:00+00:00' })], { state: 'reported' }],
+  ['the other parent cannot be reached, but one knows', [alert(), { ...NO_PHONE, ...FATHER }], { state: 'reported' }],
+  ['the other parent was told', [alert(), { ...TOLD, ...FATHER }], { state: 'told' }],
+  ['they heard since that the child is at school', [{ ...NO_PHONE, after_correction: true }], { state: 'not_reached' }],
+  ['the one who reported it is no parent any more', [alert(FATHER)], WAITING],
+])('reported by a mother: %s', (_, alerts, state) => expect(alertState(alerts, NOW, ['mother', null])).toEqual(state));

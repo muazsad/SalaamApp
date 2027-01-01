@@ -1,10 +1,10 @@
 // The rules of the Manage forms: what may be saved, and what a change comes down to.
 
 import { emailInput } from '@/features/auth/rules';
+import { type Day, daysBetween } from '@/lib/dates';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
-import type { Links } from './api';
-import type { Details, ManagedClass, ManagedStudent, Person, Settings, Staff } from './types';
+import type { AnnouncementRow, BreakRow, Details, ManagedClass, ManagedStudent, Person, ScheduleRow, SchoolBreak, Settings, Staff } from './types';
 
 export const MAX_NAME = 100;
 
@@ -31,6 +31,20 @@ export const startDetails = (person?: Details): DetailsDraft => ({
   name: person?.full_name ?? '',
   email: person?.email ?? '',
   phone: person?.phone ? phoneText(person.phone) : '',
+});
+
+/** As it is saved. What cannot be right stays as it was typed. */
+export const tidyDetails = ({ name, email, phone }: DetailsDraft): DetailsDraft => ({
+  name: tidyName(name),
+  email: emailInput.safeParse(email).data ?? email.trim(),
+  phone: readPhone(phone) ?? phone.trim(),
+});
+
+/** Only the details whose boxes were changed. */
+export const changedDetails = ({ full_name, email, phone }: Details, changes: Partial<DetailsDraft>): Partial<Details> => ({
+  ...('name' in changes && { full_name }),
+  ...('email' in changes && { email }),
+  ...('phone' in changes && { phone }),
 });
 
 export type DetailsProblems = { name?: string; email?: string; phone?: string };
@@ -63,28 +77,17 @@ export function readDetails(draft: DetailsDraft, needs: Needs): { details: Detai
 export const toggled = (chosen: readonly string[], id: string): string[] =>
   chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id];
 
-/** What to add and what to take away to get from one set to the other. */
-export const linksToSave = (before: readonly string[], after: readonly string[]): Links => ({
-  add: after.filter((id) => !before.includes(id)),
-  remove: before.filter((id) => !after.includes(id)),
-});
-
-const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((one) => b.includes(one));
-
-/** Whether a form differs from how it was opened. The order in which things were chosen does not count. */
-export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean =>
-  (Object.keys(draft) as (keyof Draft)[]).some((key) => {
-    const [before, after] = [opened[key], draft[key]];
-    return Array.isArray(before) && Array.isArray(after) ? !sameSet(before.map(String), after.map(String)) : before !== after;
-  });
-
 /** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */
 export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>
   people.filter(({ id, staff }) => staff !== null && (staff.is_active || chosen.includes(id)));
 
-/** The children a parent can be given: everyone at the school now, and whoever is already linked. */
-export const childrenToChoose = (students: readonly ManagedStudent[], chosen: readonly string[], today: string): ManagedStudent[] =>
+/** The students a parent or a school class can be given: everyone at the school now, and whoever is already chosen. */
+export const studentsToChoose = (students: readonly ManagedStudent[], chosen: readonly string[], today: string): ManagedStudent[] =>
   students.filter((student) => !hasLeft(student, today) || chosen.includes(student.id));
+
+/** Everyone in a group is added at once, or taken out when all of them were chosen already. */
+export const withAll = (chosen: readonly string[], group: readonly string[]): string[] =>
+  group.every((id) => chosen.includes(id)) ? chosen.filter((id) => !group.includes(id)) : [...new Set([...chosen, ...group])];
 
 export const hasLeft = ({ left_on }: ManagedStudent, today: string): boolean => left_on !== null && left_on <= today;
 
@@ -95,6 +98,47 @@ export type TeachingDraft = Staff & { is_active: boolean };
 
 export const startTeaching = (person?: Person): TeachingDraft =>
   person?.staff ?? { display_name: '', is_admin: false, is_active: true, class_ids: [] };
+
+// School breaks -----------------------------------------------------------------
+
+export type BreakDraft = { name: string; starts_on: Day | null; ends_on: Day | null };
+
+/** A new first day after the last one moves the last one along. So a break of one day takes one choice. */
+export const startingOn = ({ ends_on }: BreakDraft, starts_on: Day): Partial<BreakDraft> =>
+  ends_on === null || ends_on < starts_on ? { starts_on, ends_on: starts_on } : { starts_on };
+
+/** What is sent of a break. Save waits for both days, so there is nothing to send about one that is not chosen. */
+export const daysChosen = ({ starts_on, ends_on, ...rest }: Partial<BreakDraft>): Partial<BreakRow> => ({
+  ...rest,
+  ...(starts_on && { starts_on }),
+  ...(ends_on && { ends_on }),
+});
+
+export const MOST_BREAK_DAYS = 366; // a wrong year would silence every warning, so the database refuses more
+
+/** What is still missing, in the words of the Save button. Null when it can be saved. */
+export function missingFromBreak({ name, starts_on, ends_on }: BreakDraft): string | null {
+  if (tidyName(name) === '') return 'Enter the name of the break';
+  if (starts_on === null || ends_on === null) return 'Choose the first day';
+  return daysBetween(starts_on, ends_on) > MOST_BREAK_DAYS ? 'Longer than a year' : null;
+}
+
+/** Now and later in the order of the calendar, and the ones that are over, the latest first. */
+export const sortBreaks = (breaks: readonly SchoolBreak[], today: Day) => ({
+  coming: breaks.filter(({ ends_on }) => ends_on >= today),
+  over: breaks.filter(({ ends_on }) => ends_on < today).reverse(),
+});
+
+// Schedules ---------------------------------------------------------------------
+
+export const toggledDay = (days: readonly number[], day: number): number[] =>
+  days.includes(day) ? days.filter((one) => one !== day) : [...days, day].sort();
+
+/** What is still missing, in the words of the Save button. Null when it can be saved. */
+export function missingFromSchedule({ name, days }: ScheduleRow): string | null {
+  if (tidyName(name) === '') return 'Enter the name of the schedule';
+  return days.length === 0 ? 'Choose the days' : null;
+}
 
 // School settings ---------------------------------------------------------------
 
@@ -115,28 +159,6 @@ export const zonesToChoose = (current: string) =>
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, n) => ({ day: n + 1, name }));
 
-/** The message time goes up and down by a quarter of an hour. */
-const QUARTER = 15;
-export const LAST_QUARTER = (24 * 60) / QUARTER - 1;
-
-/** "17:00:00" is 68 quarters of an hour after midnight. */
-export function quartersOf(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number);
-  return (hours * 60 + minutes) / QUARTER;
-}
-
-export function timeOf(quarters: number): string {
-  const minutes = Math.round(quarters * QUARTER);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}:00`;
-}
-
-/** "5:00 pm" */
-export function clockText(time: string): string {
-  const [hours, minutes] = time.split(':');
-  return `${Number(hours) % 12 || 12}:${minutes} ${Number(hours) < 12 ? 'am' : 'pm'}`;
-}
-
 /** What is still missing, in the words of the Save button. Null when it can be saved. */
 export function missingFromSettings({ school_name, school_days }: Settings): string | null {
   if (tidyName(school_name) === '') return 'Enter the name of the school';
@@ -148,3 +170,12 @@ export const settingsToSave = (draft: Settings): Settings => ({
   school_name: tidyName(draft.school_name),
   school_days: [...draft.school_days].sort(),
 });
+
+export const MAX_ANNOUNCEMENT = 1000;
+
+/** The blank lines inside it stay. */
+export const tidyAnnouncement = ({ text, class_ids }: AnnouncementRow): AnnouncementRow => ({ text: text.trim(), class_ids });
+
+/** A new one has no classes chosen yet, which is not the same as everyone. */
+export const missingFromAnnouncement = ({ text, class_ids }: AnnouncementRow): string | null =>
+  text.trim() === '' ? 'Write the announcement' : class_ids?.length === 0 ? 'Choose who it is for' : null;

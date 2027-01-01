@@ -22,17 +22,22 @@ export type ChildViewProps = {
   openOn: Day | null;
 };
 
-type Props = { title: string; view: (props: ChildViewProps) => ReactNode };
+type Props = {
+  title: string;
+  view: (props: ChildViewProps) => ReactNode;
+  /** What is about the whole family, above the children. */
+  top?: (props: Pick<ChildViewProps, 'today'>) => ReactNode;
+};
 
 /** What both parent screens share: the title, the child, and everything that can go wrong first. */
-export function ParentScreen({ title, view }: Props) {
+export function ParentScreen({ title, ...views }: Props) {
   const home = useParentHome();
   const { refreshing, refresh } = usePullToRefresh();
   return (
     <Screen aboveTabs onRefresh={refresh} refreshing={refreshing}>
       <Header title={title} after={<AccountButton />} />
       {home.data ? (
-        <ChildView home={home.data} view={view} />
+        <ChildView home={home.data} {...views} />
       ) : home.isError ? (
         <ErrorState message="Could not load your children. Check the connection and try again." onRetry={() => void home.refetch()} />
       ) : (
@@ -42,7 +47,7 @@ export function ParentScreen({ title, view }: Props) {
   );
 }
 
-function ChildView({ home, view: View }: { home: ParentHome; view: Props['view'] }) {
+function ChildView({ home, view: View, top: Top }: { home: ParentHome } & Omit<Props, 'title'>) {
   const today = useToday(home.time_zone);
   const [chosen, choose] = useChosenChild();
   const child = home.children.find(({ id }) => id === chosen.childId) ?? home.children[0];
@@ -51,6 +56,7 @@ function ChildView({ home, view: View }: { home: ParentHome; view: Props['view']
   }
   return (
     <>
+      {Top && <Top today={today} />}
       <ChildSwitcher all={home.children} child={child} onChoose={(childId) => choose(childId)} />
       {/* The key makes everything below start again for another child, or when a message is opened. */}
       <View

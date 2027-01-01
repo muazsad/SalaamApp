@@ -10,7 +10,7 @@ module.exports = class extends require(ExpoEnvironment) {
     // For the checks that need another program: one that is run to its end, and one that keeps running.
     this.global.runProgram = (name, args, input = '') => execFileSync(name, args, { input, encoding: 'utf8' }).trim();
     this.global.startScript = (path) => {
-      const program = spawn(process.execPath, [path], { stdio: 'ignore' });
+      const program = spawn(process.execPath, [path], { stdio: ['ignore', 'ignore', 'inherit'] });
       return () => program.kill();
     };
   }

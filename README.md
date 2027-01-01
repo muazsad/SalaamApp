@@ -38,15 +38,7 @@ npx supabase start && npx supabase status -o env --override-name api.url=EXPO_PU
 
 ## Try the lesson screens
 
-A teacher or an admin who signs in lands on Record: a practice class of 15 made-up students, already filled in with a few weeks of lessons. It is not connected to the database yet, so that a teacher can try the screens first. Students, next to it, does read and save in the database. Nothing recorded there is sent anywhere, and no parent sees it: it stays in the phone's memory, and closing the app starts the class again. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved.
-
-To see a second class of 50, with the class picker and the search box:
-
-```sh
-EXPO_PUBLIC_PRACTICE=large npm run phone -- --clear
-```
-
-`src/features/recitations/api.ts` is the only file that knows the students are made up. That is where the database will be connected.
+Sign in as `kareem@example.com`. Record shows Class 1. What you save there is in the local database, and Yusuf's parent, `parent01@example.com`, sees it at once. Turning on flight mode before Save shows what a teacher sees when a lesson could not be saved. A student who is "Not set up yet" asks for the set-up first.
 
 ## Try the messages
 
@@ -54,10 +46,14 @@ Expo Go cannot get push messages, so nothing pops up on the phone. `npm run phon
 
 1. Sign in as `parent01@example.com` and choose "Turn on messages".
 2. Open http://localhost:8081 in the computer's browser. Sign in as `admin@example.com` there and turn on messages too.
-3. As the admin, set the wait under Manage, School to 2 minutes. Then mark Yusuf absent under Students.
+3. As the admin, set the wait under Manage, School to 2 minutes. Then mark Yusuf absent: Record, Take attendance.
 4. Within three minutes the page shows both messages. "Open it in the app" opens the day that a tap on the message would open.
 
-The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day. The lesson screens are not connected yet, so for now only the tests show it.
+The daily record goes out at 5:00 pm on a school day, for students with a lesson recorded that day.
+
+## The test site
+
+<https://controlpad-test.vercel.app> is the app in a browser, with a made-up school that starts again every night. Anyone can try it as a teacher, a parent or an admin. It is published from the branch `next`. [supabase/test-site](supabase/test-site/README.md) explains how it works and how to change it.
 
 ## Check the code
 
@@ -73,7 +69,7 @@ This runs types, lint and tests. GitHub runs the same on every pull request.
 npx supabase start
 ```
 
-It comes with a made-up school: two classes, 20 students, three staff and their parents. Three of the students have lessons up to the last school day, so that a parent has something to read: sign in as `parent01@example.com` for two of them, or as `kareem@example.com` to see Yusuf's page as a teacher. The list of logins is at the top of `supabase/seed.sql`. To go back to that school after trying things out:
+It comes with a made-up school: two classes, 25 students, three staff and their parents. Everyone has lessons up to the last school day but Aisha and Noor, who are new. Sign in as `parent01@example.com` to read two of them, or as `kareem@example.com` to record a class of 15. The list of logins is at the top of `supabase/seed.sql`. To go back to that school after trying things out:
 
 ```sh
 npx supabase db reset
@@ -98,18 +94,28 @@ npm run staff:test
 ```
 
 ```sh
+npm run lessons:test
+```
+
+```sh
 npm run people:test
+```
+
+```sh
+npm run grades:test
 ```
 
 ```sh
 npm run messages:test
 ```
 
-The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
 
-## Set up a hosted project
+## Set up the production project
 
-Staging and production need the same sign-in settings as `supabase/config.jsonc`, in the Supabase dashboard under Authentication:
+This is for the school's own database, with real people in it. The test site (section 7 of the spec) is set up in another way: it holds made-up data only, and `send-messages` is never deployed or scheduled there.
+
+Production needs the same sign-in settings as `supabase/config.jsonc`, in the Supabase dashboard under Authentication:
 
 - Turn off "Allow new users to sign up".
 - Put `supabase/templates/code.html` in both the "Magic link" and the "Confirm sign up" email templates.

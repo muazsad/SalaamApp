@@ -29,7 +29,7 @@ const { realFetch, runProgram, startScript } = globalThis as unknown as {
   startScript: (path: string) => () => void;
 };
 
-const FAKE = 'http://127.0.0.1:54330';
+const FAKE = 'http://127.0.0.1:18330';
 const person = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
 const ADMIN = '00000000-0000-4000-8000-000000000001';
 const KAREEM = '00000000-0000-4000-8000-000000000002'; // teaches Class 1, and is a parent of Idris
@@ -76,7 +76,7 @@ const queue = (filter = '') => asServer<Row[]>(`/rest/v1/messages?order=id${filt
 const change = (settings: Record<string, unknown>) => asServer('/rest/v1/school_settings?id=eq.true', 'PATCH', settings);
 
 /** What the teacher's phone does on Save. */
-const mark = (id: string, status: AttendanceStatus) => saveAttendance(today, { assumedPresent: [], marked: [{ id, status }] });
+const mark = (id: string, status: AttendanceStatus) => saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id, status }] });
 
 const SABAQ = { kind: 'sabaq', start_surah: 4, start_ayah: 75, end_surah: 4, end_ayah: 76, lines: 6, result: 'good', recorded_by: KAREEM };
 /** A lesson that was saved at this moment, by default long before the message time. */
@@ -98,7 +98,10 @@ let settings: Record<string, unknown>;
 
 beforeAll(async () => {
   stopFake = startScript('scripts/fake-push.mjs');
-  for (let tries = 0; tries < 50 && !(await fake('GET').catch(() => null)); tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+  for (let tries = 0; !(await fake('GET').catch(() => null)); tries++) {
+    if (tries === 40) throw new Error('The stand-in for the push service did not start.');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   await startWatching(); // gives every mistake count a number that is easy to spot
   globalThis.fetch = realFetch;
   [settings] = await asServer<Record<string, unknown>[]>('/rest/v1/school_settings');
@@ -128,10 +131,11 @@ afterEach(async () => {
   await asServer('/rest/v1/push_tokens?token=neq.none', 'DELETE');
   await change(settings);
 
-  // Whatever the test was about: nobody was sent a mistake count, or anything about another child.
+  // Whatever the test was about: nobody was sent a mistake count, or anything about another child. The
+  // numbers of the messages and the stand-in's own clock are left out, because they can hold 987 by chance.
   const owners = new Map(owned.map(([token, owner]) => [token, owner]));
   for (const message of messages) {
-    expect(JSON.stringify({ ...message, data: { ...message.data, message: null }, collapseId: null, tag: null })).not.toContain(String(COUNT));
+    expect(JSON.stringify({ ...message, data: { ...message.data, message: null }, collapseId: null, tag: null, at: null })).not.toContain(String(COUNT));
     const owner = owners.get(message.to);
     if (owner === ADMIN) continue;
     const own = links.filter(({ profile_id }) => profile_id === owner).map(({ student_id }) => student_id);
@@ -161,7 +165,7 @@ describe('an absence today', () => {
   });
 
   test('admins hear after two minutes, in one notice with all the names, and parents after the wait', async () => {
-    await saveAttendance(today, { assumedPresent: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }] });
+    await saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }] });
     later(1.9);
     await run();
     expect(await received()).toEqual([]);
@@ -265,7 +269,7 @@ describe('an absence today', () => {
 
   test('excused sends nothing, and neither does a past day', async () => {
     await mark(YUSUF, 'excused');
-    await saveAttendance('2026-12-28', { assumedPresent: [], marked: [{ id: AISHA, status: 'absent' }] });
+    await saveAttendance('2026-12-28', { assumedPresent: [], assumedAway: [], marked: [{ id: AISHA, status: 'absent' }] });
     try {
       later(120);
       await run();
@@ -693,7 +697,7 @@ describe('what the app does itself', () => {
     await give(MOTHER, 'mother');
     sql(`delete from public.guardians where student_id = '${IBRAHIM}'`);
     try {
-      await saveAttendance(today, { assumedPresent: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'absent' }] });
+      await saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'absent' }] });
       const told = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
       const [{ send_after }] = await queue(`&student_id=eq.${YUSUF}&kind=eq.absence`);
       const waiting = { state: 'waiting', at: told.format(new Date(send_after)).replace(/\s?[AP]M$/, '') };
@@ -762,7 +766,7 @@ describe('the Edge Function and its schedule', () => {
 
   test('on this computer it is set to the stand-in, and that is where its messages arrive', async () => {
     const env = runProgram('docker', ['exec', 'supabase_edge_runtime_controlpad', 'printenv', 'PUSH_SERVICE_URL']);
-    expect(env).toBe('http://host.docker.internal:54330');
+    expect(env).toBe('http://host.docker.internal:18330');
     await signIn('kareem@example.com');
     await Promise.all([give(ADMIN, 'admin'), give(MOTHER, 'mother')]);
     await mark(YUSUF, 'absent');

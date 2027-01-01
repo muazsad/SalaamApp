@@ -41,7 +41,9 @@ export function useSaveSetup(studentId: string, today: Day) {
     // Waits for the new set-up, so that the page does not show the old one first.
     onSuccess: () => client.invalidateQueries({ queryKey: studentKey(studentId) }),
     onError: () => void client.invalidateQueries({ queryKey: studentKey(studentId) }), // part of it may have been saved
-    onSettled: () => void client.invalidateQueries({ queryKey: ['students'] }),
+    onSettled: () => {
+      for (const queryKey of [['students'], ['class-day']]) void client.invalidateQueries({ queryKey });
+    },
   });
 }
 
@@ -51,7 +53,7 @@ export function usePullToRefresh() {
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([SCHOOL, ['students'], ['student'], ['roll'], ['child']].map((queryKey) => client.refetchQueries({ queryKey, type: 'active' })));
+    await Promise.all([SCHOOL, ['students'], ['student'], ['class-day'], ['roll'], ['child']].map((queryKey) => client.refetchQueries({ queryKey, type: 'active' })));
     setRefreshing(false);
   };
   return { refreshing, refresh: () => void refresh() };

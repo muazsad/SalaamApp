@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { Me } from '@/features/auth/rules';
 import type { AbsenceAlert } from '@/features/recitations/types';
+import { now } from '@/lib/clock';
 import { schoolClock, type Day } from '@/lib/dates';
 
 import { alertState, type QueuedAlert } from '../../../supabase/functions/_shared/messages';
@@ -49,7 +50,7 @@ function timeText(moment: string, timeZone: string): string {
   return `${Number(hours) % 12 || 12}:${minutes}`;
 }
 
-export function absenceAlert(alerts: readonly QueuedAlert[], timeZone: string, now: Date = new Date()): AbsenceAlert {
-  const result = alertState(alerts, now);
+export function absenceAlert(alerts: readonly QueuedAlert[], timeZone: string, reporters: readonly (string | null)[] = [], at: Date = now()): AbsenceAlert {
+  const result = alertState(alerts, at, reporters);
   return result.state === 'waiting' ? { state: 'waiting', at: timeText(result.until, timeZone) } : result;
 }

@@ -10,14 +10,15 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Question } from '@/components/Question';
 import { Screen } from '@/components/Screen';
+import { type ToSend, useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
-import { changeDetails, removePerson, saveChildren, saveStaff } from '../api';
-import { linksToSave, phoneText, readDetails, startDetails, startTeaching, tidyName } from '../form';
-import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
+import { changeDetails, changeStaff, makeTeacher, removePerson, saveChildren } from '../api';
+import { changedDetails, phoneText, readDetails, startDetails, startTeaching, type TeachingDraft, tidyDetails, tidyName } from '../form';
+import { useRefreshEveryone, useRemove, useSave } from '../hooks';
 import type { Everyone, Person } from '../types';
 import { invitationText, listed, messagesText, notSaved } from '../wording';
-import { ChildrenField } from './ChildrenField';
+import { ChildrenField } from './StudentsField';
 import { DetailsFields } from './DetailsFields';
 import { SaveArea } from './SaveArea';
 import { ActiveChoice, TeachingFields } from './TeachingFields';
@@ -155,7 +156,7 @@ function ShareInvitation({ school, email }: { school: string; email: string }) {
 }
 
 function DetailsForm({ person, people, onEdited, onSaving, onClose, onSaved }: FormProps & { person: Person; people: Person[] }) {
-  const form = useDraft(() => startDetails(person), onEdited);
+  const form = useDraft(() => startDetails(person), { tidy: tidyDetails, onEdited });
   const save = useSave(changeDetails);
   const [tried, setTried] = useState(false);
   const read = readDetails(form.draft, { email: person.staff !== null || person.email !== null });
@@ -164,7 +165,7 @@ function DetailsForm({ person, people, onEdited, onSaving, onClose, onSaved }: F
     setTried(true);
     if (!details) return;
     onSaving(true);
-    save.mutate([person.id, details], { onSuccess: onSaved, onError: () => onSaving(false) });
+    save.mutate([person.id, changedDetails(details, form.send().changes)], { onSuccess: onSaved, onError: () => onSaving(false) });
   };
   return (
     <>
@@ -211,16 +212,17 @@ function Teaching({ person: { staff }, everyone, button }: { person: Person; eve
 }
 
 function TeachingForm({ person, everyone, isMe, onEdited, onSaving, onClose, onSaved }: FormProps & { person: Person; everyone: Everyone; isMe: boolean }) {
-  const form = useDraft(() => startTeaching(person), onEdited);
-  const save = useSave(saveStaff);
+  const form = useDraft(() => startTeaching(person), { tidy: (typed) => ({ ...typed, display_name: tidyName(typed.display_name) }), onEdited });
   const { draft, change } = form;
+  const save = useSave(async ({ changes: { class_ids: _, ...changes }, links }: ToSend<TeachingDraft>) => {
+    const { class_ids: __, ...row } = { ...draft, display_name: tidyName(draft.display_name) };
+    if (person.staff) await changeStaff(person.id, changes, links('class_ids'));
+    else await makeTeacher(person.id, row, changes, links('class_ids'));
+  });
   const lacks = person.email === null ? 'Add an email first' : tidyName(draft.display_name) === '' ? 'Enter the name that parents see' : null;
   const send = () => {
     onSaving(true);
-    save.mutate([person.id, { ...draft, display_name: tidyName(draft.display_name) }, linksToSave(form.opened.class_ids, draft.class_ids)], {
-      onSuccess: onSaved,
-      onError: () => onSaving(false),
-    });
+    save.mutate([form.send()], { onSuccess: onSaved, onError: () => onSaving(false) });
   };
   return (
     <>
@@ -241,11 +243,11 @@ function TeachingForm({ person, everyone, isMe, onEdited, onSaving, onClose, onS
 }
 
 function ChildrenForm({ person, everyone, today, onEdited, onSaving, onClose, onSaved }: FormProps & ManageProps & { person: Person }) {
-  const form = useDraft(() => ({ child_ids: person.child_ids }), onEdited);
+  const form = useDraft(() => ({ child_ids: person.child_ids }), { onEdited });
   const save = useSave(saveChildren);
   const send = () => {
     onSaving(true);
-    save.mutate([person.id, linksToSave(form.opened.child_ids, form.draft.child_ids)], { onSuccess: onSaved, onError: () => onSaving(false) });
+    save.mutate([person.id, form.send().links('child_ids')], { onSuccess: onSaved, onError: () => onSaving(false) });
   };
   return (
     <>

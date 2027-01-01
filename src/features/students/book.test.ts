@@ -13,12 +13,12 @@ const WEEK: StaffWeek = {
     lesson('sabaq', '2026-12-28', { mistakes: 1, note: 'Fluent.' }),
     lesson('fail', '2026-12-29', { result: 'fail', lines: 9, note: 'Again.', teacher: null }),
   ],
-  attendance: [{ day: '2026-12-28', status: 'late' }, { day: '2026-12-30', status: 'absent' }],
+  attendance: [{ day: '2026-12-28', status: 'late', arrived_at: null }, { day: '2026-12-30', status: 'absent', arrived_at: null }],
 };
 
 test('a row for each school day up to today, with the parts in the order of a lesson', () => {
   const days = bookDays(MONDAY, SCHOOL_DAYS, WEEK, '2026-12-30');
-  expect(days.map(({ day, status, lines }) => [day, status, lines.map(({ id }) => id)])).toEqual([
+  expect(days.map(({ day, mark, lines }) => [day, mark?.status ?? null, lines.map(({ id }) => id)])).toEqual([
     ['2026-12-28', 'late', ['sabaq', 'dhor']],
     ['2026-12-29', null, ['fail']],
     ['2026-12-30', 'absent', []],

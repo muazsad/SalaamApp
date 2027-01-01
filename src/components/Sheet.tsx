@@ -1,9 +1,10 @@
-import type { PropsWithChildren, ReactNode } from 'react';
+import { createContext, type PropsWithChildren, type ReactNode, use, useLayoutEffect } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
+import { testSite } from '@/features/test-site';
 import { colors, spacing, touch } from '@/theme';
 
 type Props = PropsWithChildren<{
@@ -14,10 +15,22 @@ type Props = PropsWithChildren<{
   footer?: ReactNode;
 }>;
 
+/**
+ * Told when a sheet opens and when it closes. What is typed or chosen in a sheet is not in the form under
+ * it yet, so a form that changes by itself has to wait until they are all closed.
+ */
+export const SheetWatcher = createContext<(isOpen: boolean) => void>(() => {});
+
 /** A page that slides over the screen for one question, and gives the screen back unchanged. */
 export function Sheet({ title, onClose, onShow, footer, children }: Props) {
+  const tell = use(SheetWatcher);
+  useLayoutEffect(() => {
+    tell(true);
+    return () => tell(false);
+  }, [tell]);
   return (
     <Modal animationType="slide" onRequestClose={onClose} onShow={onShow}>
+      {testSite && <testSite.Banner />}
       <SafeAreaProvider>
         <SafeAreaView style={styles.screen}>
           <View style={styles.header}>

@@ -3,9 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
+import NotFound from '@/app/+not-found';
 import Account from '@/app/account';
 import Index from '@/app/index';
 import * as ParentLayout from '@/app/parent/_layout';
+import ParentGrades from '@/app/parent/grades';
 import ParentProgress from '@/app/parent/progress';
 import ParentHome from '@/app/parent/record/index';
 import SignIn from '@/app/sign-in';
@@ -13,14 +15,17 @@ import StaffLayout from '@/app/staff/_layout';
 import * as StaffTabs from '@/app/staff/(tabs)/_layout';
 import StaffHome from '@/app/staff/(tabs)/record/index';
 import StaffManage from '@/app/staff/(tabs)/manage/index';
+import StaffSummary from '@/app/staff/(tabs)/summary/index';
 import StaffStudents from '@/app/staff/(tabs)/students/index';
 import StaffAttendance from '@/app/staff/attendance';
 import ManageLayout from '@/app/staff/manage/_layout';
 import ManagePeople from '@/app/staff/manage/people/index';
+import StaffGrades from '@/app/staff/grades/[studentId]';
 import StaffStudent from '@/app/staff/students/[studentId]';
 import * as children from '@/features/children/api';
 import * as people from '@/features/people/api';
 import * as students from '@/features/students/api';
+import * as summary from '@/features/summary/api';
 
 import { Refused } from '@/lib/supabase';
 
@@ -33,6 +38,7 @@ jest.mock('./api');
 jest.mock('@/features/children/api');
 jest.mock('@/features/people/api');
 jest.mock('@/features/students/api');
+jest.mock('@/features/summary/api');
 
 const server = jest.mocked(api);
 const TEACHER: Me = { fullName: 'Maryam Example', email: 'maryam@example.com', staffName: 'Ustadha Maryam', isAdmin: false, isParent: false };
@@ -68,6 +74,7 @@ const Root = () => (
 );
 const ROUTES = {
   _layout: Root,
+  '+not-found': NotFound,
   index: Index,
   'sign-in': SignIn,
   account: Account,
@@ -75,14 +82,17 @@ const ROUTES = {
   'staff/(tabs)/_layout': StaffTabs,
   'staff/(tabs)/record/index': StaffHome,
   'staff/(tabs)/students/index': StaffStudents,
+  'staff/(tabs)/summary/index': StaffSummary,
   'staff/(tabs)/manage/index': StaffManage,
   'staff/manage/_layout': ManageLayout,
   'staff/manage/people/index': ManagePeople,
   'staff/students/[studentId]': StaffStudent,
+  'staff/grades/[studentId]': StaffGrades,
   'staff/attendance': StaffAttendance,
   'parent/_layout': ParentLayout,
   'parent/record/index': ParentHome,
   'parent/progress': ParentProgress,
+  'parent/grades': ParentGrades,
 };
 
 async function open(address: string, me: Me | null | 'signed out') {
@@ -93,7 +103,7 @@ async function open(address: string, me: Me | null | 'signed out') {
 const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
-test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/manage/people', '/staff/attendance?classId=class-1', '/parent/record', '/account'])(
+test.each(['/', '/staff/record', '/staff/students', '/staff/summary', '/staff/manage', '/staff/manage/people', '/staff/grades/yusuf?courseId=math', '/staff/attendance?classId=class-1', '/parent/record', '/account', '/nowhere'])(
   'someone signed out who opens %s has to sign in',
   async (address) => {
     await open(address, 'signed out');
@@ -107,21 +117,29 @@ test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/man
 test.each([
   ['a teacher', TEACHER, '/', '/staff/record'],
   ['a teacher', TEACHER, '/parent/record', '/staff/record'],
+  ['a teacher', TEACHER, '/staff/nowhere', '/staff/record'],
+  ['a parent', PARENT, '/nowhere', '/parent/record'],
   ['a teacher', TEACHER, '/sign-in', '/staff/record'],
   ['a parent', PARENT, '/', '/parent/record'],
   ['a parent', PARENT, '/staff/record', '/parent/record'],
   ['a parent', PARENT, '/staff/students', '/parent/record'],
   ['a parent', PARENT, '/staff/students/yusuf', '/parent/record'],
+  ['a parent', PARENT, '/staff/grades/yusuf?courseId=math', '/parent/record'],
   ['a parent', PARENT, '/staff/attendance?classId=class-1', '/parent/record'],
   ['a teacher', TEACHER, '/staff/students/yusuf', '/staff/students/yusuf'],
+  ['a teacher', TEACHER, '/staff/grades/yusuf?courseId=math', '/staff/grades/yusuf'],
   ['a teacher', TEACHER, '/staff/attendance?classId=class-1', '/staff/attendance'],
   ['an admin', ADMIN, '/', '/staff/record'],
+  ['an admin', ADMIN, '/staff/summary', '/staff/summary'],
+  ['a parent', PARENT, '/staff/summary', '/parent/record'],
   ['an admin', ADMIN, '/staff/manage', '/staff/manage'],
   ['an admin', ADMIN, '/staff/manage/people', '/staff/manage/people'],
   ['a parent', PARENT, '/staff/manage', '/parent/record'],
   ['a parent', PARENT, '/staff/manage/people', '/parent/record'],
   ['a parent', PARENT, '/parent/progress', '/parent/progress'],
+  ['a parent', PARENT, '/parent/grades', '/parent/grades'],
   ['a teacher', TEACHER, '/parent/progress', '/staff/record'],
+  ['a teacher', TEACHER, '/parent/grades', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/', '/staff/record'],
   ['a teacher who is a parent', BOTH, '/parent/record', '/parent/record'],
 ])('%s %# who opens the app lands in the right view', async (_who, me, address, path) => {
@@ -157,9 +175,11 @@ test('a teacher made inactive is moved out of the staff view', async () => {
   expect(screen).toHavePathname('/');
 });
 
-test.each(['/staff/manage', '/staff/manage/people'])('a teacher who opens %s does not get to see or load it', async (address) => {
+test.each(['/staff/manage', '/staff/manage/people', '/staff/summary'])('a teacher who opens %s does not get to see or load it', async (address) => {
   await open(address, TEACHER);
   await lands('/staff/record');
+  expect(screen.queryByRole('tab', { name: 'Summary' })).toBeNull();
+  expect(summary.getToday).not.toHaveBeenCalled();
   expect(screen.queryByRole('tab', { name: 'Manage' })).toBeNull();
   expect(people.getEveryone).not.toHaveBeenCalled();
 });

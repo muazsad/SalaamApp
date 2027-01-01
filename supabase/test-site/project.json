@@ -1,0 +1,11 @@
+{
+  "name": "controlpad-test",
+  "site": "https://controlpad-test.vercel.app",
+  "url": "https://rkgpxvssuunbxtytjpnl.supabase.co",
+  "publishable_key": "sb_publishable_0isHtxUSoAyo-VxDF0ernQ_gqBQPozr",
+  "seal": {
+    "id": "a8c92607-6e5b-4187-93a4-21dc78314f17",
+    "nonce": "76/Y4/Q2o/kNoIuukJ+K6w==",
+    "secret": "/HnsqpYh+3uafRWkOphCe23NCD2H5dK+ztS7HtBB47FnnOS6T4UR4PVn6Z4jT9DN83C8F9L57lV0iR1iJdh6H10="
+  }
+}
