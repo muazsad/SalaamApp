@@ -76,6 +76,7 @@ const problems = [];
 const [part, parts] = (SHARD ?? '1/1').split('/').map(Number);
 const flows = FLOWS.filter(({ name }) => !ONLY || new RegExp(ONLY).test(name)).filter((_, n) => n % parts === part - 1);
 for (const { name, as, run, store = {}, before } of flows) {
+  if (results.length === 0 && problems.length >= 6) break; // nothing works, so do not go on for an hour
   console.log(`${name} (${Math.round((Date.now() - started) / 1000)} s)`);
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
