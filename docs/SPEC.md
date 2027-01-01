@@ -526,9 +526,12 @@ Green, yellow and red are only ever used for results.
 - **Icons** are our own, drawn with the same round line as the thread. The account is a word, not an icon.
 - **The app icon** is a string of three beads in white on `thread`, two filled and the next one hollow, like a lesson that goes on tomorrow. The opening screen shows the same string in `thread` on white. `assets/images/icon.svg` is the drawing.
 - No gradients, glows, emoji or decorative Arabic text.
-- Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening.
+- Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening. In the calendar, where seven days share a line, a day on a phone of 320 points is 45 wide. On a phone under 376 points the calendar uses the whole width for that.
 - A word always goes with a colour, so nothing depends on seeing colour.
-- Text follows the phone's text size setting. Titles and names grow by as many points as the body text does, not by as many times. Screens scroll rather than cut text off. With large text, what stood side by side goes under each other, and beads on a thread take fewer to a line.
+- Text follows the phone's text size setting. Titles and names grow by as many points as the body text does, not by as many times. Screens scroll rather than cut text off. With large text, what stood side by side goes under each other, and beads on a thread take fewer to a line. What stays in view around a list, such as the title and the button of a sheet, then scrolls along with it.
+- The field that is being typed in always stays above the keyboard, on a screen and in a sheet.
+- A word is never broken in the middle. A text with a word that is too long for its line gets smaller until the word fits, down to the size of our smallest text. Only an email address may go on to the next line.
+- The words in the bar at the bottom stop growing where two of them no longer fit beside each other, at about one and a half times their size on the smallest phone. So the bar takes two lines at most, and never half of the screen.
 - Every icon and mark has a screen reader label, such as "Yusuf, sabaq, not recorded".
 - Use the student's name or "the student", never "he" or "she".
 - Light theme only.
@@ -1139,7 +1142,7 @@ The app stays quick for a class of 60, at the end of a school year. Nothing on t
 
 - `npm run speed:test` asks for everything that each screen loads, as a teacher, an admin and a parent, and counts the pages that the database looks at. Time differs from one computer to the next, and pages do not. GitHub runs it on every pull request.
 - It also fails when a list reaches 1,000 rows, because the server cuts off the rest without a word.
-- What was loaded in the last 5 seconds is not loaded again when another part of the same screen asks for it. A save always loads again.
+- A page under Manage loads the school once, not again for each part of the page. Every screen still loads again each time it is opened, so that it never shows what was there before a save.
 
 ### Choices that are not Muaz's yet
 

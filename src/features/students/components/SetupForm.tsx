@@ -8,10 +8,11 @@ import { Section } from '@/components/Section';
 import { FormPart } from '@/components/FormPart';
 import { TextField } from '@/components/TextField';
 import { Tile } from '@/components/Tile';
+import { useStacked } from '@/components/useStacked';
 import { ALL_JUZ, JuzPicker } from '@/features/recitations/components/JuzPicker';
 import type { SurahOrder } from '@/features/recitations/next';
 import { useDraft } from '@/lib/useDraft';
-import { spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 import {
   finishBeforeText,
@@ -29,6 +30,7 @@ import {
 } from '../setup';
 import type { Setup } from '../types';
 
+const WHERE = 'On the cover or the first page';
 const ORDERS: SurahOrder[] = ['forward', 'backward'];
 
 type Props = {
@@ -49,6 +51,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
   const { opened, draft, edited, change, send } = useDraft(() => startSetup(setup, finished), { tidy: tidySetup, onEdited });
   const lacks = missingFromSetup(draft);
   const before = finishBeforeText(draft);
+  const stacked = useStacked(); // then a hint in the field would be cut off
 
   return (
     <Section title={setup ? 'Change the set-up' : `Set up ${name} first`}>
@@ -70,12 +73,17 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
         <FormPart title="Publisher, if you know it">
           <TextField
             accessibilityLabel="Publisher, if you know it"
-            placeholder="On the cover or the first page"
+            placeholder={stacked ? undefined : WHERE}
             value={draft.publisher}
             onChangeText={(publisher) => change({ publisher })}
             maxLength={100}
             autoCorrect={false}
           />
+          {stacked && (
+            <AppText variant="label" color={colors.quiet}>
+              {WHERE}
+            </AppText>
+          )}
         </FormPart>
         <FormPart title="Order of the surahs">
           <BeadList choices={ORDERS.map((order) => ({ key: order, label: orderText(order), selected: draft.order === order, onPress: () => change({ order }) }))} />

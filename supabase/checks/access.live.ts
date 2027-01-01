@@ -1,5 +1,5 @@
 // Everyone who should not get in, trying every table and every function: `npm run access:test`. They talk
-// straight to the running local stack, as someone would who does not use the app. Section 20 of docs/SPEC.md
+// straight to the running local stack, as someone would who does not use the app. Section 21 of docs/SPEC.md
 // says who may do what, and TABLES and FUNCTIONS below are that section as code.
 //
 // What there is to try comes from the database itself. So a new table or function fails here until someone has

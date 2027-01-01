@@ -9,7 +9,7 @@ import { Screen } from '@/components/Screen';
 import type { Day } from '@/lib/dates';
 import { useToday } from '@/lib/useToday';
 
-import { useEveryone } from '../hooks';
+import { useEveryone, useEveryoneLoading } from '../hooks';
 import type { Everyone } from '../types';
 
 export type ManageProps = { everyone: Everyone; today: Day };
@@ -31,7 +31,7 @@ export function WithEveryone({ title, back, children }: Props) {
 
 /** Also for a page that already shows the school, when loading it again did not work. */
 export function LoadProblem() {
-  const { isError, refetch } = useEveryone();
+  const { isError, refetch } = useEveryoneLoading();
   return isError && <ErrorState message="Could not load the school. Check the connection and try again." onRetry={() => void refetch()} />;
 }
 

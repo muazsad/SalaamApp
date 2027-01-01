@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
@@ -27,6 +27,7 @@ const FITS = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
 /** A calendar, for a day that may be months away. For the days around today, a DaySheet is quicker. */
 export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: Props) {
   const [month, setMonth] = useState(() => monthOf(chosen ?? opensOn));
+  const narrow = (useWindowDimensions().width - 2 * spacing.l) / WEEKDAYS.length < touch.target;
   return (
     <Sheet title={title} onClose={onClose}>
       <View style={styles.top}>
@@ -36,7 +37,7 @@ export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: 
         </AppText>
         <IconButton name="forward" label="The month after" onPress={() => setMonth(nextMonth(month))} />
       </View>
-      <View>
+      <View style={narrow && styles.toTheEdges}>
         {/* Each day says its own weekday to a screen reader. */}
         <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {WEEKDAYS.map((name) => (
@@ -82,6 +83,7 @@ function DayCell({ day, chosen, disabled, onPress }: CellProps) {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   month: { flex: 1, textAlign: 'center' },
+  toTheEdges: { marginHorizontal: -spacing.l }, // a seventh of a small phone is hardly enough for a finger
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center' },
   number: { alignSelf: 'stretch', textAlign: 'center' },
