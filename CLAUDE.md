@@ -47,6 +47,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run real-build:test`: makes the real iPhone, Android and web builds, and proves that nothing of the test site is in them.
 - `npm run test-site:test`: checks the rules and the nightly reset of the test site on the running local stack, and empties the local database at the end.
 - `npm run app:test`: presses through the app in Chrome with Maestro: the three flows in `.maestro`. It builds the web version and starts the local database again with every day a school day. `npx supabase db reset` brings the usual made-up school back. Never point it at the test site.
+- `npm run speed:test`: loads a made-up school with a class of 60 and a whole year into the local database, and checks how much work each screen gives the database. Afterwards `npx supabase db reset` goes back to the small school, which the other checks need.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
 
 ## Things that are easy to get wrong
@@ -79,7 +80,10 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `describeDay` writes the message that parents get. It has no field for mistakes, and `queueDailyRecords` does not read them. Keep it that way.
 - The test site (`supabase/test-site/README.md`) has logins that everyone may use, so its database only ever holds made-up data. Its own parts are in `src/features/test-site/on.tsx`. Import them only through `@/features/test-site`, which is `null` everywhere else: `metro.config.js` swaps the two. A page that covers the whole screen has to show the banner too, as `Sheet` does.
 - A new migration or Edge Function reaches the test site by hand, after it is in `next`. The README there says how. Never deploy `send-messages` there.
-- A function that reads many recitations asks the access rules about each row, which is slow. Compare plain columns, without a cast, and let an index stop the search early. `juz_heard` took 30 seconds for a class with two years of lessons because of one `::smallint`, and a tenth of a second without it.
+- An access rule is asked about every row that a query looks at. So it never calls a function with that row's student: it looks the student up in a list that is made once, `student_id in (select private.taught_students())` or `private.own_children()` (migration 0019). With a function for each row, a class list of 60 took 14 times as long, and 40 parents who opened the app at once got errors. `supabase/tests/27_same_access.sql` tries every table and every way to write as everyone: add a new table about students to it.
+- A query that reads many recitations should compare plain columns, without a cast, and let an index stop the search early. `juz_heard` took 30 seconds for a class with two years of lessons because of one `::smallint`, and a tenth of a second without it.
+- `juz_heard` gives the second time of a juz only when the first was on that very day, because only a record of that day can be the one being corrected.
+- The server sends at most 1,000 rows, and says nothing about the rest. `npm run speed:test` fails when a screen gets that many.
 - When a juz was last heard comes only from recorded dhor and juz tests. Never add a question for it, in the form or in the set-up. Without a record it says "Not heard".
 - The daily record waits until a student's lessons have not changed for 15 minutes, going by `updated_at`. A deleted lesson leaves no time behind, so `delete_recitation` moves `updated_at` on the student's other lessons of that day. Never delete one any other way.
 - `src/lib/dates.ts` only passes on `supabase/functions/_shared/dates.ts`, so that the app and the sender always agree on what day it is.

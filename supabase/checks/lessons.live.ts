@@ -258,7 +258,8 @@ test('when each juz was last heard is what was recorded, and nothing for a new s
   const recorded = await asServer<{ id: string; juz: number; day: Day }[]>(`/rest/v1/recitations?student_id=eq.${YUSUF}&kind=in.(dhor,juz_test)&select=id,juz,day&order=day.desc`);
   for (const juz of [1, 2, 3, 4, 30]) {
     const days = recorded.filter((one) => one.juz === juz).map(({ day }) => day);
-    expect(yusuf.heard.filter((one) => one.juz === juz).map(({ day }) => day)).toEqual(days.slice(0, 2));
+    // The time before is sent only when the last was today: one of today can be corrected.
+    expect(yusuf.heard.filter((one) => one.juz === juz).map(({ day }) => day)).toEqual(days.slice(0, days[0] === today ? 2 : 1));
   }
   expect(aisha).toMatchObject({ current_juz: null, finished_juz: [], recitations: [], next: [], heard: [], last_para: null });
 });
