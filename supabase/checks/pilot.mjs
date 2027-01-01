@@ -3,6 +3,7 @@
 // `npx supabase db reset`. It starts the local database again, and puts back what was there.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -102,14 +103,19 @@ for (const [who, email, table, off, on] of [
 
     const rows = `/rest/v1/${table}?profile_id=eq.${lost.user.id}`;
     const { body: links } = await ask(rows, undefined, admin);
-    const isOut = async () => {
-      assert.equal((await students(lost.access_token)).status, 401);
-      assert.equal((await ask('/auth/v1/token?grant_type=refresh_token', { refresh_token: lost.refresh_token })).status, 400);
+    const isOut = async (phone = lost) => {
+      assert.equal((await students(phone.access_token)).status, 401);
+      assert.equal((await ask('/auth/v1/token?grant_type=refresh_token', { refresh_token: phone.refresh_token })).status, 400);
     };
-    for (const [method, body] of [off(links), on(links)]) {
-      assert.ok((await ask(method === 'POST' ? `/rest/v1/${table}` : rows, body, admin, method)).status < 300);
-      await isOut();
-    }
+    const change = async ([method, body]) => assert.ok((await ask(method === 'POST' ? `/rest/v1/${table}` : rows, body, admin, method)).status < 300);
+    await change(off());
+    await isOut();
+    // The codes still come to the lost phone, until the email is safe.
+    const meanwhile = (await signIn(email)).answer.body;
+    assert.deepEqual((await students(meanwhile.access_token)).body, []);
+    await change(on(links));
+    await isOut();
+    await isOut(meanwhile);
     const { answer } = await signIn(email);
     assert.deepEqual((await students(answer.body.access_token)).body, before);
     await isOut();
@@ -117,7 +123,7 @@ for (const [who, email, table, off, on] of [
   });
 }
 
-test('the words that parents sign go in as they are on the paper, and texting goes on and off', () => {
+test('the words that parents sign go in as they are on the paper, and texting goes on and off', async () => {
   // The line that makes the file, as the guide has it, up to where it opens TextEdit.
   const [, make] = /^(printf "insert into public\.text_wordings.+) && open -e wording\.sql$/m.exec(guide);
   execFileSync('bash', ['-c', make], { cwd: folder });
@@ -129,10 +135,25 @@ test('the words that parents sign go in as they are on the paper, and texting go
   try {
     assert.equal(kept(), words);
     assert.match(supabase('db', 'query', '--remote=$REF', '--read-only', 'select version, words from public.text_wordings'), /January 2027/);
+    // One parent was recorded before. The guide finds them, and their form can be recorded again later.
+    const open = () => supabase('db', 'query', '--remote=$REF', '--read-only', 'select p.full_name, a.agreed_on, a.wording from public.text_agreements a join public.profiles p on p.id = a.profile_id where a.ended_at is null order by p.full_name');
+    const admin = (await signIn('admin@example.com')).answer.body.access_token;
+    const [id, name, phone] = psql("select id, full_name, phone from public.profiles where email = 'parent11@example.com'").trim().split('|');
+    const record = (agreement) => ask('/rest/v1/rpc/record_text_agreement', { p_id: agreement, p_profile_id: id, p_phone: phone, p_agreed_on: '2026-12-01', p_how: 'later_form', p_wording: 'January 2027' }, admin);
+    const agreement = randomUUID();
+    assert.ok(!open().includes(name));
+    assert.deepEqual(await record(agreement), { status: 204, body: null });
+    assert.ok(open().includes(name));
+    assert.equal((await ask('/rest/v1/rpc/end_text_agreement', { p_id: agreement }, admin)).status, 204);
+    assert.ok(!open().includes(name));
+    assert.equal((await record(randomUUID())).status, 204);
+    psql(`delete from public.text_agreements where profile_id = '${id}'`);
+
     supabase('db', 'query', '--remote=$REF', "update private.texting set is_on = true, contact = 'office@school.example'");
     assert.match(look(), /Texts to parents +│ on/);
   } finally {
     supabase('db', 'query', '--remote=$REF', 'update private.texting set is_on = false');
+    psql("delete from public.text_agreements where wording = 'January 2027'");
     supabase('db', 'query', '--remote=$REF', "delete from public.text_wordings where version = 'January 2027'");
   }
   assert.match(look(), /Texts to parents +│ off/);

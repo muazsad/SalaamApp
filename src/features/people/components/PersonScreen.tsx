@@ -231,6 +231,7 @@ function TeachingForm({ person, everyone, isMe, onEdited, onSaving, onClose, onS
   return (
     <>
       {person.email === null && <AppText>A teacher works in the app, so they need an email to sign in.</AppText>}
+      {!person.staff && person.child_ids.length > 0 && <AppText>They are signed out once, and sign in again with a new code.</AppText>}
       <TeachingFields draft={draft} onChange={change} classes={everyone.classes} isMe={isMe} />
       {person.staff && !isMe && <ActiveChoice draft={draft} onChange={change} />}
       <SaveArea

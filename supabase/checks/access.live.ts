@@ -518,7 +518,7 @@ test.each(WAYS)('a phone that was signed in stays out after its teacher was swit
   expect(await canRenew(phones[0])).toBe(false);
 
   // Whoever has the phone may also get the email with the code.
-  if (by !== 'taking them off the staff') phones.push(await signIn('wrong-back@example.com'));
+  phones.push(await signIn('wrong-back@example.com'));
   await on(id);
   for (const phone of phones) expect([await isIn(phone), await canRenew(phone)]).toEqual([false, false]);
   expect(await seesChild(await signIn('wrong-back@example.com'))).toBe(true); // with a new code
@@ -532,8 +532,12 @@ test('the same for a parent who loses the last child here, and not before', asyn
   expect([await Promise.all(phones.map(seesChild)), phonesOf(id)]).toEqual([[true, true], 2]); // the other child is still here
 
   expect((await asAdmin(`/rest/v1/guardians?profile_id=eq.${id}`, 'DELETE')).status).toBe(200);
-  sql(`insert into public.guardians (profile_id, student_id) values ('${id}', '${CHILD}')`);
-  expect([await Promise.all(phones.map(isIn)), await Promise.all(phones.map(canRenew)), phonesOf(id)]).toEqual([[false, false], [false, false], 0]);
+  // Whoever has the phone may also get the email with the code. Two children linked in one go are both the first.
+  phones.push(await signIn('wrong-unlinked@example.com'));
+  expect(await seesChild(phones[2])).toBe(false);
+  const both = [CHILD, student(14)].map((student_id) => ({ profile_id: id, student_id }));
+  expect((await asAdmin('/rest/v1/guardians', 'POST', both)).status).toBe(201);
+  expect([await Promise.all(phones.map(isIn)), await Promise.all(phones.map(canRenew)), phonesOf(id)]).toEqual([[false, false, false], [false, false, false], 0]);
   expect(await seesChild(await signIn('wrong-unlinked@example.com'))).toBe(true);
   sql(`delete from public.guardians where profile_id = '${id}'`);
 });

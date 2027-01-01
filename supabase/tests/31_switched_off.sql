@@ -49,5 +49,25 @@ insert into auth.sessions (id, user_id) values (gen_random_uuid(), pg_temp.id('t
 update public.staff set is_active = true where profile_id = pg_temp.id('teacher_b');
 select is(pg_temp.is_in('teacher_b'), '1 signed in, 0 on the list', 'a new sign-in stays');
 
+
+-- The first child, also when two are linked in one go. Not the next one, and not for someone who works here.
+insert into auth.sessions (id, user_id) select gen_random_uuid(), pg_temp.id(name) from unnest('{mother,father,other_parent,second_admin}'::text[]) as name;
+insert into public.push_tokens (token, profile_id) select 'new phone of ' || name, pg_temp.id(name) from unnest('{mother,father,other_parent,second_admin}'::text[]) as name;
+insert into public.guardians (profile_id, student_id) values
+  (pg_temp.id('mother'), pg_temp.id('yusuf')), (pg_temp.id('mother'), pg_temp.id('maryam')), (pg_temp.id('father'), pg_temp.id('yusuf')), (pg_temp.id('admin'), pg_temp.id('yusuf'));
+insert into public.staff (profile_id, display_name) values (pg_temp.id('second_admin'), 'Back again');
+update public.guardians set profile_id = pg_temp.id('other_parent') where profile_id = pg_temp.id('father');
+select is(pg_temp.is_in(name), '0 signed in, 0 on the list', what) from (values
+  ('mother', 'a parent who gets two children in one go signs in anew'),
+  ('father', 'so does one who gets a child and loses it again'),
+  ('other_parent', 'and one who gets the link of someone else'),
+  ('second_admin', 'and someone who is put on the staff again')
+) as goes (name, what);
+select is(pg_temp.is_in('admin'), '1 signed in, 1 on the list', 'someone who works here stays when a child is linked');
+insert into auth.sessions (id, user_id) values (gen_random_uuid(), pg_temp.id('mother'));
+insert into public.guardians (profile_id, student_id) values (pg_temp.id('mother'), pg_temp.id('dawud'));
+insert into public.guardians (profile_id, student_id) values (pg_temp.id('mother'), pg_temp.id('dawud')) on conflict do nothing;
+select is(pg_temp.is_in('mother'), '1 signed in, 0 on the list', 'a parent stays when one more child is linked');
+
 select * from finish();
 rollback;

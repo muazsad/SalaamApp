@@ -1238,7 +1238,7 @@ The pass that a phone shows with each request stays good for an hour, also when 
 A phone that shows nothing is not signed out. It can wait, renew its session for months, and see everything again once its owner is switched on again. For a lost phone that is a way back in. So whoever is switched off is signed out as well:
 
 - **"Works at the school now" is switched, off or on:** every session of that person ends, and their phones go off the list for messages. Whoever is switched on again signs in with a new code. That ends the sessions once more, because whoever has a lost phone may have signed in with it meanwhile. It counts for a teacher who is a parent here too: they sign in again and see their own children.
-- **Someone is taken off the staff,** or **a parent loses their last child here:** the same. With another child here, or while they work here, they stay signed in, because nothing was closed to them.
+- **Someone is taken off the staff or put on it,** or **a parent loses their last child here or gets the first one:** the same. So a parent who becomes a teacher signs in once more. With another child here, or while they work here, a parent stays signed in, because nothing was closed to them.
 - It does not matter how it is done: the database does it (migration 0023), so it also holds for a change in the dashboard.
 
 Three switches leave people signed in, because they go on using the app: a teacher who gets other classes, an admin who becomes a teacher only, and a parent of whom one child of several is unlinked. What they may no longer see is closed at once all the same. So none of these is the way to shut out a lost phone.

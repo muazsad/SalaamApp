@@ -526,11 +526,17 @@ Take one or two people of the staff, with phones at two phone companies, who hav
 2. **Change the name or contact**: their mobile number.
 3. **Record an agreement**: the day and the form, as on the paper. Then **Save the agreement**.
 
-**Nobody else has an agreement yet,** so nobody else gets a text in the next step.
-
 **Undo:** **Stop the texts** on the same page.
 
 ### 8. Switch it on
+
+**First look who has an agreement.** An admin may have recorded parents already, and each of them gets the text to confirm a few minutes after you switch it on. **Tried.**
+
+```sh
+npx supabase db query --remote=$REF --read-only "select p.full_name, a.agreed_on, a.wording from public.text_agreements a join public.profiles p on p.id = a.profile_id where a.ended_at is null order by p.full_name"
+```
+
+**You should see** only the people of step 7. Is someone else there? An admin opens that person under **Manage**, **People**, and taps **Stop the texts**. Keep their form: in step 9 you record the same one again. Then look once more, and nobody records another one until step 9.
 
 Put the school's own email or phone number in it. Parents who reply HELP can get it as the answer. **Tried.**
 
@@ -557,7 +563,7 @@ Afterwards set the minutes back to **60**, and remove the made-up student with *
 
 ### 9. The parents
 
-Record the agreement of each parent who signed, as in step 7. Each gets the text to confirm. Nobody else is ever texted.
+Record the agreement of each parent who signed, as in step 7. Also of those whose texts you stopped in step 8. Each gets the text to confirm. Nobody else is ever texted.
 
 **The day's record by text stays off.** It has a switch of its own. Before you use it, read "Choices" in section 23: it makes up nearly all of the cost, and the form has to name it.
 
