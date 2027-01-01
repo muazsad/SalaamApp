@@ -7,6 +7,7 @@ const PERSON = { admin: `${P}00001`, kareem: `${P}00002`, maryam: `${P}00003`, p
 const SCHEDULE = `${P}00401`;
 const ANNOUNCEMENT = `${P}00602`;
 const TODAY = () => globalThis.schoolToday;
+const yesterday = () => new Date(Date.parse(TODAY()) - 86400000).toISOString().slice(0, 10);
 const KAREEM = 'kareem@example.com', MARYAM = 'maryam@example.com', ADMIN = 'admin@example.com', PARENT = 'parent01@example.com', START = 'start@example.com';
 const LONG = 'The whole portion was fluent, but the long vowels in the third ayah need care. Please listen to it twice tonight, and once before school.';
 
@@ -134,7 +135,7 @@ export const FLOWS = [
     await app.go(record(1, 'juz_test')); await app.see('Booked'); await app.shot('juz-test'); await app.press('Change the booking'); await app.sleep(500); await app.shot('juz-test-book', { max: 2 }); await app.press('Another juz'); await app.shot('juz-test-book-juz', { max: 2 }); await app.press('Close'); await app.sleep(400);
     await app.press('Fail'); await app.press('Save'); await app.sleep(500); await app.shot('juz-test-again', { max: 2 });
   } },
-  states('record', KAREEM, 'Still to record', () => record(3, 'sabaq'), 'Could not load', undefined),
+  states('record', KAREEM, 'Still to record', () => record(3, 'sabaq', { day: yesterday() }), 'Could not load', undefined),
   // Attendance ------------------------------------------------------------------------------
   { name: 'attendance', as: KAREEM, run: async (app) => {
     await app.see('Still to record'); await app.go(`/staff/attendance?classId=${C1}&from=record`); await app.see('Everyone'); await app.shot('attendance');
@@ -159,7 +160,7 @@ export const FLOWS = [
   { name: 'student-new', as: KAREEM, run: async (app) => { await app.see('Still to record'); await app.go(`/staff/students/${S(99)}`); await app.see('Set up'); await app.shot('student-new', { max: 12 }); } },
   { name: 'student-other', as: KAREEM, run: async (app) => { await app.see('Still to record'); await app.go(`/staff/students/${S(15)}`); await app.see('not in your class'); await app.shot('student-not-in-class'); } },
   states('student', KAREEM, 'Still to record', `/staff/students/${S(1)}`, 'Could not load'),
-  { name: 'student-parts-failed', as: KAREEM, run: async (app) => { await app.see('Still to record'); app.mode('offline', { only: /student_setup|course_students|finished_juz|day=gte/ }); await app.ask('go', { to: `/staff/students/${S(1)}` }); await app.see('Could not load this week'); await app.sleep(1500); await app.shot('student-parts-error'); } },
+  { name: 'student-parts-failed', as: KAREEM, run: async (app) => { await app.see('Still to record'); app.mode('offline', { only: /course_students|recitations\?/ }); await app.ask('go', { to: `/staff/students/${S(1)}` }); await app.see('Could not load this week'); await app.sleep(1500); await app.shot('student-parts-error'); } },
   // School grades ---------------------------------------------------------------------------
   { name: 'grades', as: KAREEM, run: async (app) => {
     const to = `/staff/grades/${S(6)}?courseId=${COURSE.social}`;
@@ -192,27 +193,27 @@ export const FLOWS = [
   { name: 'parent-start', as: START, run: async (app) => { await app.see('Report an absence'); await app.shot('parent-empty', { max: 6 }); await app.ask('tab', { to: '/parent/progress' }); await app.sleep(900); await app.shot('progress-empty', { max: 9 }); await app.ask('tab', { to: '/parent/grades' }); await app.see('No school classes yet'); await app.shot('parent-grades-empty'); } },
   { name: 'parent-no-child', as: START, before: (app) => app.mode('change', { changes: [[/guardians\?/, () => []]] }), run: async (app) => { await app.see('No child is linked'); await app.shot('parent-no-child'); } },
   homeStates('parent', PARENT, 'parent', 'Could not load your children'),
-  { name: 'parent-parts-failed', as: PARENT, before: (app) => app.mode('offline', { only: /recitations|next_portions|absence_reports|my_announcements/ }), run: async (app) => { await app.see('Could not load'); await app.sleep(2500); await app.shot('parent-parts-error', { max: 9 }); await app.ask('tab', { to: '/parent/progress' }); await app.see('Could not load the progress'); await app.shot('progress-error'); } },
+  { name: 'parent-parts-failed', as: PARENT, before: (app) => app.mode('offline', { only: /next_portions|absence_reports|my_announcements/ }), run: async (app) => { await app.see('Could not load what is next'); await app.sleep(1500); await app.shot('parent-parts-error', { max: 9 }); app.mode('offline'); await app.press('The week before'); await app.see('Could not load the record'); await app.shot('parent-week-error', { max: 5 }); await app.ask('tab', { to: '/parent/progress' }); await app.see('Could not load the progress'); await app.shot('progress-error'); } },
   { name: 'parent-grades-failed', as: PARENT, run: async (app) => { await app.see('What is next'); app.mode('offline', { only: /course_students/ }); await app.ask('tab', { to: '/parent/grades' }); await app.see('Could not load the grades'); await app.shot('parent-grades-error'); } },
   // Admins ----------------------------------------------------------------------------------
-  { name: 'admin-class', as: ADMIN, run: async (app) => { await app.see('Still to record'); await app.shot('admin-class', { max: 2 }); await app.ask('tab', { to: '/staff/students' }); await app.sleep(700); await app.shot('admin-students', { max: 4 }); } },
+  { name: 'admin-class', as: ADMIN, run: async (app) => { await app.see('Class 3'); await app.shot('admin-class', { max: 2 }); await app.ask('tab', { to: '/staff/students' }); await app.sleep(700); await app.shot('admin-students', { max: 4 }); } },
   { name: 'summary', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.ask('tab', { to: '/staff/summary' }); await app.see('Grades under 70'); await app.shot('summary', { max: 12 });
+    await app.see('Class 3'); await app.ask('tab', { to: '/staff/summary' }); await app.see('Grades under 70'); await app.shot('summary', { max: 12 });
     await app.press('Ruqayya Example'); await app.sleep(600); await app.shot('summary-report'); app.mode('offline'); await app.press('Excused'); await app.sleep(800); await app.shot('summary-report-not-saved');
   } },
-  homeStates('summary', ADMIN, 'staff', 'Could not load', { home: 'Still to record', href: '/staff/summary' }),
-  { name: 'summary-parts-failed', as: ADMIN, run: async (app) => { await app.see('Still to record'); app.mode('offline', { only: /class_progress|early_warnings|low_grades|absence_reports|attendance/ }); await app.ask('tab', { to: '/staff/summary' }); await app.see('Could not load what is still'); await app.sleep(1500); await app.shot('summary-parts-error', { max: 9 }); } },
-  { name: 'summary-none', as: ADMIN, before: (app) => app.mode('change', { changes: [[/class_progress|early_warnings|low_grades|absence_reports/, () => []]] }), run: async (app) => { await app.see('Still to record'); await app.ask('tab', { to: '/staff/summary' }); await app.sleep(900); await app.shot('summary-none'); } },
+  homeStates('summary', ADMIN, 'staff', 'Could not load', { home: 'Class 3', href: '/staff/summary' }),
+  { name: 'summary-parts-failed', as: ADMIN, run: async (app) => { await app.see('Class 3'); app.mode('offline', { only: /class_progress|early_warnings|low_grades|absence_reports|attendance/ }); await app.ask('tab', { to: '/staff/summary' }); await app.see('Could not load what is still'); await app.sleep(1500); await app.shot('summary-parts-error', { max: 9 }); } },
+  { name: 'summary-none', as: ADMIN, before: (app) => app.mode('change', { changes: [[/class_progress|early_warnings|low_grades|absence_reports/, () => []]] }), run: async (app) => { await app.see('Class 3'); await app.ask('tab', { to: '/staff/summary' }); await app.sleep(900); await app.shot('summary-none'); } },
   { name: 'manage', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.ask('tab', { to: '/staff/manage' }); await app.see('School breaks'); await app.shot('manage');
+    await app.see('Class 3'); await app.ask('tab', { to: '/staff/manage' }); await app.see('School breaks'); await app.shot('manage');
     for (const [name, to, max] of [['students', 'students', 3], ['people', 'people', 4], ['classes', 'classes'], ['courses', 'school-classes'], ['breaks', 'breaks'], ['schedules', 'schedules'], ['announcements', 'announcements'], ['school', 'school', 14]]) { await app.go(`/staff/manage/${to}`); await app.sleep(400); await app.shot(`manage-${name}`, { max: max ?? 6 }); }
   } },
   { name: 'manage-forms', as: ADMIN, run: async (app) => {
-    await app.see('Still to record');
+    await app.see('Class 3');
     for (const [name, to, max] of [['class', `classes/${C2}`], ['class-new', 'classes/new'], ['course', `school-classes/${COURSE.social}`], ['course-new', 'school-classes/new'], ['schedule', `schedules/${SCHEDULE}`, 9], ['schedule-new', 'schedules/new', 9], ['break-new', 'breaks/new'], ['announcement', `announcements/${ANNOUNCEMENT}`], ['announcement-new', 'announcements/new'], ['student', `students/${S(1)}`, 9], ['student-new', 'students/new'], ['teacher-new', 'people/new?role=teacher'], ['parent-new', 'people/new?role=parent'], ['person', `people/${PERSON.maryam}`], ['person-parent', `people/${PERSON.parent}`], ['person-me', `people/${PERSON.admin}`]]) { await app.go(`/staff/manage/${to}`); await app.sleep(400); await app.shot(`manage-${name}`, { max: max ?? 7 }); }
   } },
   { name: 'manage-gone', as: ADMIN, run: async (app) => {
-    await app.see('Still to record');
+    await app.see('Class 3');
     for (const [name, to] of [['class', 'classes'], ['course', 'school-classes'], ['schedule', 'schedules'], ['break', 'breaks'], ['announcement', 'announcements'], ['student', 'students'], ['person', 'people']]) { await app.go(`/staff/manage/${to}/${P}00999`); await app.sleep(400); await app.shot(`manage-${name}-gone`); }
   } },
   { name: 'manage-empty', as: ADMIN, before: (app) => app.mode('change', { changes: [[/\/(classes|students|courses|school_breaks|schedules|announcements)\?/, () => []]] }), run: async (app) => {
@@ -221,34 +222,34 @@ export const FLOWS = [
     await app.go('/staff/manage/people/new?role=parent'); await app.press('Choose the children'); await app.sleep(500); await app.shot('manage-empty-children');
   } },
   { name: 'manage-break', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.go('/staff/manage/breaks'); await app.press('Made-up break'); await app.sleep(400); await app.shot('manage-break'); const { presses } = await app.ask('report'); await app.press(presses.filter(({ label }) => /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(label))[0].label); await app.sleep(600); await app.shot('manage-break-month'); await app.press('Close'); await app.sleep(400);
+    await app.see('Class 3'); await app.go('/staff/manage/breaks'); await app.press('Made-up break'); await app.sleep(400); await app.shot('manage-break'); const { presses } = await app.ask('report'); await app.press(presses.filter(({ label }) => /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(label))[0].label); await app.sleep(600); await app.shot('manage-break-month'); await app.press('Close'); await app.sleep(400);
     await app.press('Delete the break'); await app.shot('manage-break-delete'); await app.press('Keep the break');
     await app.type('Name of the break', 'Winter holidays and teacher training'); app.mode('offline'); await app.press('Save the break'); await app.see('Not saved'); await app.shot('manage-break-not-saved'); await app.press('Back'); await app.shot('manage-break-leave');
   } },
   { name: 'manage-announce', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.go('/staff/manage/announcements/new'); await app.focus('What parents read'); await app.type('What parents read', `${LONG}\n\n${LONG}`); await app.sleep(300); await app.shot('manage-announcement-keyboard', { keyboard: true }); await app.hideKeyboard('What parents read'); await app.press('Hifz Intensive, Mornings');
+    await app.see('Class 3'); await app.go('/staff/manage/announcements/new'); await app.focus('What parents read'); await app.type('What parents read', `${LONG}\n\n${LONG}`); await app.sleep(300); await app.shot('manage-announcement-keyboard', { keyboard: true }); await app.hideKeyboard('What parents read'); await app.press('Hifz Intensive, Mornings');
     app.mode('offline'); await app.press('Post the announcement'); await app.see('Not saved'); await app.shot('manage-announcement-not-saved');
   } },
-  { name: 'manage-announcement-delete', as: ADMIN, run: async (app) => { await app.see('Still to record'); await app.go(`/staff/manage/announcements/${ANNOUNCEMENT}`); await app.press('Delete the announcement'); await app.shot('manage-announcement-delete'); } },
+  { name: 'manage-announcement-delete', as: ADMIN, run: async (app) => { await app.see('Class 3'); await app.go(`/staff/manage/announcements/${ANNOUNCEMENT}`); await app.press('Delete the announcement'); await app.shot('manage-announcement-delete'); } },
   { name: 'manage-students-more', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.go(`/staff/manage/students/${S(1)}`); await app.press('Delete for good'); await app.shot('manage-student-delete'); await app.press('Delete for good'); await app.sleep(300); await app.shot('manage-student-delete-sure'); await app.press('Keep the student');
+    await app.see('Class 3'); await app.go(`/staff/manage/students/${S(1)}`); await app.press('Delete for good'); await app.shot('manage-student-delete'); await app.press('Delete for good'); await app.sleep(300); await app.shot('manage-student-delete-sure'); await app.press('Keep the student');
     await app.focus('Name of the student'); await app.shot('manage-student-keyboard', { keyboard: true }); await app.type('Name of the student', ''); await app.hideKeyboard('Name of the student'); await app.shot('manage-student-no-name', { max: 3 });
   } },
   { name: 'manage-person-forms', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.go(`/staff/manage/people/${PERSON.maryam}`); await app.press('Change the name or contact'); await app.type('Email', 'not an email'); await app.press('Save the changes'); await app.shot('manage-person-details'); await app.focus('Email'); await app.shot('manage-person-keyboard', { keyboard: true }); await app.hideKeyboard('Email'); await app.press('Cancel'); await app.press('Leave');
+    await app.see('Class 3'); await app.go(`/staff/manage/people/${PERSON.maryam}`); await app.press('Change the name or contact'); await app.type('Email', 'not an email'); await app.press('Save the changes'); await app.shot('manage-person-details'); await app.focus('Email'); await app.shot('manage-person-keyboard', { keyboard: true }); await app.hideKeyboard('Email'); await app.press('Cancel'); await app.press('Leave');
     await app.press('Change the teaching'); await app.shot('manage-person-teaching', { max: 9 }); await app.press('Cancel'); await app.press('Link children'); await app.press('Choose the children'); await app.sleep(600); await app.press('Aisha Example'); await app.shot('manage-person-children', { max: 3 }); await app.focus('Search for a student'); await app.shot('manage-person-children-keyboard', { keyboard: true }); await app.type('Search for a student', 'zzz'); await app.shot('manage-person-children-nobody'); await app.press('Done'); await app.sleep(400); await app.shot('manage-person-children-chosen');
     app.mode('offline'); await app.press('Save the children'); await app.see('Not saved'); await app.shot('manage-person-not-saved'); await app.press('Cancel'); await app.press('Leave'); await app.press('Remove this login'); await app.shot('manage-person-remove');
   } },
   { name: 'manage-new-person', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.go(`/staff/manage/people/new?role=parent&childId=${S(1)}`); await app.type('Email', 'x'); await app.type('Phone number, for texts', '12'); await app.press('Add the parent'); await app.shot('manage-parent-new-wrong'); await app.focus('Phone number, for texts'); await app.shot('manage-parent-new-keyboard', { keyboard: true });
+    await app.see('Class 3'); await app.go(`/staff/manage/people/new?role=parent&childId=${S(1)}`); await app.type('Email', 'x'); await app.type('Phone number, for texts', '12'); await app.press('Add the parent'); await app.shot('manage-parent-new-wrong'); await app.focus('Phone number, for texts'); await app.shot('manage-parent-new-keyboard', { keyboard: true });
   } },
   { name: 'manage-takers', as: ADMIN, run: async (app) => {
-    await app.see('Still to record'); await app.go(`/staff/manage/schedules/${SCHEDULE}`); await app.press('Change the students'); await app.sleep(600); await app.shot('manage-schedule-students', { max: 3 }); await app.press('Done'); await app.sleep(400); await app.press('Delete the schedule'); await app.shot('manage-schedule-delete');
+    await app.see('Class 3'); await app.go(`/staff/manage/schedules/${SCHEDULE}`); await app.press('Change the students'); await app.sleep(600); await app.shot('manage-schedule-students', { max: 3 }); await app.press('Done'); await app.sleep(400); await app.press('Delete the schedule'); await app.shot('manage-schedule-delete');
   } },
-  { name: 'manage-school-save', as: ADMIN, run: async (app) => { await app.see('Still to record'); await app.go('/staff/manage/school'); await app.type('Name of the school', 'A Made-up Quran School With a Long Name'); app.mode('offline'); await app.press('Save the settings'); await app.see('Not saved'); await app.shot('manage-school-not-saved', { max: 14 }); } },
-  states('manage', ADMIN, 'Still to record', '/staff/manage/people', 'Could not load the school'),
-  { name: 'manage-load-again', as: ADMIN, run: async (app) => { await app.see('Still to record'); await app.go('/staff/manage/students'); app.mode('offline'); await app.ask('refetch'); await app.see('Could not load the school'); await app.shot('manage-again-error', { max: 2 }); } },
-  { name: 'broken', as: ADMIN, before: (app) => app.mode('change', { changes: [[/\/announcements\?/, (rows) => rows.map((row) => ({ ...row, text: null }))]] }), run: async (app) => { await app.see('Still to record'); await app.ask('go', { to: '/staff/manage/announcements' }); await app.sleep(1500); await app.shot('something-went-wrong'); } },
+  { name: 'manage-school-save', as: ADMIN, run: async (app) => { await app.see('Class 3'); await app.go('/staff/manage/school'); await app.type('Name of the school', 'A Made-up Quran School With a Long Name'); app.mode('offline'); await app.press('Save the settings'); await app.see('Not saved'); await app.shot('manage-school-not-saved', { max: 14 }); } },
+  states('manage', ADMIN, 'Class 3', '/staff/manage/people', 'Could not load the school'),
+  { name: 'manage-load-again', as: ADMIN, run: async (app) => { await app.see('Class 3'); await app.go('/staff/manage/students'); app.mode('offline'); await app.ask('refetch'); await app.see('Could not load the school'); await app.shot('manage-again-error', { max: 2 }); } },
+  { name: 'broken', as: ADMIN, before: (app) => app.mode('change', { changes: [[/\/announcements\?/, (rows) => rows.map((row) => ({ ...row, text: null }))]] }), run: async (app) => { await app.see('Class 3'); await app.ask('go', { to: '/staff/manage/announcements' }); await app.sleep(1500); await app.shot('something-went-wrong'); } },
   // These save, so they come last.
   { name: 'finished-juz', as: KAREEM, run: async (app) => {
     await app.see('Still to record'); await app.go(record(3, 'juz_test')); await app.see('Juz test'); const { presses } = await app.ask('report'); await app.press(presses.find(({ label }) => /^Juz 3(,|$)/.test(label)).label); await app.press('Full juz').catch(() => {}); await app.press('Good'); await app.press('Save'); await app.see('as finished?'); await app.sleep(500); await app.shot('finished-juz');
