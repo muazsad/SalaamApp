@@ -17,10 +17,15 @@ name: 2-parent-reads-it
 - assertVisible: ${TODAY}
 - assertVisible:
     id: "Sabaq: An-Nisa 98 to 100. Passed with mistakes"
-# The words for the result are the only thing on the page that may speak of mistakes.
+# The teacher counted 3. Nothing may say so, in words anywhere or as a number in what was recited.
 - assertNotVisible: .*(counted|\d+ mistake|mistakes?:|mistakes \().*
 - assertNotVisible:
     id: .*(counted|\d+ mistake|mistakes?:|mistakes \().*
+- assertVisible: What is next
+- assertNotVisible:
+    text: .*\b3\b.*
+    below: Recited
+    above: What is next
 
 # On a Monday the day before is in another week.
 - runFlow:

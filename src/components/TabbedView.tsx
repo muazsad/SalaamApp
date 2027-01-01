@@ -9,9 +9,9 @@ import { colors } from '@/theme';
 type Props = { tabs: readonly { name: string; href: Href; label: string }[] };
 
 /** Room for the longest word on a tab, in normal-size text. */
-const TAB_NEEDS = 80;
+const TAB_NEEDS = 88;
 /** Room for a bead beside that word. */
-const BESIDE_NEEDS = 125;
+const BESIDE_NEEDS = 130;
 
 /** The first screens of a view, with a bar at the bottom to go from one to the other. */
 export function TabbedView({ tabs }: Props) {

@@ -34,7 +34,7 @@ export function TextLink({ label, hint, onPress, disabled = false, small = false
 }
 
 const styles = StyleSheet.create({
-  link: { minHeight: touch.target, justifyContent: 'center' },
+  link: { minWidth: touch.target, minHeight: touch.target, justifyContent: 'center' },
   middle: { alignItems: 'center' },
   text: { textAlign: 'center' },
   pressed: { opacity: 0.7 },
