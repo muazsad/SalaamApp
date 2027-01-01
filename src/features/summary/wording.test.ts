@@ -10,9 +10,9 @@ test('a class is done when it has its attendance, and nobody is without a lesson
 });
 
 test.each<[Partial<ClassProgress>, string]>([
-  [{ no_attendance: 1 }, 'Ustadh Kareem. Attendance not taken'],
+  [{ no_attendance: 1 }, 'Ustadh Kareem. Attendance missing for 1 student'],
   [{ teachers: ['Ustadh Kareem', 'Ustadha Maryam'], no_lesson: ['Musa', 'Yusuf'] }, 'Ustadh Kareem and Ustadha Maryam. No lesson yet: Musa and Yusuf'],
-  [{ teachers: [], no_attendance: 9, no_lesson: ['Yusuf'] }, 'No teacher. Attendance not taken. No lesson yet: Yusuf'],
+  [{ teachers: [], no_attendance: 9, no_lesson: ['Yusuf'] }, 'No teacher. Attendance missing for 9 students. No lesson yet: Yusuf'],
   [{ no_lesson: ['A', 'B', 'C', 'D'] }, 'Ustadh Kareem. No lesson yet: A, B, C and D'], // never "and 1 more"
   [{ no_lesson: ['A', 'B', 'C', 'D', 'E'] }, 'Ustadh Kareem. No lesson yet: A, B, C and 2 more'],
 ])('%j reads "%s"', (changes, text) => {

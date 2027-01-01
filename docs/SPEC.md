@@ -870,7 +870,7 @@ Each is the simplest one. Nothing else is built on them.
 
 A tab "Summary" for admins. It answers two questions: what is wrong today, and who still has something to enter. It is the same screen all day, and it follows what teachers save within a minute. From top to bottom:
 
-1. **Still to enter.** One row for each class that is not done, with its teachers, whether attendance is still to be taken, and which students have no lesson yet. A tap opens that class under Record. When every class is done, it says so.
+1. **Still to enter.** One row for each class that is not done, with its teachers, for how many students attendance is missing, and which students have no lesson yet. A tap opens that class under Record. When every class is done, it says so.
 2. **Not here today.** Who is absent or excused, how telling the parents went, and the button to correct it. The same as under Students.
 3. **Early warnings** (section 15).
 4. **Grades under 70** (section 14).
