@@ -63,6 +63,7 @@ const WRONG = [
   'a teacher of this class whose login was removed',
   'whoever used an address that an admin has corrected since',
   'a parent of this child who signed out on every phone',
+  'the lost phone of a teacher of this class who was made inactive, and works here again',
 ] as const;
 const RIGHT = ['the teacher of this class', 'the parent of this child', 'an admin'] as const;
 
@@ -141,35 +142,46 @@ beforeAll(async () => {
   people['the teacher of another class, who has a child in this one'] = { id: KAREEM, token: await token('kareem@example.com'), manages: class1, reads: [...class1, student(11)], isStaff: true };
 
   // The others come in as the right person, and only then stop being one. Their token is still good for an hour.
-  const [inactive, former, unlinked, removed, typo, left] = await Promise.all(['inactive', 'former', 'unlinked', 'removed', 'typo', 'left'].map(addPerson));
-  sql(`insert into public.staff (profile_id, display_name, is_admin) values ('${inactive}', 'Inactive', false), ('${former}', 'Former', true), ('${removed}', 'Removed', false);
-       insert into public.class_teachers (class_id, teacher_id) values ('${CLASS_2}', '${inactive}'), ('${CLASS_2}', '${removed}');
+  const NAMES = ['inactive', 'former', 'unlinked', 'removed', 'typo', 'left', 'back'];
+  const [inactive, former, unlinked, removed, typo, left, back] = await Promise.all(NAMES.map(addPerson));
+  sql(`insert into public.staff (profile_id, display_name, is_admin) values ('${inactive}', 'Inactive', false), ('${former}', 'Former', true), ('${removed}', 'Removed', false), ('${back}', 'Back', false);
+       insert into public.class_teachers (class_id, teacher_id) values ('${CLASS_2}', '${inactive}'), ('${CLASS_2}', '${removed}'), ('${CLASS_2}', '${back}');
        insert into public.guardians (profile_id, student_id) values ('${unlinked}', '${CHILD}'), ('${typo}', '${CHILD}'), ('${left}', '${CHILD}');`);
   const open: Record<string, Session> = {};
-  for (const name of ['inactive', 'former', 'unlinked', 'removed', 'typo', 'left']) {
+  for (const name of NAMES) {
     open[name] = await signIn(`wrong-${name}@example.com`);
     const { body } = await ask({ ...nobody(''), token: open[name].access_token }, `/rest/v1/students?id=eq.${CHILD}&select=id`);
     expect(body).toEqual([{ id: CHILD }]); // until now they were right
   }
   const wasRight = (name: string, more: Partial<Person> = {}): Person => ({ ...nobody(open[name].user.id), token: open[name].access_token, ...more });
-  people['a teacher of this class who was made inactive'] = wasRight('inactive');
-  people['an admin who was made inactive'] = wasRight('former');
-  people['a parent who was unlinked from this child'] = wasRight('unlinked');
   people['a teacher of this class whose login was removed'] = wasRight('removed', { session: 'deleted' });
   people['whoever used an address that an admin has corrected since'] = wasRight('typo', { session: 'ended' });
   people['a parent of this child who signed out on every phone'] = wasRight('left', { session: 'ended' });
+  people['the lost phone of a teacher of this class who was made inactive, and works here again'] = wasRight('back', { session: 'ended' });
 
   // Whoever had the mistyped address also gets messages on their phone.
   expect((await ask(people['whoever used an address that an admin has corrected since'], '/rest/v1/rpc/register_push_token', 'POST', { p_token: 'ExponentPushToken[the-wrong-phone]' })).status).toBe(204);
 
   const admin = people['an admin'];
   const change = async (path: string, method: string, body?: unknown) => expect((await ask(admin, path, method, body)).status).toBeLessThan(300);
-  await change(`/rest/v1/staff?profile_id=in.(${inactive},${former})`, 'PATCH', { is_active: false });
+  await change(`/rest/v1/staff?profile_id=in.(${inactive},${former},${back})`, 'PATCH', { is_active: false });
+  await change(`/rest/v1/staff?profile_id=eq.${back}`, 'PATCH', { is_active: true });
   await change(`/rest/v1/guardians?profile_id=eq.${unlinked}`, 'DELETE');
   expect(await callFunction(admin, 'manage-people', { action: 'remove', person_id: removed })).toEqual({ status: 200, body: { person_id: removed } });
   const corrected = { full_name: 'Wrong typo', email: 'wrong-corrected@example.com', phone: null };
   expect(await callFunction(admin, 'manage-people', { action: 'change', person_id: typo, details: corrected })).toEqual({ status: 200, body: { person_id: typo } });
   expect((await ask(wasRight('left'), '/auth/v1/logout?scope=global', 'POST')).status).toBe(204);
+
+  // These three are signed out on every phone. Their login still works, so they come in again and try from there.
+  for (const [name, who] of [
+    ['inactive', 'a teacher of this class who was made inactive'],
+    ['former', 'an admin who was made inactive'],
+    ['unlinked', 'a parent who was unlinked from this child'],
+  ]) {
+    expect((await ask(wasRight(name), '/rest/v1/students?select=id')).status).toBe(401);
+    people[who] = nobody(open[name].user.id);
+    people[who].token = (await signIn(`wrong-${name}@example.com`)).access_token;
+  }
 }, 60_000);
 
 afterAll(() => void tidy());
@@ -457,6 +469,65 @@ test('a corrected address takes the phones along, and the right person signs in 
   expect(user.id).toBe(people['whoever used an address that an admin has corrected since'].id);
   const rightOne: Person = { ...nobody(user.id), token: access_token };
   expect((await ask(rightOne, '/rest/v1/students?select=id')).body).toEqual([{ id: CHILD }]);
+});
+
+/** Two phones of one person, both on the list for messages. */
+async function twoPhones(name: string) {
+  const phones = [await signIn(`wrong-${name}@example.com`), await signIn(`wrong-${name}@example.com`)]; // a new code ends the one before
+  for (const [n, { user, access_token }] of phones.entries()) {
+    const added = await ask({ ...nobody(user.id), token: access_token }, '/rest/v1/rpc/register_push_token', 'POST', { p_token: `ExponentPushToken[${name}-${n}]` });
+    expect(added.status).toBe(204);
+  }
+  return phones;
+}
+const isIn = async ({ user, access_token }: Session) => (await ask({ ...nobody(user.id), token: access_token }, '/rest/v1/profiles?select=id')).status === 200;
+const canRenew = async ({ refresh_token }: Session) => (await ask(null, '/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token })).status === 200;
+const phonesOf = (id: string) => lines(`select token from public.push_tokens where profile_id = '${id}'`).length;
+const seesChild = async ({ user, access_token }: Session) =>
+  JSON.stringify((await ask({ ...nobody(user.id), token: access_token }, `/rest/v1/students?id=eq.${CHILD}&select=id`)).body) === JSON.stringify([{ id: CHILD }]);
+
+type Way = (id: string) => unknown;
+const asAdmin = (path: string, method: string, body?: unknown) => ask(people['an admin'], path, method, body);
+const WAYS: [string, Way, Way][] = [
+  ['an admin in the app', (id) => asAdmin(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: false }), (id) => asAdmin(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: true })],
+  ['the key of the server', (id) => asServer(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: false }), (id) => asServer(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: true })],
+  ['the database itself', (id) => sql(`update public.staff set is_active = false where profile_id = '${id}'`), (id) => sql(`update public.staff set is_active = true where profile_id = '${id}'`)],
+  [
+    'taking them off the staff',
+    (id) => asAdmin(`/rest/v1/staff?profile_id=eq.${id}`, 'DELETE'),
+    (id) => sql(`insert into public.staff (profile_id, display_name) values ('${id}', 'Again'); insert into public.class_teachers (class_id, teacher_id) values ('${CLASS_2}', '${id}')`),
+  ],
+];
+test.each(WAYS)('a phone that was signed in stays out after its teacher was switched off and on again by %s', async (_by, off, on) => {
+  const id = people['the lost phone of a teacher of this class who was made inactive, and works here again'].id;
+  const phones = await twoPhones('back');
+  expect(await Promise.all(phones.map(seesChild))).toEqual([true, true]);
+  expect(phonesOf(id)).toBe(2);
+
+  await off(id);
+  expect(lines(`select is_active from public.staff where profile_id = '${id}'`)).not.toContain('t');
+  expect(phonesOf(id)).toBe(0);
+  expect(await Promise.all(phones.map(isIn))).toEqual([false, false]);
+  expect(await canRenew(phones[0])).toBe(false);
+
+  await on(id);
+  expect(await Promise.all(phones.map(isIn))).toEqual([false, false]);
+  expect(await Promise.all(phones.map(canRenew))).toEqual([false, false]);
+  expect(await seesChild(await signIn('wrong-back@example.com'))).toBe(true); // with a new code
+});
+
+test('the same for a parent who loses the last child here, and not before', async () => {
+  const { id } = people['a parent who was unlinked from this child'];
+  sql(`insert into public.guardians (profile_id, student_id) values ('${id}', '${CHILD}'), ('${id}', '${student(14)}')`);
+  const phones = await twoPhones('unlinked');
+  expect((await asAdmin(`/rest/v1/guardians?profile_id=eq.${id}&student_id=eq.${student(14)}`, 'DELETE')).status).toBe(200);
+  expect([await Promise.all(phones.map(seesChild)), phonesOf(id)]).toEqual([[true, true], 2]); // the other child is still here
+
+  expect((await asAdmin(`/rest/v1/guardians?profile_id=eq.${id}`, 'DELETE')).status).toBe(200);
+  sql(`insert into public.guardians (profile_id, student_id) values ('${id}', '${CHILD}')`);
+  expect([await Promise.all(phones.map(isIn)), await Promise.all(phones.map(canRenew)), phonesOf(id)]).toEqual([[false, false], [false, false], 0]);
+  expect(await seesChild(await signIn('wrong-unlinked@example.com'))).toBe(true);
+  sql(`delete from public.guardians where profile_id = '${id}'`);
 });
 
 test('the app shows the sign-in when a session has ended, and nothing at all when the login is gone', async () => {

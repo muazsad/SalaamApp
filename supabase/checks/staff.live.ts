@@ -105,6 +105,8 @@ test('a teacher made inactive is sent no class and no student', async () => {
   await signIn('maryam@example.com');
   await asServer('/rest/v1/staff?display_name=eq.Ustadha Maryam', 'PATCH', { is_active: false });
   try {
+    await expect(students.getStudents([CLASS_1, CLASS_2], today, NEW_YORK)).rejects.toMatchObject({ code: 'PT401' }); // signed out
+    await signIn('maryam@example.com');
     expect(await students.getStudents([CLASS_1, CLASS_2], today, NEW_YORK)).toEqual([]);
     expect(await attendance.getRoll(CLASS_2, today)).toEqual([]);
     await expect(attendance.saveAttendance(today, { assumedPresent: [IDRIS], assumedAway: [], marked: [] })).rejects.toMatchObject({ code: '42501' });

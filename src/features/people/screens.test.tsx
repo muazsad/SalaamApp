@@ -243,7 +243,7 @@ test('a parent becomes a teacher too, stops teaching, and is removed', async () 
   await tap('Cancel');
   await tap('Leave');
   await tap('Change the teaching');
-  await tap('No, Closes the staff view for them');
+  await tap('No, Signs them out, and closes the staff view for them');
   await tap('Save the teaching');
   await sees(/^Does not work at the school now/);
   expect(school.people.find(({ id }) => id === 'amina')?.staff).toMatchObject({ is_admin: false, is_active: false });

@@ -164,14 +164,16 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await tryTheDatabase(id);
   });
 
-  test('an admin made inactive, whose login still works', async () => {
+  test('an admin made inactive, who is signed out and signs in again', async () => {
     await signIn('admin@example.com');
     await people.addPerson(teacherOf('Former', [], true));
     await signIn('new-former@example.com');
     const id = (await getUserId()) ?? '';
-    const token = (await supabase.auth.getSession()).data.session?.access_token;
     expect((await people.getEveryone()).people.length).toBeGreaterThan(20);
     await asServer(`/rest/v1/staff?profile_id=eq.${id}`, 'PATCH', { is_active: false });
+    await expect(people.getEveryone()).rejects.toMatchObject({ code: 'PT401' });
+    await signIn('new-former@example.com');
+    const token = (await supabase.auth.getSession()).data.session?.access_token;
     for (const body of bodies(id)) expect(await send('manage-people', { body }, token)).toEqual({ status: 403, body: '{"problem":"not_admin"}' });
     await tryTheDatabase(id);
     await expect(people.getEveryone()).rejects.toMatchObject({ code: 'PGRST116' }); // there is no school for them any more
