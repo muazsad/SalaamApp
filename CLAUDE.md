@@ -57,8 +57,8 @@ Copied from section 8 of the spec. Change them there first, then here.
 - A "school class" on the screens (math, English) is a `course` in the code, because a class is a Quran class. What the school gives for it is a grade, and a lesson has a result.
 - School grades are written only by `save_grade` and `delete_grade`, and only for today. Save sends the boxes that were changed and nothing else, so that it never puts an older number back over one that someone else has saved. As with lessons, each press has its own `saveId`.
 - `getCourses` asks for the grades of a class under two names, and each needs one that is not the table's own. With `grades:grades` the limit landed on the wrong one, without an error, and the server sent everything. `npm run grades:test` counts the rows.
-- No screen of a teacher or a parent says anything about a grade under 70. Only admins see that, and only from `low_grades`, which answers nobody else.
-- What counts as a school day for the early warnings is worked out in the database, in `early_warnings`: the school's days of the week without the school breaks. Like `low_grades`, it answers only an admin, and no screen of a teacher or a parent says anything about it.
+- No screen of a teacher or a parent says anything about a grade under 70. Only admins see that, and only from `low_grades`, which answers nobody else. The same goes for the early warnings (`features/warnings`).
+- What counts as a school day for the early warnings is worked out in the database, in `early_warnings`: the school's days of the week without the school breaks.
 - The staff screens with the bar at the bottom are in `src/app/staff/(tabs)`. Everything that opens over them is next to that folder.
 - A teacher whose child is in another class may read that child as a parent. The staff screens ask by class, only for their own classes, and open a student only from that list. Keep it that way in `features/students/api.ts` and `features/recitations/api.ts`.
 - Saving attendance never sends an untouched "Present" over what someone else saved. Doing so would tell parents that an absent child is at school. See `attendanceToSave`.
