@@ -1139,7 +1139,7 @@ The app stays quick for a class of 60, at the end of a school year. Nothing on t
 
 - `npm run speed:test` asks for everything that each screen loads, as a teacher, an admin and a parent, and counts the pages that the database looks at. Time differs from one computer to the next, and pages do not. GitHub runs it on every pull request.
 - It also fails when a list reaches 1,000 rows, because the server cuts off the rest without a word.
-- What was loaded in the last 5 seconds is not loaded again when another part of the same screen asks for it. A save always loads again.
+- A page under Manage loads the school once, not again for each part of the page. Every screen still loads again each time it is opened, so that it never shows what was there before a save.
 
 ### Choices that are not Muaz's yet
 
