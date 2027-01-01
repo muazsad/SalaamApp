@@ -66,7 +66,7 @@ select is((select count(*) from public.messages where student_id = pg_temp.id('m
 -- A time that has not come yet. The zone is chosen so that it is between 6 in the morning and 6 in the evening
 -- there, whenever this runs.
 select pg_temp.be_owner();
-update public.school_settings set time_zone = case when extract(hour from now() at time zone 'UTC') between 6 and 17 then 'UTC' else 'Pacific/Auckland' end;
+update public.school_settings set time_zone = case when extract(hour from now() at time zone 'UTC') between 6 and 17 then 'Etc/UTC' else 'Pacific/Auckland' end;
 delete from public.attendance where student_id = pg_temp.id('maryam');
 create function pg_temp.arrives(minutes integer, back integer default 0) returns text language plpgsql as $$
 begin
