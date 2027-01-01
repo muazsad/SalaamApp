@@ -2,7 +2,7 @@
 -- message is always the decision that stands. None of them may hold the reason.
 begin;
 \ir helpers.psql
-select plan(58);
+select plan(71);
 
 select pg_temp.be_owner();
 delete from public.absence_reports;
@@ -138,6 +138,41 @@ select pg_temp.sign_in('mother');
 select is((select count(*) from public.messages), 0::bigint, 'a parent cannot read the queue');
 select throws_ok($$ insert into public.messages (profile_id, student_id, report_id, kind, title, body) values (pg_temp.id('father'), pg_temp.id('yusuf'), pg_temp.id('why'), 'absence_decision', 'x', 'x') $$, '42501', null, 'or write to it');
 select pg_temp.be_owner();
+
+-- What a refusal says, to the person and in the database's own log. When a row breaks a rule of its table, the database
+-- would repeat the row.
+/** The code of the error, and "repeats it" when the word is anywhere in what the error says. */
+create function pg_temp.refusal(who text, command text, word text) returns text language plpgsql as $$
+declare
+  code text; said text; detail text; hint text; context text;
+begin
+  perform pg_temp.sign_in(who);
+  execute command;
+  perform pg_temp.be_owner();
+  return 'fine';
+exception when others then
+  get stacked diagnostics code = returned_sqlstate, said = message_text, detail = pg_exception_detail, hint = pg_exception_hint;
+  perform pg_temp.be_owner();
+  return code || case when concat(said, detail, hint) ilike '%' || word || '%' then ' repeats it' else '' end;
+end $$;
+select is(pg_temp.refusal('mother', format('select public.report_absence(%s, %L, %s, %s, %L)', id, pg_temp.id('yusuf'), first_day, last_day, reason), 'chickenpox'), code, 'a report with ' || what || ' is refused without the reason')
+from (values
+  ('a reason that is too long', 'gen_random_uuid()', 'current_date + 55', 'current_date + 55', rpad('Chickenpox', 201, '!'), '23514'),
+  ('no reason',                 'gen_random_uuid()', 'current_date + 55', 'current_date + 55', null,                          '23514'),
+  ('no id',                     'null',              'current_date + 55', 'current_date + 55', 'Chickenpox',                  '22023'),
+  ('no first day',              'gen_random_uuid()', 'null',              'current_date + 55', 'Chickenpox',                  '22023'),
+  ('no last day',               'gen_random_uuid()', 'current_date + 55', 'null',              'Chickenpox',                  '22023'),
+  ('days in the wrong order',   'gen_random_uuid()', 'current_date + 55', 'current_date + 54', 'Chickenpox',                  '22023')
+) as broken (what, id, first_day, last_day, reason, code);
+select is(pg_temp.refusal('mother', format('select public.report_absence(%L, %L, current_date + 50, current_date + 50, %L)', pg_temp.id('why'), pg_temp.id('yusuf'), rpad('Chickenpox', 201, '!')), 'chickenpox'), '23514', 'the same for a correction');
+select is(pg_temp.refusal('admin', format('select public.decide_absence(%L, %L, null)', pg_temp.id('why'), 'waiting'), 'chickenpox'), '22023', 'and for a decision that is none');
+select is(pg_temp.decide('admin', 'why', null, 'excused'), 'CP004', 'a decision has to say what the admin saw');
+
+-- Everything else that people write freely goes in with their own rights, and then the database leaves the row out.
+select is(pg_temp.refusal('teacher_a', format($$insert into public.recitations (student_id, day, kind, juz, quarters, result, note) values (%L, current_date - 1, 'dhor', 1, %L, 'good', %L)$$, pg_temp.id('yusuf'), quarters, note), 'mumbles'), '23514', 'a lesson with ' || what || ' is refused without its note')
+from (values ('a note that is too long', '{1}', rpad('Mumbles', 501, '!')), ('no quarters', null, 'Mumbles')) as broken (what, quarters, note);
+select is(pg_temp.refusal('teacher_a', format($$select public.save_recitation(%L, current_date - 1, 'dhor', 1::smallint, '{"juz": 1, "quarters": [1]}', null, 'good', %L)$$, pg_temp.id('yusuf'), rpad('Mumbles', 501, '!')), 'mumbles'), '23514', 'the same through the function of the app');
+select is(pg_temp.refusal('admin', format($$insert into public.announcements (id, text) values (gen_random_uuid(), %L)$$, rpad('Secret plan', 1001, '!')), 'secret'), '23514', 'and so is an announcement without its text');
 
 -- A login that is removed
 delete from auth.users where id = pg_temp.id('mother');

@@ -67,3 +67,96 @@ for each row when (new.status = 'waiting') execute function private.queue_report
 create trigger queue_report_notices_decided
 after update of status on public.absence_reports
 for each row when (new.status <> old.status) execute function private.queue_report_notices();
+
+-- What a refusal says -----------------------------------------------------------------------------------
+-- When a row breaks a rule of its table, the database's own error repeats the whole row, and writes it to its log.
+-- It does so for a function that runs with the owner's rights, and not for someone whom the access rules hold back.
+-- So a reason that was too long stood in the log. The two functions that write reports now refuse whatever the table
+-- would, before it gets there, in words of their own. They are the ones from 0015 but for those lines.
+
+create or replace function private.report_absence(p_id uuid, p_student_id uuid, p_first_day date, p_last_day date, p_reason text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  today constant date := private.school_today();
+  sent  public.absence_reports;
+begin
+  if not private.is_parent_of(p_student_id) then
+    raise exception 'Only a parent can report an absence.' using errcode = '42501';
+  end if;
+  if p_id is null or p_first_day is null or p_last_day is null then
+    raise exception 'A report needs an id, a first day and a last day.' using errcode = '22023';
+  end if;
+  if p_reason is null or length(trim(p_reason)) not between 1 and 200 then
+    raise exception 'A reason has 1 to 200 letters.' using errcode = '23514';
+  end if;
+  -- Two parents, or two phones, one after the other.
+  perform from public.students where id = p_student_id for no key update;
+
+  -- Locked, because an admin may be deciding about it right now. What they excuse is what they saw.
+  select * into sent from public.absence_reports where id = p_id for update;
+  if found then
+    if sent.reported_by is distinct from auth.uid() or sent.student_id <> p_student_id then
+      raise exception 'This is another report.' using errcode = '42501';
+    end if;
+    if (sent.first_day, sent.last_day, sent.reason) = (p_first_day, p_last_day, trim(p_reason)) then
+      return;
+    end if;
+    if sent.status <> 'waiting' then
+      raise exception 'The school has decided already.' using errcode = 'CP004';
+    end if;
+  end if;
+
+  if p_first_day < today or p_last_day < p_first_day or p_last_day > today + 60 then
+    raise exception 'An absence can be reported for today and the next 60 days.' using errcode = '22023';
+  end if;
+  if exists (select from public.students where id = p_student_id and left_on <= p_first_day) then
+    raise exception 'The student has left the school.' using errcode = '22023';
+  end if;
+  if exists (
+    select from public.absence_reports
+    where student_id = p_student_id and id <> p_id and status <> 'not_excused' and first_day <= p_last_day and last_day >= p_first_day
+  ) then
+    raise exception 'There is a report for one of these days already.' using errcode = 'CP003';
+  end if;
+
+  insert into public.absence_reports (id, student_id, first_day, last_day, reason, reported_by)
+  values (p_id, p_student_id, p_first_day, p_last_day, trim(p_reason), auth.uid())
+  on conflict (id) do update set first_day = excluded.first_day, last_day = excluded.last_day, reason = excluded.reason;
+end;
+$$;
+
+create or replace function private.decide_absence(p_id uuid, p_from public.report_status, p_to public.report_status) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  today  constant date := private.school_today();
+  report public.absence_reports;
+begin
+  if not private.is_admin() then
+    raise exception 'Only an admin can decide about an absence.' using errcode = '42501';
+  end if;
+  if p_to is null or p_to = 'waiting' then
+    raise exception 'A decision is excused or not excused.' using errcode = '22023';
+  end if;
+  select * into report from public.absence_reports where id = p_id for update;
+  if not found then
+    raise exception 'The report was taken back.' using errcode = 'P0002';
+  end if;
+  if report.status = p_to then
+    return;
+  end if;
+  if report.status is distinct from p_from then
+    raise exception 'Someone else has decided already.' using errcode = 'CP004';
+  end if;
+  update public.absence_reports set status = p_to, decided_by = auth.uid(), decided_at = now() where id = p_id;
+
+  if p_to = 'excused' then
+    update public.attendance set status = 'excused'
+    where student_id = report.student_id and day between report.first_day and least(report.last_day, today) and status = 'absent';
+    if today between report.first_day and report.last_day and private.is_school_day(today)
+       and cardinality(private.days_of(report.student_id, array[today])) > 0 then
+      insert into public.attendance (student_id, day, status) values (report.student_id, today, 'excused')
+      on conflict do nothing;
+    end if;
+  end if;
+end;
+$$;
