@@ -389,3 +389,17 @@ from (values
   ('00000000-0000-4000-8000-000000000502', 'Yusuf Example',   7, 9, 'A wedding in the family', 'excused')
 ) as made (id, name, first_in, last_in, reason, status)
 join public.students s on s.full_name = made.name;
+
+-- Announcements --------------------------------------------------------------
+-- The first parent has read the oldest one.
+
+insert into public.announcements (id, text, class_ids, posted_on, posted_at)
+select made.id::uuid, made.text, made.class_ids, private.school_today() - made.days_ago, now() - make_interval(days => made.days_ago)
+from (values
+  ('00000000-0000-4000-8000-000000000601', 'Picture day is next Tuesday. Students can wear what they like.', null, 1),
+  ('00000000-0000-4000-8000-000000000602', E'Class 1 visits the library on Thursday.\n\nPlease send a water bottle and a light lunch. We are back before the end of the day.', array['00000000-0000-4000-8000-000000000201']::uuid[], 2),
+  ('00000000-0000-4000-8000-000000000603', 'The parking lot is being repaired this week. Please use the side entrance.', null, 6)
+) as made (id, text, class_ids, days_ago);
+
+insert into public.announcement_reads (announcement_id, profile_id) values
+  ('00000000-0000-4000-8000-000000000603', '00000000-0000-4000-8000-000000000101');

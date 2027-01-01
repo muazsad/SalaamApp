@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -49,6 +49,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Daily summary | One screen for admins: today's problems, and which classes still have attendance or lessons to enter. Section 16. |
 | Fuller attendance | Schedules, such as Quran only, for students who come on fewer days or start later. The time a late student arrived, and how often someone was late. Section 17. |
 | Reporting an absence | A parent reports it in the app, with a reason. An admin decides whether it is excused. Section 18. |
+| Announcements | An admin writes to all parents, or to those of chosen classes. Parents read it in the app. Section 19. |
 
 ### Assumed until someone confirms
 
@@ -501,6 +502,7 @@ Appendix A is the first migration. In short:
 | `student_setup`, `finished_juz` | Each student's print, current juz and finished juz |
 | `attendance`, `recitations`, `next_portions` | The daily record and what comes next |
 | `absence_reports` | What parents reported, and what an admin decided (section 18) |
+| `announcements`, `announcement_reads` | What the school told parents, and who has read it (section 19) |
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
 | `courses`, `course_students`, `grades` | School classes, who takes them, and every grade (section 14) |
 | `messages`, `push_tokens`, `push_tickets` | The message queue and parents' phones |
@@ -731,7 +733,7 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 | 3 | Admin's daily summary | Section 16. |
 | 4 | Fuller attendance | Section 17. |
 | 5 | Parents reporting an absence | Section 18. By text once SMS works. |
-| 6 | Announcements | To everyone or to chosen classes. |
+| 6 | Announcements | Section 19. |
 
 **Later.** Do not build these early, and do not design the app in a way that blocks them.
 
@@ -966,6 +968,29 @@ Without schedules, both screens are as before.
 - The reason is read by the admins, the teachers of the class and both parents, because a teacher has to know why a student is away. It can say something about a child's health, so nobody else can read it, and it is deleted together with the student.
 - Days that have gone by cannot be reported. Parents can write to the school about those.
 - An admin gives no reason for "Not excused".
+
+---
+
+## 19. Announcements
+
+### An admin
+
+- Manage has a page "Announcements", with the latest on top. An admin adds one, changes one and deletes one. It is plain text of at most 1,000 letters, for everyone or for chosen classes. Who it is for has to be chosen each time, so that nothing goes to everyone by mistake.
+- It is there as soon as it is saved. A correction shows the new text, and does not make it new again for whoever has read it.
+
+### A parent
+
+- A new announcement stands on top of the daily record, above the children, with its date and a button "I have read it". When there are more, the next one comes after that, so there is one thing to read at a time.
+- Every announcement can be read again with the button "Announcements" at the end of the daily record: the latest 50.
+- Parents get the ones for everyone, and the ones for a class of a child of theirs who is at the school now. Each parent reads for themselves: what one has read is still new for the other.
+- After two weeks an announcement is not new any more, so that a parent who joins later does not begin with a pile of old ones.
+
+### Choices that are not Muaz's yet
+
+- Nothing goes out: no message on the phone, no text and no email. Parents see an announcement when they open the app.
+- It cannot be written ahead for a later day.
+- Teachers do not see announcements, unless they have a child at the school. Then they get what other parents get.
+- An admin does not see who has read one. The database knows it, to show the button once.
 
 ---
 
@@ -1596,6 +1621,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0014_arrival_times.sql` is for the second part. `attendance.arrived_at` is there only for Late: the trigger that signs the attendance takes it out of anything else.
 
 `0015_absence_reports.sql` is for section 18. Everyone who may see a student reads `absence_reports`. Only three functions write it: `report_absence` and `take_back_absence` for a parent of the student, and `decide_absence` for an admin. It also changes `claim_due_messages`, so that the alert of the parent who reported the absence waits while the report is there. `messages.after_correction` marks the ones that do not wait.
+
+`0016_announcements.sql` is for section 19. Only admins can use the table `announcements`. Parents ask with `my_announcements`, which gives an admin who is a parent no more than any other parent, and `read_announcement` notes what they have read.
 
 ---
 

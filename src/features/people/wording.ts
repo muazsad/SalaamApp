@@ -7,7 +7,7 @@ import { Refused } from '@/lib/supabase';
 import { clockText } from '@/lib/times';
 
 import { WEEKDAYS, hasLeft } from './form';
-import type { BreakRow, Course, Details, Everyone, ManagedStudent, Person, ScheduleRow } from './types';
+import type { AnnouncementRow, BreakRow, Course, Details, Everyone, ManagedClass, ManagedStudent, Person, ScheduleRow } from './types';
 
 /** "1 student", "2 students" */
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -113,3 +113,12 @@ export function invitationText({ school, email, link = APP_LINK }: { school: str
     'There is no password. The app sends a 6-digit code to that email.',
   ].join('\n');
 }
+
+/** "Everyone", or "Class 1 and Class 2". A class that was deleted has no name any more. */
+export function audienceText({ class_ids }: AnnouncementRow, classes: readonly ManagedClass[]): string {
+  if (class_ids === null) return 'Everyone';
+  return listed(classes.filter(({ id }) => class_ids.includes(id)).map(({ name }) => name)) || 'A class that is not there any more';
+}
+
+/** How an announcement begins, for the list of them. */
+export const beginning = (text: string): string => (text.length > 100 ? `${text.slice(0, 100).trimEnd()} ...` : text).replace(/\s+/g, ' ');

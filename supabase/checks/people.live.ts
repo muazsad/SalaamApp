@@ -587,3 +587,22 @@ test('an admin adds a break once, changes only what was changed on the page, and
   expect(await now()).toBeUndefined();
   await expect(people.changeBreak(NEW_BREAK, { name: 'New name' })).rejects.toMatchObject({ problem: 'not_found' });
 });
+
+test('an admin posts an announcement once, corrects it, and deletes it', async () => {
+  await signIn('admin@example.com');
+  const id = newId();
+  const now = async () => (await people.getEveryone()).announcements.find((one) => one.id === id);
+  const row = { text: 'Made-up news', class_ids: null };
+  await people.addAnnouncement(id, row);
+  expect((await people.getEveryone()).announcements[0]).toEqual({ id, ...row, posted_on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+  await people.changeAnnouncement(id, { text: 'Newer news' }); // someone else, before Retry
+  await people.addAnnouncement(id, { ...row, class_ids: [CLASS_2] }, { class_ids: [CLASS_2] });
+  expect(await now()).toMatchObject({ text: 'Newer news', class_ids: [CLASS_2] });
+  await expect(people.changeAnnouncement(id, { class_ids: [] })).rejects.toMatchObject({ problem: 'invalid' });
+  await signIn('kareem@example.com');
+  await expect(people.addAnnouncement(newId(), row)).rejects.toMatchObject({ code: '42501' });
+  await expect(people.changeAnnouncement(id, { text: 'Mine' })).rejects.toMatchObject({ problem: 'not_found' });
+  await signIn('admin@example.com');
+  await people.deleteAnnouncement(id);
+  expect(await now()).toBeUndefined();
+});

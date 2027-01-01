@@ -11,12 +11,12 @@ import { hasSome, type Links } from '@/lib/changes';
 import { callFunction, Refused, rows, supabase } from '@/lib/supabase';
 
 import { LAST_ADMIN } from '../../../supabase/functions/_shared/people';
-import type { BreakRow, Details, Everyone, NewPerson, ScheduleRow, Settings, StaffRow, StudentRow } from './types';
+import type { AnnouncementRow, BreakRow, Details, Everyone, NewPerson, ScheduleRow, Settings, StaffRow, StudentRow } from './types';
 
 const byName = (a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name);
 
 export async function getEveryone(): Promise<Everyone> {
-  const [me, settings, classes, students, courses, breaks, schedules, people] = await Promise.all([
+  const [me, settings, classes, students, courses, breaks, schedules, announcements, people] = await Promise.all([
     getUserId(),
     supabase
       .from('school_settings')
@@ -27,6 +27,7 @@ export async function getEveryone(): Promise<Everyone> {
     supabase.from('courses').select('id, name, course_students(student_id)'),
     supabase.from('school_breaks').select('id, name, starts_on, ends_on').order('starts_on').order('ends_on'),
     supabase.from('schedules').select('id, name, days, starts_at'),
+    supabase.from('announcements').select('id, text, class_ids, posted_on').order('posted_at', { ascending: false }).order('id').limit(100),
     supabase
       .from('profiles')
       .select('id, full_name, email, phone, staff(display_name, is_admin, is_active, class_teachers(class_id)), guardians(student_id), push_tokens(profile_id)'),
@@ -42,6 +43,7 @@ export async function getEveryone(): Promise<Everyone> {
       .sort((a, b) => a.name.localeCompare(b.name)),
     breaks: rows(breaks),
     schedules: rows(schedules).sort((a, b) => a.name.localeCompare(b.name)),
+    announcements: rows(announcements),
     people: rows(people)
       .map(({ staff, guardians, push_tokens, ...person }) => ({
         ...person,
@@ -130,6 +132,21 @@ export async function changeBreak(id: string, changes: Partial<BreakRow>): Promi
 
 export async function deleteBreak(id: string): Promise<void> {
   checkChanged(await supabase.from('school_breaks').delete().eq('id', id).select('id'));
+}
+
+/** Like addBreak. */
+export async function addAnnouncement(id: string, announcement: AnnouncementRow, corrected: Partial<AnnouncementRow> = {}): Promise<void> {
+  const added = await supabase.from('announcements').upsert({ id, ...announcement }, { ignoreDuplicates: true }).select('id');
+  check(added);
+  if (added.data?.length === 0) await changeAnnouncement(id, corrected);
+}
+
+export async function changeAnnouncement(id: string, changes: Partial<AnnouncementRow>): Promise<void> {
+  if (hasSome(changes)) checkChanged(await supabase.from('announcements').update(changes).eq('id', id).select('id'));
+}
+
+export async function deleteAnnouncement(id: string): Promise<void> {
+  checkChanged(await supabase.from('announcements').delete().eq('id', id).select('id'));
 }
 
 /** Like addBreak. The students come after, with saveOnSchedule. */
