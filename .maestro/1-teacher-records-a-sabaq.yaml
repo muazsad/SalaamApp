@@ -6,6 +6,7 @@ name: 1-teacher-records-a-sabaq
     file: parts/sign-in.yaml
     env:
       EMAIL: kareem@example.com
+- tapOn: Not now # this teacher is also a parent, so the app asks about messages first
 - assertVisible: Today's class
 - tapOn:
     id: Yusuf Example, sabaq, not recorded, para, not recorded, .*
