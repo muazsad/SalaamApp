@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -48,6 +48,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Early warnings | No new sabaq for 7 school days, a finished juz not heard for more than 21, and several Fails in a row. School breaks do not count. For admins only. Section 15. |
 | Daily summary | One screen for admins: today's problems, and which classes still have attendance or lessons to enter. Section 16. |
 | Fuller attendance | Schedules, such as Quran only, for students who come on fewer days or start later. The time a late student arrived, and how often someone was late. Section 17. |
+| Reporting an absence | A parent reports it in the app, with a reason. An admin decides whether it is excused. Section 18. |
 
 ### Assumed until someone confirms
 
@@ -499,6 +500,7 @@ Appendix A is the first migration. In short:
 | `classes`, `class_teachers`, `students`, `schedules` | The school |
 | `student_setup`, `finished_juz` | Each student's print, current juz and finished juz |
 | `attendance`, `recitations`, `next_portions` | The daily record and what comes next |
+| `absence_reports` | What parents reported, and what an admin decided (section 18) |
 | `recitation_mistakes` | Mistake counts, kept apart so parents can never read them |
 | `courses`, `course_students`, `grades` | School classes, who takes them, and every grade (section 14) |
 | `messages`, `push_tokens`, `push_tickets` | The message queue and parents' phones |
@@ -728,7 +730,7 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 | 2 | Early warnings | Section 15. |
 | 3 | Admin's daily summary | Section 16. |
 | 4 | Fuller attendance | Section 17. |
-| 5 | Parents reporting an absence | From the app, or by text once SMS works. An admin approves it. |
+| 5 | Parents reporting an absence | Section 18. By text once SMS works. |
 | 6 | Announcements | To everyone or to chosen classes. |
 
 **Later.** Do not build these early, and do not design the app in a way that blocks them.
@@ -928,6 +930,39 @@ Without schedules, both screens are as before.
 - The half hour is fixed.
 - Parents see no schedule. The days of the week in their daily record are the school's.
 - A change to a schedule also counts for earlier days, as with school breaks.
+
+---
+
+## 18. Parents reporting an absence
+
+### A parent
+
+- Under the daily record there is a button "Report an absence", for a child who is still at the school. It asks for the first day, the last day and the reason. Both days start as today, so for a child who is ill this morning only the reason is left.
+- It can be reported for today and the next 60 days. The reason is needed, and has at most 200 letters.
+- The reports for today and later stand under the daily record, with what the school decided: "The school has not answered yet", "Excused" or "Not excused".
+- A report can be taken back until the school has decided, and after that as long as its first day is still to come.
+- There is one report for a day. When the other parent has reported it already, the app says so.
+
+### An admin
+
+- The summary has a part "Reported by parents" on top: every report that waits, and the ones for today and later that are decided. A tap opens one, with the days, the reason and who reported it, and two buttons: "Excused" and "Not excused".
+- **Excused** also goes into the attendance. Days up to today on which the student was marked absent become excused, so the parents' alert stops. When nobody has marked the student today, they are marked as excused.
+- A student who is marked as present or late stays so, whatever the report says, and the admin sees that.
+- A decision can be changed in the same place. Attendance that is excused already stays, and can be corrected as always.
+- When two admins decide at once, the first decision counts, and the second admin is told.
+
+### A teacher
+
+- On the attendance screen, a reported student starts as Absent, or as Excused once an admin has said so, with the reason under the name. One tap changes it, as for everyone.
+- In the class list, a reported student stands apart under "Reported absent" until attendance is taken, so that Save does not go on to them.
+- An absence that was reported but not excused yet is alerted like any other. The admins hear of it first, and can still excuse it.
+
+### Choices that are not Muaz's yet
+
+- Nobody gets a message about a report or a decision. An admin sees it on the summary, a parent under the daily record.
+- The reason is read by the admins, the teachers of the class and both parents, because a teacher has to know why a student is away. It can say something about a child's health, so nobody else can read it, and it is deleted together with the student.
+- Days that have gone by cannot be reported. Parents can write to the school about those.
+- An admin gives no reason for "Not excused".
 
 ---
 
@@ -1555,6 +1590,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - `class_progress` and the early warnings leave out the days on which a student does not come.
 
 `0014_arrival_times.sql` is for the second part. `attendance.arrived_at` is there only for Late: the trigger that signs the attendance takes it out of anything else.
+
+`0015_absence_reports.sql` is for section 18. Everyone who may see a student reads `absence_reports`. Only three functions write it: `report_absence` and `take_back_absence` for a parent of the student, and `decide_absence` for an admin.
 
 ---
 

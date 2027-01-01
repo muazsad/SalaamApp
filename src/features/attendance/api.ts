@@ -25,14 +25,22 @@ export async function getRoll(classId: string, day: Day): Promise<RollRow[]> {
   const [students, coming] = await Promise.all([
     supabase
       .from('students')
-      .select('id, full_name, attendance(status, arrived_at)')
+      .select('id, full_name, attendance(status, arrived_at), absence_reports(status, reason)')
       .eq('class_id', classId)
       .or(`left_on.is.null,left_on.gt.${day}`)
-      .eq('attendance.day', day),
+      .eq('attendance.day', day)
+      .neq('absence_reports.status', 'not_excused')
+      .lte('absence_reports.first_day', day)
+      .gte('absence_reports.last_day', day),
     getComing(classId, day),
   ]);
   return rows(students)
-    .map(({ attendance: [mark], ...student }): RollRow => ({ ...student, ...coming(student.id), ...(mark ?? { status: null, arrived_at: null }) }))
+    .map(({ attendance: [mark], absence_reports: [report], ...student }): RollRow => ({
+      ...student,
+      ...coming(student.id),
+      ...(mark ?? { status: null, arrived_at: null }),
+      reported: report ? { reason: report.reason, status: report.status === 'excused' ? 'excused' : 'waiting' } : null,
+    }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
@@ -40,11 +48,12 @@ export async function getRoll(classId: string, day: Day): Promise<RollRow[]> {
  * The untouched students go first. If the connection drops in between, the marked ones still have no
  * attendance, and the class still counts as not taken. Saving again repeats both without harm.
  */
-export async function saveAttendance(day: Day, { assumedPresent, marked }: AttendanceToSave): Promise<void> {
-  if (assumedPresent.length > 0) {
+export async function saveAttendance(day: Day, { assumedPresent, assumedAway, marked }: AttendanceToSave): Promise<void> {
+  const untouched = [...assumedPresent.map((id) => ({ id, status: 'present' as const })), ...assumedAway];
+  if (untouched.length > 0) {
     const { error } = await supabase
       .from('attendance')
-      .upsert(assumedPresent.map((student_id) => ({ student_id, day, status: 'present' as const })), { onConflict: ONE_PER_DAY, ignoreDuplicates: true });
+      .upsert(untouched.map(({ id, status }) => ({ student_id: id, day, status })), { onConflict: ONE_PER_DAY, ignoreDuplicates: true });
     if (error) throw error;
   }
   if (marked.length > 0) {

@@ -14,6 +14,9 @@ export const STATUS_WORDS: Record<AttendanceStatus, string> = { present: 'Presen
 /** Whether a student is expected by now, or later today, or does not come on this day of the week. */
 export type Coming = { comes: 'now' | 'later' | 'not_today'; starts_at: string };
 
+/** What a parent said about this day, unless an admin has answered that it is not excused. */
+export type Reported = { status: 'waiting' | 'excused'; reason: string };
+
 /** What is marked about one student. The time, such as "08:25:00", is there only for Late, and only when it is known. */
 export type Mark = { status: AttendanceStatus; arrived_at: string | null };
 
@@ -21,7 +24,7 @@ export type Mark = { status: AttendanceStatus; arrived_at: string | null };
 export type Attended = Mark & { day: Day };
 
 /** One student on the attendance list. The status is null until it is saved for that day. */
-export type RollRow = Coming & { id: string; full_name: string; status: AttendanceStatus | null; arrived_at: string | null };
+export type RollRow = Coming & { id: string; full_name: string; status: AttendanceStatus | null; arrived_at: string | null; reported: Reported | null };
 
 /** What the teacher tapped, by student. Null is for one who was tapped until nothing is marked again. */
 export type Marks = Readonly<Record<string, Mark | null>>;
@@ -32,10 +35,12 @@ const PRESENT: Mark = { status: 'present', arrived_at: null };
 const startsEmpty = ({ status, comes }: RollRow) => status === null && comes !== 'now';
 function before(row: RollRow): Mark | null {
   if (row.status !== null) return { status: row.status, arrived_at: row.arrived_at };
-  return startsEmpty(row) ? null : PRESENT;
+  if (startsEmpty(row)) return null;
+  if (row.reported !== null) return { status: row.reported.status === 'excused' ? 'excused' : 'absent', arrived_at: null };
+  return PRESENT;
 }
 
-/** Everyone who is expected starts as Present. */
+/** Everyone who is expected starts as Present, except for those whose parents reported an absence. */
 export const shownMark = (row: RollRow, marks: Marks): Mark | null => marks[row.id] ?? before(row);
 
 /**
@@ -84,7 +89,7 @@ export function byComing<Row extends Coming>(rows: readonly Row[], isMarked: (ro
 /** The line above the list. Once something is saved, not everyone starts as Present any more. */
 export const howToMark = (roll: readonly RollRow[]): string =>
   roll.every(({ status }) => status === null)
-    ? 'Everyone starts as present. Tap a student once for late, twice for absent, three times for excused.'
+    ? `Everyone${roll.some(({ reported }) => reported !== null) ? ' else' : ''} starts as present. Tap a student once for late, twice for absent, three times for excused.`
     : 'Tap a student to change what is saved.';
 
 /** Whether something would be lost by leaving. A list nobody tapped can simply be opened again. */
@@ -94,6 +99,8 @@ export const isMarked = (roll: readonly RollRow[], marks: Marks, tried: Tried<Ma
 export type AttendanceToSave = {
   /** Still as they started. Saved only where nothing is recorded yet. */
   assumedPresent: string[];
+  /** The same for students whose parents reported an absence. */
+  assumedAway: { id: string; status: 'absent' | 'excused' }[];
   /** What the teacher decided. */
   marked: { id: string; status: AttendanceStatus; arrived_at?: string | null }[];
 };
@@ -107,13 +114,17 @@ export type AttendanceToSave = {
  * Present, because it may have arrived.
  */
 export function attendanceToSave(roll: readonly RollRow[], marks: Marks, tried: Tried<Marks> = []): AttendanceToSave {
-  const toSave: AttendanceToSave = { assumedPresent: [], marked: [] };
+  const toSave: AttendanceToSave = { assumedPresent: [], assumedAway: [], marked: [] };
   for (const row of roll) {
     const mark = shownMark(row, marks);
     if (mark === null) continue;
-    const again = mayBeElse(tried, row.id, mark);
-    if (!again && row.status === null && mark.status === 'present' && !startsEmpty(row)) toSave.assumedPresent.push(row.id);
-    else if (again || row.status === null || !isSame(mark, before(row))) toSave.marked.push({ id: row.id, status: mark.status, ...(mark.status === 'late' && { arrived_at: mark.arrived_at }) });
+    const { id } = row;
+    const { status } = mark;
+    const isUntouched = isSame(mark, before(row)) && !mayBeElse(tried, id, mark);
+    if (!isUntouched) toSave.marked.push({ id, status, ...(status === 'late' && { arrived_at: mark.arrived_at }) });
+    else if (row.status !== null) continue; // saved already
+    else if (status === 'absent' || status === 'excused') toSave.assumedAway.push({ id, status });
+    else toSave.assumedPresent.push(id);
   }
   return toSave;
 }

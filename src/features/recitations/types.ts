@@ -42,6 +42,8 @@ export type Student = Coming & {
   /** Null until attendance is taken. */
   attendance: AttendanceStatus | null;
   alert: AbsenceAlert | null;
+  /** Whether a parent reported an absence for this day, unless an admin has answered that it is not excused. */
+  reported: boolean;
   /** What was recorded on this day. */
   recitations: Recitation[];
   /** What is set as next now, whichever day this is. */

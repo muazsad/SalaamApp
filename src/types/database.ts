@@ -5,7 +5,39 @@ export type Database = {
   
   "public": {
           Tables: {
-            "attendance": {
+            "absence_reports": {
+                  Row: {
+                    "decided_at": string | null,"decided_by": string | null,"first_day": string,"id": string,"last_day": string,"reason": string,"reported_at": string,"reported_by": string | null,"status": Database["public"]['Enums']["report_status"],"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "decided_at"?: string | null,"decided_by"?: string | null,"first_day": string,"id": string,"last_day": string,"reason": string,"reported_at"?: string,"reported_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"student_id": string
+                  }
+                  Update: {
+                    "decided_at"?: string | null,"decided_by"?: string | null,"first_day"?: string,"id"?: string,"last_day"?: string,"reason"?: string,"reported_at"?: string,"reported_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "absence_reports_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "absence_reports_reported_by_fkey"
+      columns: ["reported_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "absence_reports_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"attendance": {
                   Row: {
                     "arrived_at": string | null,"day": string,"marked_at": string,"marked_by": string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
                   }
@@ -500,6 +532,9 @@ isOneToOne: false
               "class": string,"class_id": string,"no_attendance": number,"no_lesson": (string)[],"teachers": (string)[]
             }[]
                            },
+"decide_absence":
+{ Args: { "p_from": Database["public"]['Enums']["report_status"],"p_id": string,"p_to": Database["public"]['Enums']["report_status"] }; Returns: undefined
+                           },
 "delete_grade":
 { Args: { "p_grade_id": string,"p_student_id": string }; Returns: undefined
                            },
@@ -524,6 +559,9 @@ isOneToOne: false
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
+"report_absence":
+{ Args: { "p_first_day": string,"p_id": string,"p_last_day": string,"p_reason": string,"p_student_id": string }; Returns: undefined
+                           },
 "save_grade":
 { Args: { "p_changes": Json,"p_course_id": string,"p_save_id": string,"p_student_id": string }; Returns: undefined
                            },
@@ -533,6 +571,9 @@ isOneToOne: false
 "server_time":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"take_back_absence":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "who_comes":
 { Args: { "p_class_id": string,"p_day": string }; Returns: {
               "comes": string,"starts_at": string,"student_id": string
@@ -540,7 +581,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attendance_status": "present"|"late"|"absent"|"excused","message_kind": "daily_record"|"absence_review"|"absence"|"absence_correction","recitation_kind": "sabaq"|"sabaq_para"|"dhor"|"juz_test","recitation_result": "good"|"mistakes"|"fail"
+            "attendance_status": "present"|"late"|"absent"|"excused","message_kind": "daily_record"|"absence_review"|"absence"|"absence_correction","recitation_kind": "sabaq"|"sabaq_para"|"dhor"|"juz_test","recitation_result": "good"|"mistakes"|"fail","report_status": "waiting"|"excused"|"not_excused"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -656,7 +697,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attendance_status": ["present", "late", "absent", "excused"],"message_kind": ["daily_record", "absence_review", "absence", "absence_correction"],"recitation_kind": ["sabaq", "sabaq_para", "dhor", "juz_test"],"recitation_result": ["good", "mistakes", "fail"]
+            "attendance_status": ["present", "late", "absent", "excused"],"message_kind": ["daily_record", "absence_review", "absence", "absence_correction"],"recitation_kind": ["sabaq", "sabaq_para", "dhor", "juz_test"],"recitation_result": ["good", "mistakes", "fail"],"report_status": ["waiting", "excused", "not_excused"]
           }
         }
 } as const

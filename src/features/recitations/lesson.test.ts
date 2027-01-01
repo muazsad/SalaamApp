@@ -28,7 +28,7 @@ const student = (id: string, change: Partial<Student> = {}): Student => ({
   next: [],
   heard: [],
   last_para: null,
-  comes: 'now', starts_at: '08:00:00',
+  comes: 'now', starts_at: '08:00:00', reported: false,
   ...change,
 });
 const all = [record(SABAQ), record(PARA), record(DHOR)];
@@ -119,6 +119,18 @@ describe('the class list', () => {
       expect(afterSave(students, 'Last', partsOf(students[0]), DHOR)).toBeNull();
       expect(afterSave([...students, early], 'Last', partsOf(students[0]), DHOR)).toEqual({ studentId: 'Early', part: SABAQ });
     });
+  });
+
+  test('a student reported absent stands apart until attendance is taken, and Save does not go on to them', () => {
+    const last = student('Last', { recitations: all });
+    const reported = student('Reported', { attendance: null, reported: true });
+    const came = { ...reported, attendance: 'present' as const };
+    expect(classList([last, reported]).others).toEqual([{ title: 'Reported absent', rows: [reported] }]);
+    expect(classList([last, reported]).toDo).toEqual([]);
+    expect(hereText([last, reported])).toBeNull(); // attendance is still to be taken
+    expect(afterSave([last, reported], 'Last', partsOf(last), DHOR)).toBeNull();
+    expect(classList([last, came]).toDo).toEqual([came]);
+    expect(afterSave([last, came], 'Last', partsOf(last), DHOR)).toEqual({ studentId: 'Reported', part: SABAQ });
   });
 
   test('lessons can be recorded before attendance is taken', () => {
