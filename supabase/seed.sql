@@ -375,3 +375,17 @@ from (
   where d.back % 5 = 2 and d.back <= 57
 ) as made
 where made.n <> 2;
+
+-- Reported absences ----------------------------------------------------------
+-- Ruqayya is ill today, and nobody has answered yet. Yusuf goes to a wedding next week, and is excused.
+
+insert into public.absence_reports (id, student_id, first_day, last_day, reason, status, reported_by, decided_by, decided_at)
+select made.id::uuid, s.id, private.school_today() + made.first_in, private.school_today() + made.last_in, made.reason, made.status::public.report_status,
+       (select g.profile_id from public.guardians g where g.student_id = s.id order by g.profile_id limit 1),
+       case made.status when 'excused' then '00000000-0000-4000-8000-000000000001'::uuid end,
+       case made.status when 'excused' then now() end
+from (values
+  ('00000000-0000-4000-8000-000000000501', 'Ruqayya Example', 0, 0, 'Fever since last night', 'waiting'),
+  ('00000000-0000-4000-8000-000000000502', 'Yusuf Example',   7, 9, 'A wedding in the family', 'excused')
+) as made (id, name, first_in, last_in, reason, status)
+join public.students s on s.full_name = made.name;

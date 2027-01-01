@@ -7,6 +7,8 @@ import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
+import { ChildsReports } from '@/features/absences/components/ChildsReports';
+import { withArrival } from '@/features/attendance/status';
 import type { OpenedDay } from '@/features/messages/rules';
 import { PartMark } from '@/features/recitations/components/PartMark';
 import type { Day } from '@/lib/dates';
@@ -14,7 +16,6 @@ import { colors, spacing } from '@/theme';
 
 import { dayToOpen, daysToTap, fullDate, mondayOf } from '../days';
 import { useNext, useWeek } from '../hooks';
-import { withArrival } from '@/features/attendance/status';
 import { ATTENDANCE_WORDS, nextLines, recordLines, teacherNotes } from '../record';
 import type { Child, Lesson, Week } from '../types';
 import { useChosenChild } from './ChosenChild';
@@ -57,6 +58,7 @@ function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
       {week.data && day !== null && <DayRecord week={week.data} day={day} today={today} />}
       {week.data && day === null && <EmptyState title="There is no school day in this week yet." />}
       {week.data && isLatest && <WhatIsNext child={child} today={today} />}
+      {child.left_on === null && <ChildsReports child={child} today={today} />}
       {week.data && !isLatest && <Button kind="plain" label="Back to the latest day" onPress={() => setPicked(null)} />}
     </>
   );

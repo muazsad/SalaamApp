@@ -50,7 +50,7 @@ beforeEach(async () => {
   jest.useFakeTimers({ now: new Date('2026-12-30T17:00:00Z'), advanceTimers: true });
   jest.clearAllMocks();
   queryClient.clear();
-  roll = NAMES.map((name) => ({ id: name.toLowerCase(), full_name: `${name} Example`, status: null, arrived_at: null, comes: 'now', starts_at: '08:00:00' }));
+  roll = NAMES.map((name) => ({ id: name.toLowerCase(), full_name: `${name} Example`, status: null, arrived_at: null, comes: 'now', starts_at: '08:00:00', reported: null }));
   details = { yusuf: KNOWN };
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
@@ -58,11 +58,11 @@ beforeEach(async () => {
   jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Kareem Example', email: null, staffName: 'Ustadh Kareem', isAdmin: false, isParent: false });
   jest.mocked(children.getLastHeard).mockResolvedValue('2026-12-22');
   jest.mocked(attendance.getRoll).mockImplementation(async (_class, day) => roll.map((row) => ({ ...row, status: day === TODAY ? row.status : null })));
-  jest.mocked(attendance.saveAttendance).mockImplementation(async (day, { assumedPresent, marked }) => {
+  jest.mocked(attendance.saveAttendance).mockImplementation(async (day, { assumedPresent, assumedAway, marked }) => {
     if (day !== TODAY) return;
     roll = roll.map((row) => {
       const mark = marked.find(({ id }) => id === row.id);
-      return { ...row, status: mark?.status ?? row.status ?? (assumedPresent.includes(row.id) ? 'present' : null), arrived_at: mark ? (mark.arrived_at ?? null) : row.arrived_at };
+      return { ...row, status: mark?.status ?? row.status ?? (assumedPresent.includes(row.id) ? 'present' : (assumedAway.find(({ id }) => id === row.id)?.status ?? null)), arrived_at: mark ? (mark.arrived_at ?? null) : row.arrived_at };
     });
   });
   server.getSchool.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] });
@@ -70,9 +70,9 @@ beforeEach(async () => {
     roll.map(({ id, full_name, status }): ListedStudent => ({ id, full_name, class_id: 'class-1', current_juz: details[id]?.setup?.current_juz ?? null, attendance: status, alert: status === 'absent' ? { state: 'told' } : null })),
   );
   jest.mocked(lessons.getClassDay).mockImplementation(async ({ day }) =>
-    roll.map(({ id, full_name, status, comes, starts_at }): Student => ({
+    roll.map(({ id, full_name, status, comes, starts_at, reported }): Student => ({
       ...{ id, full_name, lines_per_page: null, surah_order: 'forward', finished_juz: [], recitations: [], next: [], heard: [], last_para: null, alert: null },
-      ...{ comes, starts_at },
+      ...{ comes, starts_at, reported: reported !== null },
       current_juz: details[id]?.setup?.current_juz ?? null,
       attendance: day === TODAY ? status : null,
     })),
@@ -111,6 +111,7 @@ test('attendance for ten students takes three taps, and one to three more for ea
     TODAY,
     {
       assumedPresent: ['dawud', 'hafsa', 'ismail', 'musa', 'ruqayya', 'sumayya', 'yusuf', 'zaynab'],
+      assumedAway: [],
       marked: [{ id: 'aisha', status: 'absent' }, { id: 'ibrahim', status: 'late', arrived_at: '12:00:00' }],
     },
   ]);
@@ -137,7 +138,7 @@ test('the time a late student arrived is the time of the tap, and can be correct
   await find('Add the time');
   await tap('Save attendance');
   await waitFor(() => expect(attendance.saveAttendance).toHaveBeenCalledTimes(2));
-  expect(jest.mocked(attendance.saveAttendance).mock.calls[1][1]).toEqual({ assumedPresent: [], marked: [{ id: 'musa', status: 'late', arrived_at: null }] });
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[1][1]).toEqual({ assumedPresent: [], assumedAway: [], marked: [{ id: 'musa', status: 'late', arrived_at: null }] });
 });
 
 test('a student cannot arrive at a time that has not come yet', async () => {
@@ -185,6 +186,7 @@ test('a student who comes later stands apart, and is not saved as present', asyn
   await sees('Class 1: 9 of 9 here');
   expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toEqual({
     assumedPresent: ['aisha', 'dawud', 'hafsa', 'ibrahim', 'ismail', 'ruqayya', 'sumayya', 'zaynab'],
+    assumedAway: [],
     marked: [{ id: 'yusuf', status: 'present' }],
   });
   await sees('Coming at 11:00 am (1)');
@@ -196,6 +198,43 @@ test('a student who comes later stands apart, and is not saved as present', asyn
   await find('Musa Example, Present');
 });
 
+test('a student whose parents reported an absence starts as away, with the reason', async () => {
+  const reports: Record<string, RollRow['reported']> = { musa: { status: 'waiting', reason: 'Fever' }, yusuf: { status: 'excused', reason: 'Travel' } };
+  roll = roll.map((row) => ({ ...row, reported: reports[row.id] ?? null }));
+  await act(() => queryClient.invalidateQueries());
+  await sees('Reported absent (2)');
+  await tap('Take attendance');
+  await sees(/Everyone else starts as present/);
+  await sees(/8 of 10 here/);
+  await find('Yusuf Example, Excused');
+  await sees('Reported by a parent: Travel');
+  await sees('Reported by a parent: Fever');
+  await tap('Save attendance');
+  await sees('Class 1: 8 of 10 here');
+  expect(screen.queryByText('Reported absent (2)')).toBeNull();
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toMatchObject({
+    assumedAway: [{ id: 'musa', status: 'absent' }, { id: 'yusuf', status: 'excused' }],
+    marked: [],
+  });
+});
+
+test('a report that comes in while the list is open shows by itself, and leaves the taps alone', async () => {
+  await tap('Take attendance');
+  await tap('Musa Example, Present');
+  await tap('Musa Example, Late');
+  await tap('Musa Example, Absent');
+  await tap('Musa Example, Excused'); // all the way round: here
+  await tap('Aisha Example, Present');
+  const fever = { status: 'waiting', reason: 'Fever' } as const;
+  roll = roll.map((row) => (['yusuf', 'aisha'].includes(row.id) ? { ...row, reported: fever } : row));
+  await act(() => jest.advanceTimersByTimeAsync(61_000));
+  await find('Yusuf Example, Absent');
+  await find('Aisha Example, Late'); // as it was tapped
+  await tap('Save attendance');
+  await waitFor(() => expect(attendance.saveAttendance).toHaveBeenCalledTimes(1));
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toMatchObject({ assumedAway: [{ id: 'yusuf', status: 'absent' }], marked: [{ id: 'aisha', status: 'late' }] });
+});
+
 test('attendance can be corrected, and only the change is sent', async () => {
   roll = roll.map((row) => ({ ...row, status: row.id === 'aisha' ? 'absent' : 'present' }));
   await act(() => queryClient.invalidateQueries());
@@ -205,7 +244,7 @@ test('attendance can be corrected, and only the change is sent', async () => {
   await tap('Save attendance');
   await find('Aisha Example, open the student page');
   await sees('Excused');
-  expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toEqual({ assumedPresent: [], marked: [{ id: 'aisha', status: 'excused' }] });
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toEqual({ assumedPresent: [], assumedAway: [], marked: [{ id: 'aisha', status: 'excused' }] });
 });
 
 test('attendance that could not be saved stays on the screen, and Retry sends it', async () => {

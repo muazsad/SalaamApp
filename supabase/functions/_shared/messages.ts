@@ -42,9 +42,9 @@ export type MessageData = { message: number } & ({ open: 'day'; child: string; d
 // How the alert to parents went -------------------------------------------------
 
 /** What the queue says about one parent's alert. The names are the columns of `messages`. */
-export type QueuedAlert = { send_after: string; sent_at: string | null; attempts: number; last_error: string | null };
+export type QueuedAlert = { profile_id: string; send_after: string; sent_at: string | null; attempts: number; last_error: string | null; after_correction: boolean };
 
-export type AlertState = { state: 'waiting'; until: string } | { state: 'told' | 'not_reached' | 'nobody' };
+export type AlertState = { state: 'waiting'; until: string } | { state: 'told' | 'reported' | 'not_reached' | 'nobody' };
 
 /** In `last_error`: the parent has no phone with the app, so trying again will not help by itself. */
 export const NO_PHONE = 'no_phone';
@@ -56,11 +56,12 @@ const LATE_MINUTES = 5; // the sender runs every minute, so after this long it i
 
 /**
  * What staff see on an absent student's row, from the alerts of all the parents. One parent who was
- * told is enough. When in doubt it says "not reached", because then somebody calls.
+ * told is enough, and so is one who reported the absence (`reporters`), whose alert is not sent. When in doubt it says "not reached", because then somebody calls.
  */
-export function alertState(alerts: readonly QueuedAlert[], now: Date): AlertState {
+export function alertState(alerts: readonly QueuedAlert[], now: Date, reporters: readonly (string | null)[] = []): AlertState {
   if (alerts.length === 0) return { state: 'nobody' };
   if (alerts.some(({ sent_at, last_error }) => sent_at !== null && last_error === null)) return { state: 'told' };
+  if (alerts.some(({ profile_id, after_correction }) => !after_correction && reporters.includes(profile_id))) return { state: 'reported' };
   const waiting = alerts
     .filter(({ sent_at, attempts, last_error }) => sent_at === null && last_error !== NO_PHONE && attempts < MOST_TRIES)
     .map(({ send_after }) => send_after)

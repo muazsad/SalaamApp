@@ -37,7 +37,8 @@ export async function getClassDay({ classId, day, today, timeZone }: ClassDay, s
        student_setup(lines_per_page, current_juz, surah_order),
        finished_juz(juz),
        attendance(status),
-       messages(send_after, sent_at, attempts, last_error),
+       absence_reports(status, reported_by),
+       messages(profile_id, send_after, sent_at, attempts, last_error, after_correction),
        on_day:recitations(id, day, ends_partway, lines, result, note, recitation_mistakes(mistakes), ${PORTION}),
        next_portions(is_repeat, due_on, ${PORTION}),
        last_para:recitations(juz, page_from, page_to)`,
@@ -45,6 +46,8 @@ export async function getClassDay({ classId, day, today, timeZone }: ClassDay, s
     .eq('class_id', classId)
     .or(`left_on.is.null,left_on.gt.${day}`)
     .eq('attendance.day', day)
+    .lte('absence_reports.first_day', day)
+    .gte('absence_reports.last_day', day)
     .eq('messages.day', day)
     .eq('messages.kind', 'absence')
     .eq('on_day.day', day)
@@ -59,7 +62,7 @@ export async function getClassDay({ classId, day, today, timeZone }: ClassDay, s
   ]);
   const times = new Map<string, Heard[]>(rows(heard).map((one) => [one.student_id, Times.parse(one.heard)]));
   return rows(found)
-    .map(({ student_setup: setup, attendance, messages, on_day, next_portions, last_para: [para], finished_juz, ...student }): Student => ({
+    .map(({ student_setup: setup, attendance, absence_reports, messages, on_day, next_portions, last_para: [para], finished_juz, ...student }): Student => ({
       ...student,
       ...coming(student.id),
       lines_per_page: setup?.lines_per_page ?? null,
@@ -68,7 +71,8 @@ export async function getClassDay({ classId, day, today, timeZone }: ClassDay, s
       finished_juz: finished_juz.map(({ juz }) => juz),
       attendance: attendance[0]?.status ?? null,
       // Nobody is told about an earlier day, so there is nothing to say about it either.
-      alert: attendance[0]?.status === 'absent' && day === today ? absenceAlert(messages, timeZone) : null,
+      alert: attendance[0]?.status === 'absent' && day === today ? absenceAlert(messages, timeZone, absence_reports.map(({ reported_by }) => reported_by)) : null,
+      reported: absence_reports.some(({ status }) => status !== 'not_excused'),
       recitations: on_day.map(({ recitation_mistakes, ...one }) => ({ ...one, mistakes: recitation_mistakes?.mistakes ?? null })),
       next: next_portions,
       heard: times.get(student.id) ?? [],

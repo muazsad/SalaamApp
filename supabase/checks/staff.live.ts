@@ -1,5 +1,7 @@
 // What the server really sends a teacher's phone for Students and Attendance, and what it lets each
 // person save. It needs the running local stack with the made-up school: `npm run staff:test`.
+import * as absences from '@/features/absences/api';
+import { AlreadyDecided, NotAllowed, TakenBack } from '@/features/absences/problems';
 import * as attendance from '@/features/attendance/api';
 import { getMe, signOut } from '@/features/auth/api';
 import { getLastHeard } from '@/features/children/api';
@@ -24,6 +26,7 @@ const KAREEM = '00000000-0000-4000-8000-000000000002';
 const YUSUF = student(1);
 const AISHA = student(2);
 const IBRAHIM = student(3);
+const DAWUD = student(7);
 const IDRIS = student(11);
 const HAROON = student(13); // no new sabaq for 8 school days
 const NEW_YORK = 'America/New_York';
@@ -65,6 +68,7 @@ afterEach(async () => {
   await asServer(`/rest/v1/attendance?day=eq.${today}`, 'DELETE');
   await asServer(`/rest/v1/attendance?day=eq.${LAST_WEEK}&student_id=eq.${AISHA}`, 'DELETE');
   await asServer('/rest/v1/messages?id=gte.0', 'DELETE');
+  await asServer(`/rest/v1/absence_reports?student_id=eq.${DAWUD}`, 'DELETE');
   await asServer(`/rest/v1/finished_juz?student_id=eq.${AISHA}`, 'DELETE');
   await asServer(`/rest/v1/student_setup?student_id=eq.${AISHA}`, 'DELETE');
 });
@@ -103,7 +107,7 @@ test('a teacher made inactive is sent no class and no student', async () => {
   try {
     expect(await students.getStudents([CLASS_1, CLASS_2], today, NEW_YORK)).toEqual([]);
     expect(await attendance.getRoll(CLASS_2, today)).toEqual([]);
-    await expect(attendance.saveAttendance(today, { assumedPresent: [IDRIS], marked: [] })).rejects.toMatchObject({ code: '42501' });
+    await expect(attendance.saveAttendance(today, { assumedPresent: [IDRIS], assumedAway: [], marked: [] })).rejects.toMatchObject({ code: '42501' });
   } finally {
     await asServer('/rest/v1/staff?display_name=eq.Ustadha Maryam', 'PATCH', { is_active: true });
   }
@@ -124,8 +128,8 @@ test.each([
   const before = await look();
   await signIn(email);
   const refused = { code: '42501' };
-  await expect(attendance.saveAttendance(today, { assumedPresent: [id], marked: [] })).rejects.toMatchObject(refused);
-  await expect(attendance.saveAttendance(today, { assumedPresent: [], marked: [{ id, status: 'absent' }] })).rejects.toMatchObject(refused);
+  await expect(attendance.saveAttendance(today, { assumedPresent: [id], assumedAway: [], marked: [] })).rejects.toMatchObject(refused);
+  await expect(attendance.saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id, status: 'absent' }] })).rejects.toMatchObject(refused);
   await expect(students.saveSetup(id, today, SETUP)).rejects.toMatchObject(refused);
   await expect(students.saveSetup(id, today, { ...SETUP, finished: [], notFinished: [1, 2, 30] })).rejects.toMatchObject(refused);
   for (const changes of [{ current_juz: 9 }, {}]) {
@@ -147,13 +151,14 @@ test('signed out, nothing is sent and nothing is saved', async () => {
   await signOut();
   await expect(students.getSchool()).rejects.toThrow();
   await expect(students.getStudents([CLASS_1], today, NEW_YORK)).rejects.toMatchObject({ code: '42501' });
-  await expect(attendance.saveAttendance(today, { assumedPresent: [YUSUF], marked: [] })).rejects.toMatchObject({ code: '42501' });
+  await expect(attendance.saveAttendance(today, { assumedPresent: [YUSUF], assumedAway: [], marked: [] })).rejects.toMatchObject({ code: '42501' });
 });
 
 test('attendance is saved, corrected, and says who marked it', async () => {
   await signIn('kareem@example.com');
   await attendance.saveAttendance(today, {
     assumedPresent: inClass1.filter((id) => id !== AISHA && id !== IBRAHIM),
+    assumedAway: [],
     marked: [{ id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'late', arrived_at: '00:00:00' }],
   });
   const roll = await attendance.getRoll(CLASS_1, today);
@@ -166,25 +171,61 @@ test('attendance is saved, corrected, and says who marked it', async () => {
   expect((await attendanceOn(today)).get(YUSUF)?.marked_by).toBe(KAREEM);
 
   await signIn('admin@example.com');
-  await attendance.saveAttendance(today, { assumedPresent: [], marked: [{ id: AISHA, status: 'late' }] });
+  await attendance.saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id: AISHA, status: 'late' }] });
   expect((await attendanceOn(today)).get(AISHA)).toMatchObject({ status: 'late', marked_by: '00000000-0000-4000-8000-000000000001' });
   expect(await alertsFor(AISHA)).toEqual([]); // in time, so no parent hears of it
 });
 
 test('an untouched "present" never undoes an absence that someone else marked meanwhile', async () => {
   await signIn('admin@example.com');
-  await attendance.saveAttendance(today, { assumedPresent: [], marked: [{ id: AISHA, status: 'absent' }] });
+  await attendance.saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id: AISHA, status: 'absent' }] });
   await signIn('kareem@example.com');
-  await attendance.saveAttendance(today, { assumedPresent: inClass1, marked: [] }); // loaded before the absence
+  await attendance.saveAttendance(today, { assumedPresent: inClass1, assumedAway: [], marked: [] }); // loaded before the absence
   const saved = await attendanceOn(today);
   expect(saved.size).toBe(15);
   expect(saved.get(AISHA)?.status).toBe('absent');
   expect(await alertsFor(AISHA)).toEqual(['absence', 'absence_review']);
 });
 
+test('a reported absence starts the attendance, and an admin decides about it', async () => {
+  await signIn('parent07@example.com');
+  const id = newId();
+  await absences.reportAbsence(id, DAWUD, { first_day: today, last_day: today, reason: 'Fever' });
+  await signIn('kareem@example.com');
+  const reported = async () => {
+    const roll = await attendance.getRoll(CLASS_1, today);
+    const day = await lessons.getClassDay({ classId: CLASS_1, day: today, today, timeZone: NEW_YORK });
+    return [roll.find((one) => one.id === DAWUD)?.reported, day.find((one) => one.id === DAWUD)?.reported];
+  };
+  expect(await reported()).toEqual([{ status: 'waiting', reason: 'Fever' }, true]);
+  const noReport = (await attendance.getRoll(CLASS_1, addDays(today, -1))).every((one) => one.reported === null);
+  expect(noReport).toBe(true);
+  expect(await absences.getSchoolReports(today)).not.toHaveLength(0); // those of their own class
+  await expect(absences.decideAbsence(id, 'waiting', 'excused')).rejects.toThrow(NotAllowed);
+  await attendance.saveAttendance(today, { assumedPresent: [], assumedAway: [{ id: DAWUD, status: 'absent' }], marked: [] });
+  expect(await alertsFor(DAWUD)).toEqual(['absence', 'absence_review']);
+  const alerts = async () => [
+    (await students.getStudents([CLASS_1], today, NEW_YORK)).find((one) => one.id === DAWUD)?.alert,
+    (await lessons.getClassDay({ classId: CLASS_1, day: today, today, timeZone: NEW_YORK }, DAWUD))[0].alert,
+  ];
+  expect(await alerts()).toEqual([{ state: 'reported' }, { state: 'reported' }]); // nobody has to call
+  await signIn('admin@example.com');
+  const all = await absences.getSchoolReports(today);
+  expect(all.find((one) => one.id === id)).toMatchObject({ student_id: DAWUD, status: 'waiting', reported_by: expect.stringMatching(/Example/) });
+  await absences.decideAbsence(id, 'waiting', 'excused');
+  await absences.decideAbsence(id, 'waiting', 'excused'); // its answer got lost
+  await expect(absences.decideAbsence(id, 'waiting', 'not_excused')).rejects.toThrow(AlreadyDecided);
+  expect((await attendanceOn(today)).get(DAWUD)?.status).toBe('excused');
+  expect(await alertsFor(DAWUD)).toEqual([]);
+  await absences.decideAbsence(id, 'excused', 'not_excused');
+  expect(await reported()).toEqual([null, false]);
+  await asServer(`/rest/v1/absence_reports?id=eq.${id}`, 'DELETE');
+  await expect(absences.decideAbsence(id, 'not_excused', 'excused')).rejects.toThrow(TakenBack);
+});
+
 test('filling in an earlier day tells nobody', async () => {
   await signIn('kareem@example.com');
-  await attendance.saveAttendance(LAST_WEEK, { assumedPresent: [], marked: [{ id: AISHA, status: 'absent' }] });
+  await attendance.saveAttendance(LAST_WEEK, { assumedPresent: [], assumedAway: [], marked: [{ id: AISHA, status: 'absent' }] });
   expect((await attendanceOn(LAST_WEEK)).get(AISHA)?.status).toBe('absent');
   expect(await alertsFor(AISHA)).toEqual([]);
 });
@@ -253,7 +294,7 @@ test('only an admin is told what is still to enter, and on a day off nobody has 
   try {
     await signIn('kareem@example.com');
     await expect(getToday(today)).rejects.toMatchObject({ code: '42501' });
-    await attendance.saveAttendance(today, { assumedPresent: inClass1.slice(1), marked: [{ id: YUSUF, status: 'absent' }] });
+    await attendance.saveAttendance(today, { assumedPresent: inClass1.slice(1), assumedAway: [], marked: [{ id: YUSUF, status: 'absent' }] });
     await signIn('admin@example.com');
     const { classes, school_break } = await getToday(today);
     expect(school_break).toBeNull();

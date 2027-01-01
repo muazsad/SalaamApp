@@ -128,6 +128,7 @@ export function openSchool({ now = () => new Date() } = {}) {
       finished_juz: made.finished,
       alert: made.alert ?? null,
       comes: 'now',
+      reported: false,
       starts_at: '08:00:00',
     });
     if (made.sabaq) {

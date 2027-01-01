@@ -2,6 +2,7 @@
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import '../../../jest.app';
 
+import * as absences from '@/features/absences/api';
 import * as attendance from '@/features/attendance/api';
 import type { AttendanceStatus } from '@/features/attendance/status';
 import * as auth from '@/features/auth/api';
@@ -15,6 +16,7 @@ import { queryClient } from '@/lib/query';
 import * as api from './api';
 import type { Today } from './types';
 
+jest.mock('@/features/absences/api');
 jest.mock('@/features/attendance/api');
 jest.mock('@/features/auth/api');
 jest.mock('@/features/grades/api');
@@ -59,17 +61,18 @@ beforeEach(() => {
   );
   jest.mocked(lessons.getClassDay).mockImplementation(async ({ classId }) =>
     PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }): Student => ({
-      ...{ id, full_name, lines_per_page: null, surah_order: 'forward', finished_juz: [], recitations: [], next: [], heard: [], last_para: null, alert: null, comes: 'now', starts_at: '08:00:00' },
+      ...{ id, full_name, lines_per_page: null, surah_order: 'forward', finished_juz: [], recitations: [], next: [], heard: [], last_para: null, alert: null, comes: 'now', starts_at: '08:00:00', reported: false },
       current_juz: 5,
       attendance: status[id] ?? null,
     })),
   );
   jest.mocked(attendance.getRoll).mockImplementation(async (classId) =>
-    PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }) => ({ id, full_name, comes: 'now', starts_at: '08:00:00', status: status[id] ?? null, arrived_at: null })),
+    PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }) => ({ id, full_name, comes: 'now', starts_at: '08:00:00', status: status[id] ?? null, arrived_at: null, reported: null })),
   );
   jest.mocked(attendance.saveAttendance).mockImplementation(async (_day, { marked }) => {
     for (const one of marked) status[one.id] = one.status;
   });
+  jest.mocked(absences.getSchoolReports).mockResolvedValue([]);
   server.getToday.mockResolvedValue(MORNING);
 });
 afterEach(() => jest.useRealTimers());

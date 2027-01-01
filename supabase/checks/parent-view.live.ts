@@ -1,11 +1,14 @@
 // What the server really sends a parent's phone, for every request the parent screens make. It needs
 // the running local stack with the made-up school: `npm run parent:test`.
+import * as absences from '@/features/absences/api';
+import { AlreadyReported, NotAllowed, WrongDay } from '@/features/absences/problems';
 import { signOut } from '@/features/auth/api';
 import * as api from '@/features/children/api';
 import { sundayOf } from '@/features/children/days';
 import { firstWeek } from '@/features/children/progress';
 import surahs from '@/features/quran/surahs.json';
 import { addDays, schoolToday } from '@/lib/dates';
+import { newId } from '@/lib/newId';
 import { supabase } from '@/lib/supabase';
 
 import { asServer, COUNT, expectNoOtherStudent, forgetSent, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
@@ -26,6 +29,7 @@ async function openEverything() {
     await Promise.all([
       ...Array.from({ length: 10 }, (_, n) => addDays(thisMonday, -7 * n)).map((monday) => api.getWeek(id, monday, sundayOf(monday))),
       api.getNext(id),
+      absences.getReports(id, today),
       api.getProgress(id, firstWeek(today)),
       ...[1, 2, 3, 4, 30].map((juz) => api.getLastHeard(id, juz)),
     ]);
@@ -145,4 +149,26 @@ test('every sabaq of the made-up school is a real passage', async () => {
   expect(sabaqs.length).toBeGreaterThan(50);
   const lastAyah = (surah: number) => surahs[surah - 1].letters.length;
   expect(sabaqs.filter((one) => one.start_ayah > lastAyah(one.start_surah) || one.end_ayah > lastAyah(one.end_surah))).toEqual([]);
+});
+
+test('a parent reports an absence once, corrects it, and takes it back', async () => {
+  await signIn('parent01@example.com');
+  const [wedding] = await absences.getReports(YUSUF, today);
+  expect(wedding).toMatchObject({ reason: 'A wedding in the family', status: 'excused' });
+  const id = newId();
+  const row = { first_day: today, last_day: today, reason: 'Fever' };
+  await absences.reportAbsence(id, YUSUF, row);
+  await absences.reportAbsence(id, YUSUF, row); // its answer got lost
+  await absences.reportAbsence(id, YUSUF, { ...row, last_day: addDays(today, 1) });
+  expect(await absences.getReports(YUSUF, today)).toEqual([{ id, ...row, last_day: addDays(today, 1), status: 'waiting' }, wedding]);
+
+  await expect(absences.reportAbsence(newId(), YUSUF, row)).rejects.toThrow(AlreadyReported);
+  await expect(absences.reportAbsence(newId(), YUSUF, { ...row, first_day: addDays(today, -1) })).rejects.toThrow(WrongDay);
+  await expect(absences.reportAbsence(newId(), IDRIS, row)).rejects.toThrow(NotAllowed);
+  await signIn('parent02@example.com'); // the other parent sees it, and may take it back
+  expect(await absences.getReports(YUSUF, today)).toHaveLength(2);
+  await absences.takeBackAbsence(id);
+  await absences.takeBackAbsence(id);
+  expect(await absences.getReports(YUSUF, today)).toEqual([wedding]);
+  await expect(absences.decideAbsence(wedding.id, 'excused', 'not_excused')).rejects.toThrow(NotAllowed);
 });

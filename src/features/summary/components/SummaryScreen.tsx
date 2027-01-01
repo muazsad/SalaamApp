@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
+import { SchoolReports } from '@/features/absences/components/SchoolReports';
 import { AccountButton } from '@/features/auth/components/AccountButton';
 import { LowGrades } from '@/features/grades/components/LowGrades';
 import { NameRow } from '@/features/recitations/components/StudentRow';
@@ -42,6 +43,7 @@ function Summary({ school, today }: SchoolProps) {
         <Header title={TITLE} after={<AccountButton />} />
         <AppText color={colors.quiet}>{dayText(today)}</AppText>
       </View>
+      {students.data && <SchoolReports students={students.data} classes={school.classes} today={today} />}
       <StillToEnter school={school} today={today} />
       {students.isError && (
         <ErrorState message="Could not load the students. Check the connection and try again." onRetry={() => void students.refetch()} />

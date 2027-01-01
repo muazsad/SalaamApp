@@ -76,7 +76,7 @@ const queue = (filter = '') => asServer<Row[]>(`/rest/v1/messages?order=id${filt
 const change = (settings: Record<string, unknown>) => asServer('/rest/v1/school_settings?id=eq.true', 'PATCH', settings);
 
 /** What the teacher's phone does on Save. */
-const mark = (id: string, status: AttendanceStatus) => saveAttendance(today, { assumedPresent: [], marked: [{ id, status }] });
+const mark = (id: string, status: AttendanceStatus) => saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id, status }] });
 
 const SABAQ = { kind: 'sabaq', start_surah: 4, start_ayah: 75, end_surah: 4, end_ayah: 76, lines: 6, result: 'good', recorded_by: KAREEM };
 /** A lesson that was saved at this moment, by default long before the message time. */
@@ -165,7 +165,7 @@ describe('an absence today', () => {
   });
 
   test('admins hear after two minutes, in one notice with all the names, and parents after the wait', async () => {
-    await saveAttendance(today, { assumedPresent: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }] });
+    await saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }] });
     later(1.9);
     await run();
     expect(await received()).toEqual([]);
@@ -269,7 +269,7 @@ describe('an absence today', () => {
 
   test('excused sends nothing, and neither does a past day', async () => {
     await mark(YUSUF, 'excused');
-    await saveAttendance('2026-12-28', { assumedPresent: [], marked: [{ id: AISHA, status: 'absent' }] });
+    await saveAttendance('2026-12-28', { assumedPresent: [], assumedAway: [], marked: [{ id: AISHA, status: 'absent' }] });
     try {
       later(120);
       await run();
@@ -697,7 +697,7 @@ describe('what the app does itself', () => {
     await give(MOTHER, 'mother');
     sql(`delete from public.guardians where student_id = '${IBRAHIM}'`);
     try {
-      await saveAttendance(today, { assumedPresent: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'absent' }] });
+      await saveAttendance(today, { assumedPresent: [], assumedAway: [], marked: [{ id: YUSUF, status: 'absent' }, { id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'absent' }] });
       const told = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
       const [{ send_after }] = await queue(`&student_id=eq.${YUSUF}&kind=eq.absence`);
       const waiting = { state: 'waiting', at: told.format(new Date(send_after)).replace(/\s?[AP]M$/, '') };

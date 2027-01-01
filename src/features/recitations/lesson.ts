@@ -41,16 +41,23 @@ export const canRecord = (student: Student) => !isAway(student) && !isNew(studen
 
 const hasAttendance = ({ attendance }: Student) => attendance !== null;
 
-/** Students who still need something, then the new and the finished ones, those who are not here, and those who are not expected. */
+/** A parent has said that they are not coming, and nobody has taken attendance yet. */
+const isReported = (student: Student) => student.reported && !hasAttendance(student);
+
+/**
+ * Students who still need something, then the new and the finished ones, those who are not here, those who are
+ * reported absent, and those who are not expected.
+ */
 export function classList(students: readonly Student[]) {
-  const { expected, others } = byComing(students, hasAttendance);
+  const reported = students.filter(isReported);
+  const { expected, others } = byComing(students.filter((student) => !isReported(student)), hasAttendance);
   const ready = expected.filter(canRecord);
   return {
     toDo: ready.filter((student) => partsLeft(student).length > 0),
     notSetUp: expected.filter((student) => !isAway(student) && isNew(student)),
     finished: ready.filter((student) => partsLeft(student).length === 0),
     away: expected.filter(isAway),
-    others,
+    others: [{ title: 'Reported absent', rows: reported }, ...others].filter(({ rows }) => rows.length > 0),
   };
 }
 
@@ -86,7 +93,7 @@ export function afterSave(
   if (part) return { studentId, part };
 
   const others = [...students.slice(at + 1), ...students.slice(0, at)];
-  const next = others.find((student) => canRecord(student) && (student.comes === 'now' || hasAttendance(student)) && partsLeft(student).length > 0);
+  const next = others.find((student) => canRecord(student) && !isReported(student) && (student.comes === 'now' || hasAttendance(student)) && partsLeft(student).length > 0);
   return next ? { studentId: next.id, part: partToOpen(next) } : null;
 }
 
@@ -110,6 +117,8 @@ function alertText(alert: AbsenceAlert): string {
       return `Parents will be told at ${alert.at}`;
     case 'told':
       return 'Parents told';
+    case 'reported':
+      return 'Reported by a parent';
     case 'not_reached':
       return 'Not reached, please call';
     case 'nobody':

@@ -29,17 +29,20 @@ select results_eq($$
   order by 1
 $$, $$ values
   ('class_progress()' collate "C"),
+  ('decide_absence(uuid,report_status,report_status)'),
   ('delete_grade(uuid,uuid)'),
   ('delete_recitation(uuid,uuid,jsonb)'),
   ('early_warnings()'),
   ('juz_heard(uuid,date,uuid)'),
   ('low_grades()'),
   ('register_push_token(text)'),
+  ('report_absence(uuid,uuid,date,date,text)'),
   ('save_grade(uuid,uuid,jsonb,uuid)'),
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
   ('server_time()'),
+  ('take_back_absence(uuid)'),
   ('who_comes(uuid,date)')
-$$, 'signed in: only these eleven functions can be called from the app');
+$$, 'signed in: only these fourteen functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -50,7 +53,7 @@ $$, $$ values
   ('attendance' collate "C"), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
   ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('schedules'), ('school_breaks'),
   ('school_settings'), ('staff'), ('student_setup'), ('students')
-$$, 'signed in: profiles, messages, push_tickets and grades can never be written from the app');
+$$, 'signed in: profiles, messages, push_tickets, grades and absence_reports can never be written from the app');
 
 select ok(not has_table_privilege('authenticated', 'public.push_tickets', 'select'),
   'signed in: push_tickets cannot even be read');

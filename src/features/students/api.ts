@@ -33,19 +33,21 @@ export async function getStudents(classIds: string[], today: Day, timeZone: stri
   const students = rows(
     await supabase
       .from('students')
-      .select('id, full_name, class_id, student_setup(current_juz), attendance(status), messages(send_after, sent_at, attempts, last_error)')
+      .select('id, full_name, class_id, student_setup(current_juz), attendance(status), absence_reports(reported_by), messages(profile_id, send_after, sent_at, attempts, last_error, after_correction)')
       .in('class_id', classIds)
       .or(`left_on.is.null,left_on.gt.${today}`)
       .eq('attendance.day', today)
       .eq('messages.day', today)
-      .eq('messages.kind', 'absence'),
+      .eq('messages.kind', 'absence')
+      .lte('absence_reports.first_day', today)
+      .gte('absence_reports.last_day', today),
   );
   return students
-    .map(({ student_setup, attendance: [marked], messages, ...student }) => ({
+    .map(({ student_setup, attendance: [marked], messages, absence_reports, ...student }) => ({
       ...student,
       current_juz: student_setup?.current_juz ?? null,
       attendance: marked?.status ?? null,
-      alert: marked?.status === 'absent' ? absenceAlert(messages, timeZone) : null,
+      alert: marked?.status === 'absent' ? absenceAlert(messages, timeZone, absence_reports.map(({ reported_by }) => reported_by)) : null,
     }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }

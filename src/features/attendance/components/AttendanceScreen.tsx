@@ -73,7 +73,7 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
   const guard = useLeaveGuard({ edited, saving: save.isPending, message: 'The attendance you marked will be lost.', onLeave: forget });
 
   const toSave = attendanceToSave(students, marks, tried);
-  const isSaved = toSave.assumedPresent.length + toSave.marked.length === 0;
+  const isSaved = toSave.assumedPresent.length + toSave.assumedAway.length + toSave.marked.length === 0;
   const notSaved = save.isError && !isSaved; // the list loads again after a failed try, which may show that it arrived
   const send = () => {
     setMarked({ day, marks, tried: [...tried, marksIn(toSave)] });
@@ -104,6 +104,7 @@ function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) 
           next={markAfter(student, marks, null, tried)?.status ?? null}
           onPress={() => mark(student, markAfter(student, marks, clock(), tried))}
         />
+        {student.reported && <AppText color={colors.quiet}>{`Reported by a parent: ${student.reported.reason}`}</AppText>}
         {shown?.status === 'late' && (
           <TextLink
             label={shown.arrived_at === null ? 'Add the time' : arrivalText(shown.arrived_at)}
