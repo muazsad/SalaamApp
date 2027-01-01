@@ -50,7 +50,7 @@ function timeText(moment: string, timeZone: string): string {
   return `${Number(hours) % 12 || 12}:${minutes}`;
 }
 
-export function absenceAlert(alerts: readonly QueuedAlert[], timeZone: string, at: Date = now()): AbsenceAlert {
-  const result = alertState(alerts, at);
+export function absenceAlert(alerts: readonly QueuedAlert[], timeZone: string, reporters: readonly (string | null)[] = [], at: Date = now()): AbsenceAlert {
+  const result = alertState(alerts, at, reporters);
   return result.state === 'waiting' ? { state: 'waiting', at: timeText(result.until, timeZone) } : result;
 }

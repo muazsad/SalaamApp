@@ -379,7 +379,7 @@ Give each note its own line, starting with the teacher's display name. Tapping t
 - **Admins first.** Saving a student as absent today tells every active admin about two minutes later. The short wait lets a teacher undo a slip. If several students are absent, each admin gets one notification with all the names.
 - **Then parents.** "Yusuf is absent today" goes to each parent 60 minutes after the student was marked absent. The wait is a school setting (`absence_alert_minutes`).
 - Correcting attendance to Present, Late or Excused before then stops the parents' alert.
-- Parents are told on time even if no admin has seen the notice.
+- Parents are told on time even if no admin has seen the notice. A parent who reported the absence is not told of it again (section 18).
 - If the absence is corrected after the alert went out, parents get a follow-up: the student arrived late, or the alert was a mistake.
 - If the student is then marked absent again, parents are alerted again. This time it takes two minutes, because they believe the child is at school. The last message a parent gets must always be the true one.
 - Excused students send nothing. Changing Absent to Excused stops an alert that has not gone out, and sends no "is at school" message.
@@ -911,7 +911,7 @@ Most students come on every school day, when the school starts. Some come only f
 - Someone who comes all the same can be marked or recorded as always. From then on they count like everyone else that day.
 - The first students of a day are always expected, however early the attendance is taken. When nobody of a class comes on a day, everybody is: the class is meeting all the same.
 - The daily summary does not wait for a student who is not expected yet, or not that day. It leaves out a class of which nobody comes.
-- Early warnings count only the days on which the student comes. A change to a schedule, or to who is on it, counts from that day on. The days before it still go by the old schedule.
+- Early warnings count only the days on which the student comes. A change to a schedule, or to who is on it, counts from that day on. The days before it still go by the old schedule. Only a first schedule counts for the days before it as well, because the student most likely came like that already.
 
 Without schedules, both screens are as before.
 
@@ -955,9 +955,12 @@ Without schedules, both screens are as before.
 
 ### A teacher
 
-- On the attendance screen, a reported student starts as Absent, or as Excused once an admin has said so, with the reason under the name. One tap changes it, as for everyone.
+- On the attendance screen, a reported student starts as Absent, or as Excused once an admin has said so, with the reason under the name. One tap changes it, as for everyone. A report that comes in while the list is open shows within a minute, and leaves alone what the teacher has tapped.
 - In the class list, a reported student stands apart under "Reported absent" until attendance is taken, so that Save does not go on to them.
-- An absence that was reported but not excused yet is alerted like any other. The admins hear of it first, and can still excuse it.
+- A reported student who is marked absent is alerted like any other, but for the parent who reported it: they know already. The admins and the other parent do hear. The admins hear first, and can still excuse it.
+- When the report is taken back while the student is marked absent, that parent gets the alert after all.
+- A parent who was told today that the child is at school after all gets the next alert in any case, whoever reported what. The last message a parent gets must always be the true one.
+- The rows of absent students say "Reported by a parent" instead of when parents will be told.
 
 ### Choices that are not Muaz's yet
 
@@ -1617,7 +1620,7 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0014_arrival_times.sql` is for the second part. `attendance.arrived_at` is there only for Late: the trigger that signs the attendance takes it out of anything else.
 
-`0015_absence_reports.sql` is for section 18. Everyone who may see a student reads `absence_reports`. Only three functions write it: `report_absence` and `take_back_absence` for a parent of the student, and `decide_absence` for an admin.
+`0015_absence_reports.sql` is for section 18. Everyone who may see a student reads `absence_reports`. Only three functions write it: `report_absence` and `take_back_absence` for a parent of the student, and `decide_absence` for an admin. It also changes `claim_due_messages`, so that the alert of the parent who reported the absence waits while the report is there. `messages.after_correction` marks the ones that do not wait.
 
 `0016_announcements.sql` is for section 19. Only admins can use the table `announcements`. Parents ask with `my_announcements`, which gives an admin who is a parent no more than any other parent, and `read_announcement` notes what they have read.
 

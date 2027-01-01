@@ -26,12 +26,12 @@ test('an address without a proper child and day is the ordinary daily record', (
 });
 
 test('the time that parents will be told is the school’s own', () => {
-  const alert = { send_after: '2027-01-06T14:05:00+00:00', sent_at: null, attempts: 0, last_error: null };
+  const alert = { profile_id: 'mother', after_correction: false, send_after: '2027-01-06T14:05:00+00:00', sent_at: null, attempts: 0, last_error: null };
   const now = new Date('2027-01-06T13:10:00Z');
-  expect(absenceAlert([alert], 'America/New_York', now)).toEqual({ state: 'waiting', at: '9:05' });
-  expect(absenceAlert([alert], 'America/Los_Angeles', now)).toEqual({ state: 'waiting', at: '6:05' });
-  expect(absenceAlert([{ ...alert, send_after: '2027-01-06T17:30:00+00:00' }], 'America/New_York', now)).toEqual({ state: 'waiting', at: '12:30' });
-  expect(absenceAlert([], 'America/New_York', now)).toEqual({ state: 'nobody' });
+  expect(absenceAlert([alert], 'America/New_York', [], now)).toEqual({ state: 'waiting', at: '9:05' });
+  expect(absenceAlert([alert], 'America/Los_Angeles', [], now)).toEqual({ state: 'waiting', at: '6:05' });
+  expect(absenceAlert([{ ...alert, send_after: '2027-01-06T17:30:00+00:00' }], 'America/New_York', [], now)).toEqual({ state: 'waiting', at: '12:30' });
+  expect(absenceAlert([], 'America/New_York', [], now)).toEqual({ state: 'nobody' });
 });
 
 test('a made-up phone is only ever used with a local database', () => {

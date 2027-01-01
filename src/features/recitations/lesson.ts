@@ -117,6 +117,8 @@ function alertText(alert: AbsenceAlert): string {
       return `Parents will be told at ${alert.at}`;
     case 'told':
       return 'Parents told';
+    case 'reported':
+      return 'Reported by a parent';
     case 'not_reached':
       return 'Not reached, please call';
     case 'nobody':

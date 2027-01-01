@@ -218,6 +218,23 @@ test('a student whose parents reported an absence starts as away, with the reaso
   });
 });
 
+test('a report that comes in while the list is open shows by itself, and leaves the taps alone', async () => {
+  await tap('Take attendance');
+  await tap('Musa Example, Present');
+  await tap('Musa Example, Late');
+  await tap('Musa Example, Absent');
+  await tap('Musa Example, Excused'); // all the way round: here
+  await tap('Aisha Example, Present');
+  const fever = { status: 'waiting', reason: 'Fever' } as const;
+  roll = roll.map((row) => (['yusuf', 'aisha'].includes(row.id) ? { ...row, reported: fever } : row));
+  await act(() => jest.advanceTimersByTimeAsync(61_000));
+  await find('Yusuf Example, Absent');
+  await find('Aisha Example, Late'); // as it was tapped
+  await tap('Save attendance');
+  await waitFor(() => expect(attendance.saveAttendance).toHaveBeenCalledTimes(1));
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1]).toMatchObject({ assumedAway: [{ id: 'yusuf', status: 'absent' }], marked: [{ id: 'aisha', status: 'late' }] });
+});
+
 test('attendance can be corrected, and only the change is sent', async () => {
   roll = roll.map((row) => ({ ...row, status: row.id === 'aisha' ? 'absent' : 'present' }));
   await act(() => queryClient.invalidateQueries());

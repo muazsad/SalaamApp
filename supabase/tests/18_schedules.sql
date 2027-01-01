@@ -1,7 +1,7 @@
 -- Schedules (section 17 of the spec, migration 0013): who comes on which day and when, and what else goes by it.
 begin;
 \ir helpers.psql
-select plan(55);
+select plan(63);
 
 select pg_temp.be_owner();
 update public.school_settings set school_days = '{1,2,3,4,6}', starts_at = '08:00';
@@ -140,7 +140,7 @@ create function pg_temp.days(back integer[]) returns text language sql as $$
   select string_agg((private.school_today() - d)::text, ' ') from unnest(private.days_of(pg_temp.id('bilal'), array(select private.school_today() - n from unnest(back) as n))) as d;
 $$;
 create function pg_temp.earlier() returns text language sql as $$
-  select string_agg(format('%s until %s', e.days, private.school_today() - e.until), ', ') from public.earlier_days e where e.student_id = pg_temp.id('bilal');
+  select string_agg(format('%s until %s', e.days, private.school_today() - e.until), ', ' order by e.until) from public.earlier_days e where e.student_id = pg_temp.id('bilal');
 $$;
 update public.schedules set name = 'Test Quran', days = '{1}', starts_at = '11:30' where id = pg_temp.id('quran');
 update public.schedules set days = '{1,2,3}' where id = pg_temp.id('quran');
@@ -152,6 +152,32 @@ insert into public.earlier_days values (pg_temp.id('bilal'), private.school_toda
 select is(pg_temp.days('{12,11,10,9}'), '11 12', 'someone who came every day before, and then never on these days');
 insert into public.earlier_days values (pg_temp.id('bilal'), private.school_today() - 11, array[extract(isodow from private.school_today() - 11)]::smallint[]);
 select is(pg_temp.days('{13,12,11,10,9}'), '11', 'each day goes by the first change after it');
+update public.schedules set days = '{1,2,3}' where id = pg_temp.id('quran');
+
+-- A first schedule
+select pg_temp.on_schedule('bilal', null);
+delete from public.earlier_days;
+delete from public.times_away;
+select is(pg_temp.without_sabaq(), 47, 'before the app knows any schedule, every day counts');
+update public.schedules set days = array[extract(isodow from private.school_today())]::smallint[] where id = pg_temp.id('quran');
+select pg_temp.on_schedule('bilal', 'quran');
+select is(pg_temp.without_sabaq(), null, 'a first schedule counts for the days before it as well');
+update public.schedules set days = '{1,2,3}' where id = pg_temp.id('quran');
+select is(pg_temp.earlier(), '{1,2,3} until 0', 'also when its days are corrected on that day');
+select pg_temp.on_schedule('bilal', 'early');
+select is(pg_temp.earlier(), '{2,5} until 0', 'or when it was the wrong one');
+select pg_temp.on_schedule('bilal', null);
+select is(pg_temp.earlier(), null, 'and when it was a slip, nothing has changed');
+select pg_temp.on_schedule('bilal', 'quran');
+update public.earlier_days set until = private.school_today() - 5;
+update public.schedules set days = '{4}' where id = pg_temp.id('quran');
+select is(pg_temp.earlier(), '{1,2,3} until 5, {1,2,3} until 0', 'from the next day on, a change counts from its own day');
+select pg_temp.on_schedule('bilal', null);
+select is(pg_temp.earlier(), '{1,2,3} until 5, {1,2,3} until 0', 'whatever else happens that day');
+update public.earlier_days set until = private.school_today() - 1 where until = private.school_today();
+select pg_temp.on_schedule('bilal', 'early');
+select is(pg_temp.earlier(), '{1,2,3} until 5, {1,2,3} until 1,  until 0', 'a second schedule is not a first one, although there was none in between');
+select pg_temp.on_schedule('bilal', 'quran');
 update public.schedules set days = '{1,2,3}' where id = pg_temp.id('quran');
 delete from public.earlier_days;
 

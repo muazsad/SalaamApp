@@ -2,7 +2,7 @@
 -- what a second try does, and what a decision changes in the attendance.
 begin;
 \ir helpers.psql
-select plan(70);
+select plan(85);
 
 select pg_temp.be_owner();
 update public.school_settings set school_days = '{1,2,3,4,5,6,7}';
@@ -113,7 +113,7 @@ select is(pg_temp.report('mother', 'one', 'yusuf', 0, 2, 'Cold'), 'CP004', 'and 
 -- A student who is marked already
 select pg_temp.mark('dawud', 'absent', 1), pg_temp.mark('dawud', 'late', 2), pg_temp.mark('dawud', 'absent', 3), pg_temp.mark('dawud', 'absent');
 update public.absence_reports set first_day = private.school_today() - 2, last_day = private.school_today() + 1 where id = pg_temp.id('dawuds');
-select isnt((select count(*) from public.messages where student_id = pg_temp.id('dawud')), 0::bigint, 'an absence that was only reported is alerted like any other');
+select isnt((select count(*) from public.messages where student_id = pg_temp.id('dawud')), 0::bigint, 'an absence that was only reported is alerted all the same, above all to the admins');
 select is(pg_temp.decide('admin', 'dawuds', 'waiting', 'excused'), 'fine', 'after a few days');
 select pg_temp.be_owner();
 select is(concat_ws(', ', pg_temp.marked('dawud'), pg_temp.marked('dawud', 1), pg_temp.marked('dawud', 2), pg_temp.marked('dawud', 3)),
@@ -172,12 +172,77 @@ select is(pg_temp.report('mother', 'later', 'yusuf', 9, 9), 'fine', 'a day to co
 select is(pg_temp.decide('admin', 'later', 'waiting', 'excused'), 'fine', 'that was excused');
 select is(pg_temp.take_back('mother', 'later'), 'fine', 'can still be taken back');
 
+-- Who is told about the absence ---------------------------------------------------------------
+-- The parent who reported it is not. Yusuf has two parents.
+select pg_temp.be_owner();
+create function pg_temp.new_morning() returns void language sql security definer as $$
+  delete from public.absence_reports where student_id = pg_temp.id('yusuf');
+  delete from public.attendance where student_id = pg_temp.id('yusuf') and day = private.school_today();
+  delete from public.messages;
+$$;
+/** The sender comes by when everything is due, and sends it. Says which parents hear of an absence now. */
+create function pg_temp.told() returns text language plpgsql as $$
+declare
+  answer text;
+begin
+  perform pg_temp.be_server();
+  update public.messages set send_after = now() - interval '1 minute' where sent_at is null and send_after < 'infinity';
+  with taken as (select * from public.claim_due_messages(100))
+  select string_agg(case t.profile_id when pg_temp.id('mother') then 'mother' when pg_temp.id('father') then 'father' end, ' ' order by t.profile_id = pg_temp.id('mother'))
+  into answer from taken t where t.kind = 'absence';
+  update public.messages set sent_at = now() where attempts > 0 and sent_at is null;
+  perform pg_temp.be_owner();
+  return coalesce(answer, 'nobody');
+end $$;
+
+select pg_temp.new_morning();
+select is(pg_temp.report('mother', 'ill', 'yusuf', 0, 0), 'fine', 'a mother reports an absence');
+select pg_temp.mark('yusuf', 'absent');
+select is((select count(*) from public.messages where kind = 'absence_review' and day = private.school_today()) > 0, true, 'the admins hear that the child is absent');
+select is(pg_temp.told(), 'father', 'and so does the other parent, but not the one who reported it');
+select is(pg_temp.told(), 'nobody', 'also later');
+select is(pg_temp.take_back('mother', 'ill'), 'fine', 'she takes it back');
+select is(pg_temp.told(), 'mother', 'then she is told');
+
+select pg_temp.new_morning();
+select pg_temp.mark('yusuf', 'absent');
+select is(pg_temp.report('mother', 'ill', 'yusuf', 0, 2) || pg_temp.told(), 'finefather', 'the same when the report comes after the teacher marked the absence');
+select is(pg_temp.decide('admin', 'ill', 'waiting', 'not_excused') || pg_temp.told(), 'finenobody', 'she still knows when it is not excused');
+
+select pg_temp.new_morning();
+select pg_temp.mark('yusuf', 'absent');
+select is(pg_temp.report('mother', 'ill', 'yusuf', 0, 2) || pg_temp.report('mother', 'ill', 'yusuf', 1, 2) || pg_temp.told(), 'finefinefather mother', 'a report that was corrected to other days says nothing about today');
+
+select pg_temp.new_morning();
+select pg_temp.mark('yusuf', 'absent');
+select is(pg_temp.told(), 'father mother', 'without a report both are told');
+select is(pg_temp.report('mother', 'ill', 'yusuf', 0, 0), 'fine', 'a report after that');
+select pg_temp.mark('yusuf', 'present');
+select is(pg_temp.told(), 'nobody', 'and then both hear that the child is at school');
+select pg_temp.mark('yusuf', 'absent');
+select is(pg_temp.told(), 'father mother', 'so a new absence reaches both, although she had reported one');
+
+select pg_temp.new_morning();
+select pg_temp.report('mother', 'ill', 'yusuf', 0, 0);
+select pg_temp.be_owner();
+update public.absence_reports set first_day = first_day - 1 where id = pg_temp.id('ill');
+insert into public.messages (profile_id, student_id, day, kind, title, body)
+values (pg_temp.id('mother'), pg_temp.id('yusuf'), private.school_today() - 1, 'absence', 'Old', 'Old');
+select is(pg_temp.told(), 'mother', 'an alert of yesterday does not wait for ever: the sender takes it, and puts it aside');
+
+select pg_temp.new_morning();
+select pg_temp.start_again();
+insert into public.guardians (profile_id, student_id) values (pg_temp.id('mother'), pg_temp.id('maryam'));
+select pg_temp.report('mother', 'ill', 'yusuf', 0, 0);
+select pg_temp.mark('maryam', 'absent');
+select is(pg_temp.told(), 'mother', 'a report about one child says nothing about a brother or sister');
+
 -- A login that is removed leaves the report. A student takes it along.
 select pg_temp.be_owner();
 delete from auth.users where id = pg_temp.id('mother');
-select is(pg_temp.says('one'), '0 to 2, Flu, not_excused', 'a report stays without the parent');
+select is(pg_temp.says('ill'), '0 to 0, Fever, waiting', 'a report stays without the parent');
 delete from public.students where id = pg_temp.id('yusuf');
-select is(pg_temp.says('one'), null, 'and goes with the student');
+select is(pg_temp.says('ill'), null, 'and goes with the student');
 
 select * from finish();
 rollback;
