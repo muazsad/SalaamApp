@@ -39,7 +39,7 @@ async function getMe(userId: string): Promise<Me | null> {
   } catch (error) {
     if (error instanceof SessionEnded) {
       forgetThisPhone(userId);
-      await api.signOut();
+      await whileLeaving(api.signOut);
     }
     throw error;
   }
