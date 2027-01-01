@@ -770,7 +770,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - A parent cannot see other people's emails, the class list, or the message queue.
 - A teacher sees and records only their own class. They cannot move students or make themselves admin. They cannot record anything in the name of another teacher.
 - A teacher who is also a parent cannot see mistakes or change records for their own child in another class.
-- A teacher made inactive loses access at once.
+- A teacher made inactive loses access at once. Their phones are signed out, and stay out when the teacher works here again.
 - The wrong people of section 21 get nothing out of any table or function, and change nothing. A table or function that is not on the list there fails the tests.
 - Someone signed out can read nothing.
 - Saving twice corrects the record and does not duplicate it. Leaving `p_next` empty keeps the old next portion.
@@ -1166,8 +1166,8 @@ The repository is public and so is the app's key, so anyone can talk to the serv
 | A visitor who is not signed in | Nothing but the sign-in |
 | A parent, for another family's child | Nothing |
 | A teacher, for a student of another class | Nothing. For their own child there, what any parent gets. |
-| A teacher or an admin who was made inactive | Nothing from that moment on, also on a phone that is still signed in. They see their own name and email. |
-| A parent who was unlinked from a child | Nothing about that child from that moment on |
+| A teacher or an admin who was made inactive | Nothing from that moment on, and every phone of theirs is signed out. Who signs in again sees their own name and email. |
+| A parent who was unlinked from a child | Nothing about that child from that moment on. When it was the only one, every phone of theirs is signed out. |
 | Someone whose login was removed | Nothing from that moment on |
 | Someone whose session has ended, because an admin corrected the email or because they signed out everywhere | Nothing from that moment on. They have to sign in again. |
 
@@ -1232,6 +1232,16 @@ The pass that a phone shows with each request stays good for an hour, also when 
 - **The session has ended:** the request is refused with 401. The app then notices that it cannot renew the session, and shows the sign-in.
 - **The login is gone:** the request goes on as nobody's. The app finds no person, shows that there is nothing here, and clears what was left on the phone (section 5).
 
+### Switching someone off
+
+A phone that shows nothing is not signed out. It can wait, renew its session for months, and see everything again once its owner is switched on again. For a lost phone that is a way back in. So whoever is switched off is signed out as well:
+
+- **"Works at the school now" is switched, off or on:** every session of that person ends, and their phones go off the list for messages. Afterwards they sign in with a new code. It counts for a teacher who is a parent here too: they sign in again and see their own children.
+- **Someone is taken off the staff,** or **a parent loses their last child here:** the same. With another child here, or while they work here, they stay signed in, because nothing was closed to them.
+- It does not matter how it is done: the database does it (migration 0023), so it also holds for a change in the dashboard.
+
+Three switches leave people signed in, because they go on using the app: a teacher who gets other classes, an admin who becomes a teacher only, and a parent of whom one child of several is unlinked. What they may no longer see is closed at once all the same. So none of these is the way to shut out a lost phone.
+
 ### Logins
 
 - **Only the school decides what a login signs in with.** Its email and its phone number have to be the ones in `profiles`, which only `manage-people` changes. Supabase would otherwise let people change their own, and then the school's list is wrong, or someone holds a number that is not theirs.
@@ -1262,6 +1272,7 @@ Supabase also notes in the database who signed in and when, with their email (`a
 | The list of sign-ins kept the emails of people who had been removed. | Low | They go within the hour |
 | A login that belongs to nobody at the school any more could read the names of the staff, the school's settings, breaks and schedules. | Low | Refused |
 | A new table or function was open until someone closed it. | Low, nothing was open | Closed until someone opens it |
+| The phone of someone who was switched off stayed signed in. It saw nothing, but when they were switched on again, a lost phone was back as well. Found by the review of the pilot kit. | Medium | Signed out at once, and for good |
 
 Everything else held: no wrong person could read, add, change or delete anything about a child, in any table or with any function.
 
@@ -2128,6 +2139,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - Triggers end an agreement when the number changes, and put aside every text that waits when an agreement ends.
 - `forget_old_messages` deletes old texts too.
 - Deploy `manage-people` of this version **before** the migration, and `send-messages` after it.
+
+`0023_switched_off.sql` is for "Switching someone off" in section 21. Triggers on `staff` and `guardians` end the sessions of that person and take their phones off the list (`private.sign_out`). Whoever was switched off already is signed out once.
 
 ---
 
