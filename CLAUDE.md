@@ -43,6 +43,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run people:test`: checks Manage and the two Edge Functions on the running local stack: an admin can set up the school, everyone else is refused, and nothing is left half done.
 - `npm run grades:test`: saves, corrects and deletes school grades with the app's own code on the running local stack, also when the connection drops, and checks what a parent, another teacher and an admin get.
 - `npm run messages:test`: runs the sender of messages on the running local stack, with the clock moved and a stand-in for Expo's push service. Stop `npm run phone` first, because both use the stand-in's port.
+- The parent, staff, lessons, grades, people and messages checks need the made-up school of today. Close to midnight in New York they wait until it is over, and on GitHub they load the school again when the day has changed (`supabase/checks/global-setup.js`). On your own computer they only say so, and `npx supabase db reset` loads it again.
 - `npm run real-build:test`: makes the real iPhone, Android and web builds, and proves that nothing of the test site is in them.
 - `npm run test-site:test`: checks the rules and the nightly reset of the test site on the running local stack, and empties the local database at the end.
 - `npm run db:types`: writes `src/types/database.ts` again after a new migration.
