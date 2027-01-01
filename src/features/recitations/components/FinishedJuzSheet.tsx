@@ -14,14 +14,15 @@ type Props = {
   student: Student;
   juz: number;
   sending: boolean;
-  failed: boolean;
+  /** Why it was not saved. */
+  problem: string | null;
   /** The juz to start next, or null when all thirty are finished. */
   onFinish: (nextJuz: number | null) => void;
   onNo: () => void;
 };
 
 /** After a passed test on the current juz: is it finished, and which one is next? */
-export function FinishedJuzSheet({ student, juz, sending, failed, onFinish, onNo }: Props) {
+export function FinishedJuzSheet({ student, juz, sending, problem, onFinish, onNo }: Props) {
   const { juz: left, likeliest } = juzToStart(student);
   const [asking, setAsking] = useState<'finished' | 'next'>('finished');
   const [next, setNext] = useState(likeliest);
@@ -39,9 +40,9 @@ export function FinishedJuzSheet({ student, juz, sending, failed, onFinish, onNo
           <Button label={sending ? 'Saving' : `Juz ${next} is next`} disabled={sending} onPress={() => onFinish(next)} />
         </>
       )}
-      {failed && (
+      {problem !== null && (
         <View style={styles.failed}>
-          <AppText accessibilityRole="alert">Not saved. Check the connection and try again.</AppText>
+          <AppText accessibilityRole="alert">{problem}</AppText>
         </View>
       )}
     </Sheet>

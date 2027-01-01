@@ -11,6 +11,7 @@ import { queryClient } from '@/lib/query';
 import * as api from './api';
 import { chooseEnd, edit, saveInput, startDraft } from './form';
 import { openSchool } from './made-up/server';
+import { NotYourStudent } from './problems';
 import type { Part } from './types';
 
 jest.mock('@/features/auth/api');
@@ -135,6 +136,16 @@ test('"Not saved" does not follow the teacher to another part', async () => {
   await tap('Leave');
   await find('1st quarter');
   expect(screen.queryByText('Not saved. Check the connection and try again.')).toBeNull();
+});
+
+test('a save that the school no longer allows does not blame the connection', async () => {
+  await tap(/^Hafsa Ali, sabaq/);
+  await tap('Para', 'tab');
+  await tap('Good', 'radio');
+  server.saveRecitation.mockRejectedValueOnce(new NotYourStudent());
+  await tap('Save');
+  await waitFor(() => screen.getByText(/^Not saved. This student is not in one of your classes any more/));
+  expect(await find('Good', 'radio')).toBeChecked(); // what was entered is still there
 });
 
 test('leaving with something unsaved asks first', async () => {

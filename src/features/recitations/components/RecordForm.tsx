@@ -48,8 +48,9 @@ type Props = {
   /** Sends a change. Answers false when it did not get through. */
   send: (change: LessonChange) => Promise<boolean>;
   sending: boolean;
-  /** The change that did not get through, until another one does. */
+  /** The change that did not get through, until another one does, and why. */
   failed: LessonChange['do'] | null;
+  problem: string | null;
   onEdited: (edited: boolean) => void;
   onPart: (part: Part) => void;
   onAddSecondDhor: (() => void) | null;
@@ -59,7 +60,7 @@ type Props = {
 };
 
 /** One part of one student's lesson. The lower half is the same for every kind, in the same place. */
-export function RecordForm({ form, parts, notice, send, sending, failed, onEdited, onPart, onAddSecondDhor, onRemoveSecondDhor, onSaved, onDeleted }: Props) {
+export function RecordForm({ form, parts, notice, send, sending, failed, problem, onEdited, onPart, onAddSecondDhor, onRemoveSecondDhor, onSaved, onDeleted }: Props) {
   const { student, part, day, today } = form;
   const [opened, setOpened] = useState(() => startDraft(form));
   const [draft, setDraft] = useState(opened);
@@ -184,9 +185,9 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
     <View style={styles.lower}>
       <DetailsRow next={next} draft={draft} open={details} onPress={() => setDetails(!details)} />
       <ResultPicker value={draft.result} onChange={(result) => change(edit(draft, { result }))} />
-      {failed && (
+      {problem !== null && (
         <AppText accessibilityRole="alert" weight="medium">
-          {`Not ${failed === 'delete' ? 'deleted' : 'saved'}. Check the connection and try again.`}
+          {problem}
         </AppText>
       )}
       <Button label={label} disabled={sending || lacks !== null || (record !== null && !edited)} onPress={pressSave} />

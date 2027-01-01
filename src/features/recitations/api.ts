@@ -15,6 +15,7 @@ import { absenceAlert } from '@/features/messages/rules';
 import type { Day } from '@/lib/dates';
 import { rows, supabase } from '@/lib/supabase';
 
+import { NotYourStudent } from './problems';
 import type { ClassDay, Heard, SaveInput, Student } from './types';
 import type { NextPortion } from './wording';
 
@@ -75,9 +76,13 @@ export async function getClassDay({ classId, day, today, timeZone }: ClassDay, s
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
+const NOT_ALLOWED = '42501';
+const GONE = '23503'; // the student was deleted
+
 /** Fails when the database refused, or when no answer came. */
-async function done(request: PromiseLike<{ error: Error | null }>): Promise<void> {
+async function done(request: PromiseLike<{ error: (Error & { code?: string }) | null }>): Promise<void> {
   const { error } = await request;
+  if (error?.code === NOT_ALLOWED || error?.code === GONE) throw new NotYourStudent(error.message);
   if (error) throw error;
 }
 
