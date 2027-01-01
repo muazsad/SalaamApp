@@ -202,6 +202,13 @@ function heardBySomeoneElse(name: string, part: Part) {
   school.save(saveInput(form, edit(draft, { result: 'good' }))!);
 }
 
+/** The class loads again, and the screen has drawn what came in. */
+const theClassLoadsAgain = () =>
+  act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['class-day'] });
+    await jest.advanceTimersByTimeAsync(50);
+  });
+
 test('a lesson that someone else recorded meanwhile opens as it was recorded', async () => {
   await tap(/^Safiya Karim, sabaq/);
   await tap('Para', 'tab');
@@ -244,7 +251,7 @@ test.each([
   await tap(/^Para/, 'tab');
   await type();
   heardBySomeoneElse('Zaynab Saeed', { kind: 'sabaq_para', slot: 1 });
-  await act(() => queryClient.invalidateQueries({ queryKey: ['class-day'] }));
+  await theClassLoadsAgain();
   await close();
   expect(await find('Good', 'radio')).not.toBeChecked(); // their result is not taken over with what was typed here
   await find('Choose a result');
@@ -256,7 +263,7 @@ test('a sheet that is closed without entering anything leaves the form to follow
   await tap(/^Para/, 'tab');
   await tap(/^First page, \d+, type a number$/);
   heardBySomeoneElse('Zaynab Saeed', { kind: 'sabaq_para', slot: 1 });
-  await act(() => queryClient.invalidateQueries({ queryKey: ['class-day'] }));
+  await theClassLoadsAgain();
   await tap('Close');
   expect(await find('Saved')).toBeDisabled();
   expect(await find('Good', 'radio')).toBeChecked();
