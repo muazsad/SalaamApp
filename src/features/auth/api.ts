@@ -57,9 +57,9 @@ export function onUserChange(callback: (userId: string | null) => void): () => v
 
 /** Sets the app's clock by the server's. Without an answer, the app goes on with the time it has. */
 async function askTheTime(): Promise<void> {
-  const asked = Date.now();
+  const asked = performance.now();
   const { data } = await supabase.rpc('server_time');
-  if (data) setClock(data, asked, Date.now());
+  if (data) setClock(data, performance.now() - asked);
 }
 
 const askMe = (userId: string) =>
