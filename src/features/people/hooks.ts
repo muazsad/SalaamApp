@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import * as api from './api';
-import { isChanged } from './form';
+import { changesIn, isChanged } from './form';
 
 const EVERYONE = ['everyone'] as const;
 
@@ -43,21 +43,26 @@ export function useRemove<Input extends unknown[], Output>(remove: (...input: In
 
 /** What was entered in a form, next to how the form was opened. */
 export function useDraft<Draft extends object>(start: () => Draft, onEdited?: (edited: boolean) => void) {
-  const [opened, setOpened] = useState(start);
-  const [draft, setDraft] = useState(opened);
+  const [{ opened, draft }, set] = useState(() => {
+    const opened = start();
+    return { opened, draft: opened };
+  });
   return {
     opened,
     draft,
     edited: isChanged(opened, draft),
     change: (changes: Partial<Draft>) => {
       const changed = { ...draft, ...changes };
-      setDraft(changed);
+      set({ opened, draft: changed });
       onEdited?.(isChanged(opened, changed));
     },
-    /** After a save, for a form that stays open: what it holds now is what was saved. */
-    saved: (now: Draft) => {
-      setOpened(now);
-      setDraft(now);
-    },
+    /** After a save, for a form that stays open: these changes are saved now. */
+    saved: (changes: Partial<Draft>) =>
+      set((now) => {
+        const saved = { ...now.opened, ...changes };
+        return { opened: saved, draft: saved };
+      }),
+    /** For a form that stays open while someone else saves: it shows theirs, except for what was changed here. */
+    follow: (theirs: Draft) => set((now) => ({ opened: theirs, draft: { ...theirs, ...changesIn(now.opened, now.draft) } })),
   };
 }

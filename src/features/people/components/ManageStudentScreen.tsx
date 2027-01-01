@@ -17,10 +17,10 @@ import { NameRow } from '@/features/recitations/components/StudentRow';
 import { newId } from '@/lib/newId';
 import { colors } from '@/theme';
 
-import { deleteStudent, saveStudent, setLeft } from '../api';
-import { hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
+import { addStudent, changeStudent, deleteStudent, setLeft } from '../api';
+import { changesIn, hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
 import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
-import type { Everyone, ManagedClass, ManagedStudent } from '../types';
+import type { Everyone, ManagedClass, ManagedStudent, StudentRow } from '../types';
 import { messagesText, notSaved } from '../wording';
 import { Choices } from './Choices';
 import { SaveArea } from './SaveArea';
@@ -40,8 +40,8 @@ export function NewStudentScreen() {
 function NewStudent({ classes }: { classes: ManagedClass[] }) {
   const router = useRouter();
   const [id] = useState(newId);
-  const form = useDraft((): Draft => ({ name: '', classId: onlyClass(classes) }));
-  const save = useSave(saveStudent);
+  const form = useDraft((): Draft => ({ full_name: '', class_id: onlyClass(classes) }));
+  const save = useSave(addStudent);
   const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you entered for this student will be lost.', onLeave: () => {} });
   return (
     <Screen>
@@ -55,7 +55,7 @@ function NewStudent({ classes }: { classes: ManagedClass[] }) {
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
           onSave={() =>
-            save.mutate([{ id, full_name: tidyName(form.draft.name), class_id: form.draft.classId ?? '' }, true], {
+            save.mutate([id, { full_name: tidyName(form.draft.full_name), class_id: form.draft.class_id ?? '' }], {
               onSuccess: () => {
                 guard.stop();
                 router.replace({ pathname: '/staff/manage/students/[studentId]', params: { studentId: id } });
@@ -69,20 +69,20 @@ function NewStudent({ classes }: { classes: ManagedClass[] }) {
   );
 }
 
-type Draft = { name: string; classId: string | null };
+type Draft = { full_name: string; class_id: string | null };
 
-const missing = ({ name, classId }: Draft) => (tidyName(name) === '' ? 'Enter a name' : classId === null ? 'Choose a class' : null);
+const missing = ({ full_name, class_id }: Draft) => (tidyName(full_name) === '' ? 'Enter a name' : class_id === null ? 'Choose a class' : null);
 
-function StudentFields({ draft, change, classes }: { draft: Draft; change: (changes: Partial<Draft>) => void; classes: ManagedClass[] }) {
+function StudentFields({ draft, change, classes }: { draft: Draft; change: (changes: Partial<StudentRow>) => void; classes: ManagedClass[] }) {
   return (
     <>
-      <Field label="Name of the student" value={draft.name} onChangeText={(name) => change({ name })} maxLength={MAX_NAME} autoCorrect={false} />
+      <Field label="Name of the student" value={draft.full_name} onChangeText={(full_name) => change({ full_name })} maxLength={MAX_NAME} autoCorrect={false} />
       <FormPart title="Class">
         {classes.length === 0 && <AppText>There are no classes yet. Add one under Classes first.</AppText>}
         <Choices
           choices={classes.map(({ id, name }) => ({ id, label: name }))}
-          chosen={draft.classId === null ? [] : [draft.classId]}
-          onPress={(classId) => change({ classId })}
+          chosen={draft.class_id === null ? [] : [draft.class_id]}
+          onPress={(class_id) => change({ class_id })}
         />
       </FormPart>
     </>
@@ -110,10 +110,15 @@ export function ManageStudentScreen({ studentId }: { studentId: string }) {
 function StudentPage({ student, everyone, today }: ManageProps & { student: ManagedStudent }) {
   const goBack = useGoBack(LIST);
   const { refreshing, onRefresh } = useRefreshEveryone();
-  const save = useSave(saveStudent);
+  const save = useSave(changeStudent);
   const left = useSave(setLeft);
   const remove = useRemove(deleteStudent);
-  const form = useDraft((): Draft => ({ name: student.full_name, classId: student.class_id }));
+  const form = useDraft((): StudentRow => ({ full_name: student.full_name, class_id: student.class_id }));
+  const [seen, setSeen] = useState(student);
+  if (seen.full_name !== student.full_name || seen.class_id !== student.class_id) {
+    setSeen(student);
+    form.follow({ full_name: student.full_name, class_id: student.class_id });
+  }
   const guard = useLeaveGuard({
     edited: form.edited,
     saving: save.isPending || left.isPending || remove.isPending,
@@ -133,8 +138,8 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
           onSave={() => {
-            const now = { name: tidyName(form.draft.name), classId: form.draft.classId ?? student.class_id };
-            save.mutate([{ id: student.id, full_name: now.name, class_id: now.classId }, false], { onSuccess: () => form.saved(now) });
+            const changes = changesIn(form.opened, { ...form.draft, full_name: tidyName(form.draft.full_name) });
+            save.mutate([student.id, changes], { onSuccess: () => form.saved(changes) });
           }}
         />
       </Card>
