@@ -763,7 +763,7 @@ What holds for a lesson holds here:
 
 - If saving fails, everything stays on the screen with "Not saved" and Retry. Each press of Save has a number of its own, which Retry sends again, so a save that arrives twice counts once. It never undoes a newer grade, and never brings back a deleted one.
 - While nothing is entered, the form shows what someone else saves meanwhile. What was entered always stays.
-- The last save wins. It replaces today's numbers with the ones that were entered, and a number that was left empty stays as it was.
+- The last save wins. Save sends only the boxes that were changed. A box that was not touched stays as it is now, also when someone else has changed it since, and a box that was emptied loses its number. At least one number has to be left. To take away the whole grade, delete it.
 - Leaving with something entered asks first.
 
 ### Setting up school classes (admins)
