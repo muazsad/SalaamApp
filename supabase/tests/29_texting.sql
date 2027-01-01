@@ -2,7 +2,7 @@
 -- Each thing that can stop a text is tried by itself, with everything else in order.
 begin;
 \ir helpers.psql
-select plan(146);
+select plan(151);
 
 -- Nothing of the made-up school is in the way.
 delete from public.messages;
@@ -120,6 +120,22 @@ select is((select count(*) from public.texts), 1::bigint, 'and one text to confi
 select ok((select send_after > now() + interval '1 minute' from public.texts), 'which waits two minutes, so that an admin can undo a slip');
 select throws_ok($$ select pg_temp.agree('mother', 2) $$, 'CP005', null, 'there is one at a time');
 select pg_temp.be_owner();
+-- The admin pressed Save, got no answer, corrected the day and pressed it again.
+select pg_temp.agree('mother', 1, private.school_today() - 2);
+select is((select agreed_on from public.text_agreements), private.school_today() - 2, 'a correction counts, also when the first try had arrived');
+insert into public.text_stops (phone, started_at) values ('+14135550151', now());
+select throws_ok($$ select pg_temp.agree('mother', 1, private.school_today() - 3) $$, 'CP006', null, 'but not to a day before they replied STOP');
+select pg_temp.be_owner();
+delete from public.text_stops;
+select pg_temp.agree('mother', 1);
+update public.text_agreements set confirmed_at = now();
+select lives_ok($$ select pg_temp.agree('mother', 1) $$, 'sending the same again changes nothing');
+select throws_ok($$ select pg_temp.agree('mother', 1, private.school_today() - 2) $$, 'CP005', null, 'once the parent has heard of it, a record is not rewritten');
+select pg_temp.be_owner();
+update public.text_agreements set confirmed_at = null, recorded_by = null;
+select throws_ok($$ select pg_temp.agree('mother', 1, private.school_today() - 2) $$, 'CP005', null, 'nor by another admin');
+select pg_temp.be_owner();
+update public.text_agreements set recorded_by = pg_temp.id('admin');
 
 -- Who may do this: 01, 28 and access.live.ts have the lists.
 create function pg_temp.answer(who text, command text) returns text language plpgsql as $$

@@ -62,6 +62,7 @@
     "people:test": "jest --config supabase/checks/jest.config.js people",
     "access:test": "jest --config supabase/checks/jest.config.js access",
     "messages:test": "node --experimental-strip-types --test supabase/checks/sender-key.mjs && jest --config supabase/checks/jest.config.js messages",
+    "texts:test": "node --experimental-strip-types --test supabase/checks/texts-off.mjs && jest --config supabase/checks/jest.config.js texts",
     "app:test": "node --no-warnings --experimental-strip-types scripts/app-test.mjs",
     "speed:test": "jest --config supabase/checks/jest.config.js speed",
     "test-site:sql": "node --no-warnings --experimental-strip-types scripts/test-site-sql.mjs",

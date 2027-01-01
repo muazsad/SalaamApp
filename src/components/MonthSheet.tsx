@@ -15,6 +15,8 @@ type Props = {
   opensOn: Day;
   /** Days before this one cannot be chosen. */
   from?: Day;
+  /** Nor days after this one. */
+  until?: Day;
   onChoose: (day: Day) => void;
   onClose: () => void;
 };
@@ -25,7 +27,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FITS = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
 
 /** A calendar, for a day that may be months away. For the days around today, a DaySheet is quicker. */
-export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: Props) {
+export function MonthSheet({ title, chosen, opensOn, from, until, onChoose, onClose }: Props) {
   const [month, setMonth] = useState(() => monthOf(chosen ?? opensOn));
   const narrow = (useWindowDimensions().width - 2 * spacing.l) / WEEKDAYS.length < touch.target;
   return (
@@ -35,7 +37,7 @@ export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: 
         <AppText variant="heading" accessibilityLiveRegion="polite" style={styles.month}>
           {monthText(month)}
         </AppText>
-        <IconButton name="forward" label="The month after" onPress={() => setMonth(nextMonth(month))} />
+        <IconButton name="forward" label="The month after" disabled={until !== undefined && nextMonth(month) > until} onPress={() => setMonth(nextMonth(month))} />
       </View>
       <View style={narrow && styles.toTheEdges}>
         {/* Each day says its own weekday to a screen reader. */}
@@ -52,7 +54,7 @@ export function MonthSheet({ title, chosen, opensOn, from, onChoose, onClose }: 
               day === null ? (
                 <View key={weekday} style={styles.day} />
               ) : (
-                <DayCell key={day} day={day} chosen={day === chosen} disabled={from !== undefined && day < from} onPress={() => onChoose(day)} />
+                <DayCell key={day} day={day} chosen={day === chosen} disabled={(from !== undefined && day < from) || (until !== undefined && day > until)} onPress={() => onChoose(day)} />
               ),
             )}
           </View>

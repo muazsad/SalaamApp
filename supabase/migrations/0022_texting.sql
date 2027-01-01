@@ -149,7 +149,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   now_phone text;
   known     public.text_agreements;
-  zone      text := (select time_zone from public.school_settings);
+  stopped   boolean;
 begin
   if not private.is_admin() then
     raise exception 'Only an admin can record an agreement.' using errcode = '42501';
@@ -164,12 +164,28 @@ begin
   if not found then
     raise exception 'This person is not there any more.' using errcode = 'P0002';
   end if;
+  stopped := exists (
+    select from public.text_stops
+    where phone = now_phone and (stopped_at at time zone (select time_zone from public.school_settings))::date > p_agreed_on
+  );
   select * into known from public.text_agreements where id = p_id;
   if found then
     if known.profile_id <> p_profile_id then
       raise exception 'This is the agreement of someone else.' using errcode = '42501';
     end if;
-    return;                                          -- the same press of Save, sent again
+    -- The same press of Save, sent again because no answer came. Something may have been corrected in between, and that
+    -- counts until the parent has heard of it. After that a record is never rewritten.
+    if known.ended_at is not null or (known.agreed_on, known.how, known.wording) = (p_agreed_on, p_how, p_wording) then
+      return;
+    end if;
+    if known.confirmed_at is not null or known.recorded_by is distinct from auth.uid() then
+      raise exception 'This agreement is confirmed already.' using errcode = 'CP005';
+    end if;
+    if stopped then
+      raise exception 'They replied STOP after that day.' using errcode = 'CP006';
+    end if;
+    update public.text_agreements set agreed_on = p_agreed_on, how = p_how, wording = p_wording where id = p_id;
+    return;
   end if;
   -- It is for the number that the admin has seen, and there is one at a time.
   if now_phone is distinct from p_phone or exists (select from public.text_agreements where profile_id = p_profile_id and ended_at is null) then
@@ -181,7 +197,7 @@ begin
   if not exists (select from public.guardians where profile_id = p_profile_id) then
     raise exception 'Only a parent gets texts.' using errcode = '22023';
   end if;
-  if exists (select from public.text_stops where phone = now_phone and (stopped_at at time zone zone)::date > p_agreed_on) then
+  if stopped then
     raise exception 'They replied STOP after that day.' using errcode = 'CP006';
   end if;
 
