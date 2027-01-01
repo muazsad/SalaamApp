@@ -57,8 +57,8 @@ create function pg_temp.reads() returns text language sql as $$
 $$;
 -- Only what this file made, so that the made-up school in the local database does not count.
 create function pg_temp.low() returns text language sql as $$
-  select coalesce(string_agg(s.full_name || ' ' || l.course || ' ' || l.grade, ', '), 'nobody')
-  from public.low_grades() l join public.students s on s.id = l.student_id where l.course like 'Test %';
+  select coalesce(string_agg(s.full_name || ' ' || l.course || ' ' || l.grade, ', ' order by l.place), 'nobody')
+  from public.low_grades() with ordinality as l (student_id, course_id, course, grade, day, place) join public.students s on s.id = l.student_id where l.course like 'Test %';
 $$;
 
 -- Reading ------------------------------------------------------------------------
