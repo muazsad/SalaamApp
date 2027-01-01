@@ -3,7 +3,6 @@
 import { emailInput } from '@/features/auth/rules';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
-import type { Links } from './api';
 import type { Details, ManagedClass, ManagedStudent, Person, Settings, Staff } from './types';
 
 export const MAX_NAME = 100;
@@ -31,6 +30,20 @@ export const startDetails = (person?: Details): DetailsDraft => ({
   name: person?.full_name ?? '',
   email: person?.email ?? '',
   phone: person?.phone ? phoneText(person.phone) : '',
+});
+
+/** As it is saved. What cannot be right stays as it was typed. */
+export const tidyDetails = ({ name, email, phone }: DetailsDraft): DetailsDraft => ({
+  name: tidyName(name),
+  email: emailInput.safeParse(email).data ?? email.trim(),
+  phone: readPhone(phone) ?? phone.trim(),
+});
+
+/** Only the details whose boxes were changed. */
+export const changedDetails = ({ full_name, email, phone }: Details, changes: Partial<DetailsDraft>): Partial<Details> => ({
+  ...('name' in changes && { full_name }),
+  ...('email' in changes && { email }),
+  ...('phone' in changes && { phone }),
 });
 
 export type DetailsProblems = { name?: string; email?: string; phone?: string };
@@ -62,25 +75,6 @@ export function readDetails(draft: DetailsDraft, needs: Needs): { details: Detai
 
 export const toggled = (chosen: readonly string[], id: string): string[] =>
   chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id];
-
-/** What to add and what to take away to get from one set to the other. */
-export const linksToSave = (before: readonly string[], after: readonly string[]): Links => ({
-  add: after.filter((id) => !before.includes(id)),
-  remove: before.filter((id) => !after.includes(id)),
-});
-
-const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((one) => b.includes(one));
-
-/** Only what differs from how a form was opened. The order in which things were chosen does not count. */
-export const changesIn = <Draft extends object>(opened: Draft, draft: Draft): Partial<Draft> => {
-  const keys = (Object.keys(draft) as (keyof Draft)[]).filter((key) => {
-    const [before, after] = [opened[key], draft[key]];
-    return Array.isArray(before) && Array.isArray(after) ? !sameSet(before.map(String), after.map(String)) : before !== after;
-  });
-  return Object.fromEntries(keys.map((key) => [key, draft[key]])) as Partial<Draft>;
-};
-
-export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean => Object.keys(changesIn(opened, draft)).length > 0;
 
 /** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */
 export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>

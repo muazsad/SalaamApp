@@ -38,23 +38,18 @@ export function readBox(box: Box, text: string): number | null | undefined {
   return value > MOST[box]! ? undefined : Math.round(value * 10) / 10;
 }
 
-const sameNumber = (box: Box, a: string, b: string) => a.trim() === b.trim() || (readBox(box, a) !== undefined && readBox(box, a) === readBox(box, b));
-
-export const changedBoxes = (opened: Draft, draft: Draft): Box[] => BOXES.filter((box) => !sameNumber(box, opened[box], draft[box]));
-
-/** Only the boxes that were changed. One that was emptied is null. */
-export const changesOf = (opened: Draft, draft: Draft): Partial<Numbers> =>
-  Object.fromEntries(changedBoxes(opened, draft).map((box) => [box, readBox(box, draft[box])]));
-
-/**
- * What the form holds after someone else has saved. A box that was not touched shows what is saved now, and one
- * that was changed stays as it is.
- */
-export function follow(opened: Draft, draft: Draft, saved: Draft): Draft {
-  const changed = changedBoxes(opened, draft);
-  const keep = (box: Box) => (changed.includes(box) ? draft[box] : saved[box]);
-  return { grade: keep('grade'), percent_complete: keep('percent_complete'), missing_work: keep('missing_work') };
+/** As it is saved, so that "85.0" is no other grade than "85". What cannot be right stays as it was typed. */
+export function tidyDraft(draft: Draft): Draft {
+  const tidy = (box: Box) => {
+    const value = readBox(box, draft[box]);
+    return value === undefined ? draft[box].trim() : (value?.toString() ?? '');
+  };
+  return { grade: tidy('grade'), percent_complete: tidy('percent_complete'), missing_work: tidy('missing_work') };
 }
+
+/** The boxes that were changed, as numbers. One that was emptied is null. */
+export const numbersOf = (changes: Partial<Draft>): Partial<Numbers> =>
+  Object.fromEntries(BOXES.flatMap((box) => (changes[box] === undefined ? [] : [[box, readBox(box, changes[box])]])));
 
 export const sameDraft = (a: Draft, b: Draft): boolean => BOXES.every((box) => a[box] === b[box]);
 

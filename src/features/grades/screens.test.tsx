@@ -250,13 +250,64 @@ describe('someone else saves the same class while it is open', () => {
     });
     await type('Grade', '85');
     await tap('Save');
-    await sees(NOT_SAVED);
-    await reload();
-    expect(await find('Saved')).toBeDisabled();
+    expect(await find('Saved')).toBeDisabled(); // the grades load again by themselves
     expect(screen.queryByText(NOT_SAVED)).toBeNull();
     await tap('Science', 'tab'); // without a question
     await waitFor(() => expect(screen.getAllByText('None before')).toHaveLength(3));
   });
+});
+
+describe('a number that is taken back after its answer was lost', () => {
+  const loseTheAnswer = () =>
+    server.saveGrade.mockImplementationOnce(async ({ changes }) => {
+      put('Math', changes);
+      throw NO_CONNECTION;
+    });
+
+  test('is sent again as it was, also when nothing could load since', async () => {
+    put('Math', { grade: 72 });
+    await open('/staff/grades/yusuf?courseId=math');
+    await boxes('72', '', '');
+    loseTheAnswer();
+    server.getCourses.mockRejectedValue(NO_CONNECTION);
+    await type('Grade', '65');
+    await tap('Save');
+    await sees(NOT_SAVED);
+    await type('Grade', '72');
+    await tap('Back'); // not without a question, because the 65 may be saved
+    await tap('Keep editing');
+    await tap('Retry');
+    await waitFor(() => expect(server.saveGrade).toHaveBeenCalledTimes(2));
+    expect(server.saveGrade.mock.calls[1][0].changes).toEqual({ grade: 72 });
+    expect(server.saveGrade.mock.calls[1][1]).not.toBe(server.saveGrade.mock.calls[0][1]);
+    expect(school.Math[TODAY].grade).toBe(72);
+  });
+
+  test('can be deleted when it was the first of today', async () => {
+    await open('/staff/grades/yusuf?courseId=math');
+    loseTheAnswer();
+    await type('Grade', '65');
+    await tap('Save');
+    await type('Grade', '');
+    expect(await find('Enter a number, or delete this grade')).toBeDisabled();
+    await tap("Delete today's grade");
+    await tap('Delete');
+    await sees('Deleted: Math, today');
+    expect(school.Math[TODAY]).toBeUndefined();
+  });
+});
+
+test('a deletion whose answer was lost turns out to be done', async () => {
+  put('Math', { grade: 72 });
+  await open('/staff/grades/yusuf?courseId=math');
+  server.deleteGrade.mockImplementationOnce(async () => {
+    delete school.Math[TODAY];
+    throw NO_CONNECTION;
+  });
+  await tap("Delete today's grade");
+  await tap('Delete');
+  await boxes('', '', '');
+  expect(screen.queryByText(/^Not deleted/)).toBeNull();
 });
 
 test('past midnight the form is for the new day, and what was entered stays', async () => {

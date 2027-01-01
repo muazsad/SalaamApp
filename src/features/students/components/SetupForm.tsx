@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -10,19 +9,19 @@ import { TextField } from '@/components/TextField';
 import { Tile } from '@/components/Tile';
 import { ALL_JUZ, JuzPicker } from '@/features/recitations/components/JuzPicker';
 import type { SurahOrder } from '@/features/recitations/next';
+import { useDraft } from '@/lib/useDraft';
 import { spacing, touch } from '@/theme';
 
 import {
   finishBeforeText,
-  isSetupChanged,
   mayBeFinished,
   missingFromSetup,
   orderText,
   PRINTS,
-  type SetupDraft,
   type SetupToSave,
   setupToSave,
   startSetup,
+  tidySetup,
   withAllBefore,
   withCurrent,
   withFinished,
@@ -46,14 +45,8 @@ type Props = {
 
 /** The student's print, where they are, and what they have finished. */
 export function SetupForm({ name, setup, finished, sending, failed, onEdited, onSave, onCancel }: Props) {
-  const [opened] = useState(() => startSetup(setup, finished));
-  const [draft, setDraft] = useState(opened);
-  const change = (changed: SetupDraft) => {
-    setDraft(changed);
-    onEdited(isSetupChanged(opened, changed));
-  };
+  const { opened, draft, edited, change, send } = useDraft(() => startSetup(setup, finished), { tidy: tidySetup, onEdited });
   const lacks = missingFromSetup(draft);
-  const toSave = setupToSave(opened, draft);
   const before = finishBeforeText(draft);
 
   return (
@@ -67,18 +60,18 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
                 label={String(lines)}
                 accessibilityLabel={`${lines} lines`}
                 selected={draft.print === lines}
-                onPress={() => change({ ...draft, print: lines })}
+                onPress={() => change({ print: lines })}
               />
             ))}
           </Grid>
-          <Tile label="Another print" accessibilityLabel="Another print" selected={draft.print === 'other'} onPress={() => change({ ...draft, print: 'other' })} />
+          <Tile label="Another print" accessibilityLabel="Another print" selected={draft.print === 'other'} onPress={() => change({ print: 'other' })} />
         </FormPart>
         <FormPart title="Publisher, if you know it">
           <TextField
             accessibilityLabel="Publisher, if you know it"
             placeholder="On the cover or the first page"
             value={draft.publisher}
-            onChangeText={(publisher) => change({ ...draft, publisher })}
+            onChangeText={(publisher) => change({ publisher })}
             maxLength={100}
             autoCorrect={false}
           />
@@ -86,7 +79,7 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
         <FormPart title="Order of the surahs">
           <View style={styles.orders}>
             {ORDERS.map((order) => (
-              <Tile key={order} label={orderText(order)} accessibilityLabel={orderText(order)} selected={draft.order === order} onPress={() => change({ ...draft, order })} />
+              <Tile key={order} label={orderText(order)} accessibilityLabel={orderText(order)} selected={draft.order === order} onPress={() => change({ order })} />
             ))}
           </View>
         </FormPart>
@@ -111,8 +104,8 @@ export function SetupForm({ name, setup, finished, sending, failed, onEdited, on
       )}
       <Button
         label={sending ? 'Saving' : (lacks ?? (failed ? 'Retry' : 'Save the set-up'))}
-        disabled={sending || toSave === null || !isSetupChanged(opened, draft)}
-        onPress={() => toSave && onSave(toSave)}
+        disabled={sending || lacks !== null || !edited}
+        onPress={() => onSave(setupToSave(opened, draft, send()))}
       />
       {onCancel && <Button kind="plain" label="Cancel" disabled={sending} onPress={onCancel} />}
     </Card>

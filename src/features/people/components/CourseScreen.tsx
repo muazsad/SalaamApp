@@ -9,11 +9,12 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Screen } from '@/components/Screen';
 import { newId } from '@/lib/newId';
+import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { saveCourse } from '../api';
-import { linksToSave, MAX_NAME, tidyName } from '../form';
-import { useDraft, useSave } from '../hooks';
+import { MAX_NAME, tidyName } from '../form';
+import { useSave } from '../hooks';
 import type { Course } from '../types';
 import { notSaved } from '../wording';
 import { SaveArea } from './SaveArea';
@@ -44,19 +45,22 @@ export function CourseScreen({ courseId }: { courseId?: string }) {
 function CourseForm({ title, opened, everyone, today }: ManageProps & { title: string; opened: Course | null }) {
   const goBack = useGoBack(LIST);
   const [id] = useState(() => opened?.id ?? newId());
-  const form = useDraft(() => ({ name: opened?.name ?? '', students: opened?.student_ids ?? [] }));
+  const form = useDraft(() => ({ name: opened?.name ?? '', students: opened?.student_ids ?? [] }), {
+    tidy: (typed) => ({ ...typed, name: tidyName(typed.name) }),
+  });
   const { draft, change } = form;
   const save = useSave(saveCourse);
   const guard = useLeaveGuard({ edited: form.edited, saving: save.isPending, message: 'What you entered for this school class will be lost.', onLeave: () => {} });
-  const name = tidyName(draft.name);
 
-  const send = () =>
-    save.mutate([id, name === form.opened.name ? null : name, linksToSave(form.opened.students, draft.students)], {
+  const send = () => {
+    const { changes, links } = form.send();
+    save.mutate([id, changes.name ?? null, links('students')], {
       onSuccess: () => {
         guard.stop();
         goBack();
       },
     });
+  };
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
@@ -68,7 +72,7 @@ function CourseForm({ title, opened, everyone, today }: ManageProps & { title: s
         </AppText>
         <SaveArea
           label="Save the school class"
-          lacks={name === '' ? 'Enter the name of the school class' : null}
+          lacks={tidyName(draft.name) === '' ? 'Enter the name of the school class' : null}
           edited={form.edited}
           saving={save.isPending}
           problem={save.error && notSaved(save.error)}
