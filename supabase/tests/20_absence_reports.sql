@@ -7,6 +7,7 @@ select plan(70);
 select pg_temp.be_owner();
 update public.school_settings set school_days = '{1,2,3,4,5,6,7}';
 delete from public.school_breaks;
+delete from public.absence_reports;
 delete from public.attendance where day >= private.school_today() - 3;
 delete from public.messages;
 

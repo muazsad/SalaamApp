@@ -711,6 +711,29 @@ describe('schedules', () => {
     expect(school.students.map(({ schedule_id }) => schedule_id === school.schedules[0].id)).toEqual([false, true]);
   });
 
+  test('a student added by mistake comes off again after a save whose answer got lost', async () => {
+    school = { ...TWO, schedules: [QURAN] };
+    await open('/staff/manage/schedules/quran');
+    await tap('Choose the students');
+    await tap('Musa Example');
+    await tap('Done');
+    server.saveOnSchedule.mockImplementationOnce(async (id, { add }) => {
+      for (const one of add) changeStudent(one, { schedule_id: id });
+      throw NO_CONNECTION;
+    });
+    await tap('Save the schedule');
+    await sees(NOT_SAVED);
+    await tap('Change the students');
+    await tap('Musa Example');
+    await tap('Done');
+    await tap('Back'); // not without a question
+    await tap('Keep editing');
+    await tap('Save the schedule');
+    await find('Quran only, Monday to Thursday, from 11:00 am. 0 students');
+    expect(server.saveOnSchedule).toHaveBeenLastCalledWith('quran', { add: [], remove: ['musa'] });
+    expect(server.changeSchedule).toHaveBeenLastCalledWith('quran', {});
+  });
+
   test('changing one sends only the change, says where a student is now, and a name that is taken', async () => {
     school = { ...TWO, schedules: [QURAN, { id: 'early', name: 'Early', days: [1, 5], starts_at: '07:00:00' }] };
     changeStudent('musa', { schedule_id: 'early' });

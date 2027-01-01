@@ -141,6 +141,16 @@ test('the time a late student arrived is the time of the tap, and can be correct
   expect(jest.mocked(attendance.saveAttendance).mock.calls[1][1]).toEqual({ assumedPresent: [], assumedAway: [], marked: [{ id: 'musa', status: 'late', arrived_at: null }] });
 });
 
+test('a student cannot arrive at a time that has not come yet', async () => {
+  await tap('Take attendance');
+  await tap('Musa Example, Present');
+  await tap('Arrived at 12:00 pm');
+  await tap('Hour, one more');
+  expect(await find('That time has not come yet')).toBeDisabled();
+  await tap('Hour, one less');
+  expect(await find('Arrived at 12:00 pm')).toBeEnabled();
+});
+
 test('on an earlier day nobody knows the time, so it starts at the start of the day', async () => {
   await tap('Take attendance');
   await tap('Wednesday 30 December, choose another day');

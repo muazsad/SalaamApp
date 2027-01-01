@@ -908,15 +908,15 @@ Most students come on every school day, when the school starts. Some come only f
 - From half an hour before they start, they stand with everyone else, and "Take attendance" shows again until they are marked.
 - Someone who comes all the same can be marked or recorded as always. From then on they count like everyone else that day.
 - The first students of a day are always expected, however early the attendance is taken. When nobody of a class comes on a day, everybody is: the class is meeting all the same.
-- The daily summary does not wait for a student who is not expected yet, or not that day.
-- Early warnings count only the days on which the student comes.
+- The daily summary does not wait for a student who is not expected yet, or not that day. It leaves out a class of which nobody comes.
+- Early warnings count only the days on which the student comes. A change to a schedule, or to who is on it, counts from that day on. The days before it still go by the old schedule.
 
 Without schedules, both screens are as before.
 
 ### When a student arrived, and how often they were late
 
 - Marking a student as Late also notes the time: that of the tap, by the school's clock. So it takes no extra tap when the student walks in. Under the name it says "Arrived at 8:25 am", and a tap there corrects the time, or takes it out when nobody knows it.
-- On an earlier day there is no time until someone adds it.
+- On an earlier day there is no time until someone adds it. A time that has not come yet, by the school's clock, cannot be chosen, and the database refuses it.
 - Only Late has a time. Someone who is marked as something else loses it.
 - **The student page** says how often a student was on time, late, absent and excused in the last four weeks, and names the days on which they were late, with the time. It counts the days on which attendance was taken.
 - The history on that page, and the parents' daily record, say "Late, arrived at 8:25 am".
@@ -929,7 +929,7 @@ Without schedules, both screens are as before.
 - A schedule starts at the same time on each of its days. The website had a time for every weekday.
 - The half hour is fixed.
 - Parents see no schedule. The days of the week in their daily record are the school's.
-- A change to a schedule also counts for earlier days, as with school breaks.
+- The website also had minutes of grace before a student counted as late, a time at which it looked for absences, and a responsible teacher for each schedule. They are left out: the teacher of the class decides who is late, and marks who is absent.
 
 ---
 
@@ -1586,6 +1586,7 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0013_schedules.sql` is for the first part of section 17.
 
 - `schedules` holds the days and the start of each schedule, and `students.schedule_id` says who is on it. The school's own start is in `school_settings.starts_at`.
+- `earlier_days` holds on which days a student came before their schedule changed. Triggers fill it, and the app can neither read nor change it.
 - `who_comes` says for everyone in a class whether they come on a day, and whether they are expected yet. The class list, the attendance screen and the daily summary all go by it, so they never disagree.
 - `class_progress` and the early warnings leave out the days on which a student does not come.
 

@@ -159,14 +159,14 @@ test('attendance is saved, corrected, and says who marked it', async () => {
   await attendance.saveAttendance(today, {
     assumedPresent: inClass1.filter((id) => id !== AISHA && id !== IBRAHIM),
     assumedAway: [],
-    marked: [{ id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'late', arrived_at: '08:25:00' }],
+    marked: [{ id: AISHA, status: 'absent' }, { id: IBRAHIM, status: 'late', arrived_at: '00:00:00' }],
   });
   const roll = await attendance.getRoll(CLASS_1, today);
   expect(roll).toHaveLength(15);
   expect(roll.filter(({ status }) => status === 'present')).toHaveLength(13);
   expect(roll.find(({ id }) => id === AISHA)).toMatchObject({ status: 'absent', arrived_at: null });
-  expect(roll.find(({ id }) => id === IBRAHIM)).toMatchObject({ status: 'late', arrived_at: '08:25:00' });
-  expect((await students.getWeek(IBRAHIM, today, today)).attendance).toEqual([{ day: today, status: 'late', arrived_at: '08:25:00' }]);
+  expect(roll.find(({ id }) => id === IBRAHIM)).toMatchObject({ status: 'late', arrived_at: '00:00:00' });
+  expect((await students.getWeek(IBRAHIM, today, today)).attendance).toEqual([{ day: today, status: 'late', arrived_at: '00:00:00' }]);
   expect(await alertsFor(AISHA)).toEqual(['absence', 'absence_review']);
   expect((await attendanceOn(today)).get(YUSUF)?.marked_by).toBe(KAREEM);
 

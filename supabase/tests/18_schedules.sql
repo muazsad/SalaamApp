@@ -1,7 +1,7 @@
 -- Schedules (section 17 of the spec, migration 0013): who comes on which day and when, and what else goes by it.
 begin;
 \ir helpers.psql
-select plan(42);
+select plan(55);
 
 select pg_temp.be_owner();
 update public.school_settings set school_days = '{1,2,3,4,6}', starts_at = '08:00';
@@ -98,6 +98,17 @@ update public.schedules set days = array[extract(isodow from private.school_toda
 update public.school_settings set starts_at = '00:00';
 update public.schedules set starts_at = '00:00' where id = pg_temp.id('quran');
 select is(pg_temp.told(), '1, Bilal', 'on a day on which they do come it waits for them too');
+delete from public.attendance where day = private.school_today();
+select pg_temp.on_schedule(name, 'quran') from unnest(array['yusuf', 'maryam']) as name;
+select is(pg_temp.told(), '3, Bilal Maryam Yusuf', 'and for a class that all comes on this day');
+update public.schedules set days = array[extract(isodow from private.school_today())::integer % 7 + 1]::smallint[] where id = pg_temp.id('quran');
+select is(pg_temp.told(), '0, ', 'a class of which nobody comes today has nothing to enter');
+select is((select string_agg(distinct comes, ' ') from private.who_comes(pg_temp.id('class_a'), private.school_today(), private.school_today(), '12:00')), 'now', 'although its teacher can take attendance');
+insert into public.attendance (student_id, day, status) values (pg_temp.id('yusuf'), private.school_today(), 'present');
+select is(pg_temp.told(), '0, Yusuf', 'and who did come still needs a lesson');
+select pg_temp.on_schedule(name, null) from unnest(array['yusuf', 'maryam']) as name;
+update public.schedules set days = array[extract(isodow from private.school_today())]::smallint[] where id = pg_temp.id('quran');
+delete from public.earlier_days;
 
 -- The early warnings -------------------------------------------------------------------
 -- Bilal comes on one day of the week, and was added long ago without any sabaq.
@@ -115,11 +126,34 @@ select is(pg_temp.without_sabaq(), 7, 'of 49 days, the 7 on which the student co
 update public.students set created_at = now() - interval '48 days' where id = pg_temp.id('bilal');
 select is(pg_temp.without_sabaq(), null, 'six are not enough');
 select pg_temp.on_schedule('bilal', null);
+select is(pg_temp.without_sabaq(), null, 'someone who comes every day from now on is not late at once');
+update public.earlier_days set until = private.school_today() - 3;
+select is(pg_temp.without_sabaq(), 9, 'the days before go by the old schedule: 6 of them, and then each of the 3 since');
+delete from public.earlier_days;
 select is(pg_temp.without_sabaq(), 47, 'without a schedule every school day counts');
 insert into public.times_away values (pg_temp.id('bilal'), private.school_today() - 48, private.school_today() - 20);
 select is(pg_temp.without_sabaq(), 20, 'and not the days away');
 select pg_temp.on_schedule('bilal', 'quran');
+delete from public.earlier_days;
 select is(pg_temp.without_sabaq(), null, 'with a schedule neither');
+create function pg_temp.days(back integer[]) returns text language sql as $$
+  select string_agg((private.school_today() - d)::text, ' ') from unnest(private.days_of(pg_temp.id('bilal'), array(select private.school_today() - n from unnest(back) as n))) as d;
+$$;
+create function pg_temp.earlier() returns text language sql as $$
+  select string_agg(format('%s until %s', e.days, private.school_today() - e.until), ', ') from public.earlier_days e where e.student_id = pg_temp.id('bilal');
+$$;
+update public.schedules set name = 'Test Quran', days = '{1}', starts_at = '11:30' where id = pg_temp.id('quran');
+update public.schedules set days = '{1,2,3}' where id = pg_temp.id('quran');
+select is(pg_temp.earlier(), format('{%s} until 0', extract(isodow from private.school_today())), 'another day on a schedule counts from today, by what it was this morning');
+select is((select count(*) from public.earlier_days where student_id <> pg_temp.id('bilal')), 0::bigint, 'only for the students on it');
+update public.schedules set days = array[extract(isodow from private.school_today() - 1)]::smallint[] where id = pg_temp.id('quran');  -- none of the days below
+delete from public.earlier_days;
+insert into public.earlier_days values (pg_temp.id('bilal'), private.school_today() - 10, null);
+select is(pg_temp.days('{12,11,10,9}'), '11 12', 'someone who came every day before, and then never on these days');
+insert into public.earlier_days values (pg_temp.id('bilal'), private.school_today() - 11, array[extract(isodow from private.school_today() - 11)]::smallint[]);
+select is(pg_temp.days('{13,12,11,10,9}'), '11', 'each day goes by the first change after it');
+update public.schedules set days = '{1,2,3}' where id = pg_temp.id('quran');
+delete from public.earlier_days;
 
 -- Who may change them ---------------------------------------------------------------------
 create function pg_temp.as_someone(name text) returns text language plpgsql as $$
@@ -144,6 +178,9 @@ select is(pg_temp.add('Test', '{1,8}'), '23514', 'refused: an eighth day');
 select is(pg_temp.add(' ', '{1}'), '23514', 'refused: one without a name');
 select is(pg_temp.rows_changed(format('delete from public.schedules where id = %L', pg_temp.id('quran'))), 1, 'an admin deletes one');
 select is((select schedule_id from public.students where id = pg_temp.id('bilal')), null, 'and its students come on every school day again');
+select pg_temp.be_owner();
+select is(pg_temp.earlier(), '{1,2,3} until 0', 'from today on, and the days before go by the schedule that is gone');
+select is(pg_temp.try_as(name, 'select * from public.earlier_days'), '42501', name || ' cannot read the earlier days') from unnest(array['admin', 'teacher_a']) as name;
 
 select * from finish();
 rollback;
