@@ -32,7 +32,7 @@ const MORNING: Today = {
   ],
   school_break: null,
 };
-const CLASS_2 = 'Class 2, Ustadha Maryam. Attendance not taken. No lesson yet: Hafsa Example and Idris Example';
+const CLASS_2 = 'Class 2, Ustadha Maryam. Attendance missing for 2 students. No lesson yet: Hafsa Example and Idris Example';
 let status: Record<string, AttendanceStatus>;
 
 const find = (name: string | RegExp, role = 'button') => waitFor(() => screen.getAllByRole(role, { name }).at(-1)!);
