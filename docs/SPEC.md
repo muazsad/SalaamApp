@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · 22 The web pages · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · 22 The web pages · 25 The stores · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -814,7 +814,9 @@ The flows are in `.maestro/`, and `npm run app:test` runs all three. They press 
 
 **Plan for an unlisted app on Apple's side.** Apple often refuses public listings for apps made for one organisation. Submit the finished app for review with a note asking for *unlisted* distribution, and send the separate request form. People still install it from the App Store, through a link. Some developers report slow approvals, so leave time.
 
-**Reviewers need to get in.** Make a demo class of made-up students in production, with one teacher and one parent account that use passwords. Put both in the review notes for each store.
+**Reviewers need to get in,** without a code by email. Section 25 says how: a made-up school in a database of its own. It waits for Muaz's yes. The first idea was a demo class in production, with passwords.
+
+**Everything for the two stores is drafted in `docs/store`:** the listing, the answers for the privacy forms, the notes for the reviewers, the app ID, and every step up to the release.
 
 **Also needed:** a privacy policy page and a page to ask for account deletion (section 22), the stores' data forms (names, emails, learning records; no ads, no tracking), and working account deletion.
 
@@ -1312,6 +1314,59 @@ In this order, and only when Muaz and the school say so:
 - How long students' records, accounts and texting agreements are kept. The app deletes none of these by itself, so whatever the school promises, an admin has to do. Suggestions are in `docs/paperwork/README.md`.
 - A request to delete an account goes to the school by email or phone. There is no form, because a form would need a place to keep what strangers write, and a way to keep out spam.
 - The pages are in English only, like the app.
+
+---
+
+## 25. The stores
+
+Asked for by Muaz on 31 December 2026: a store kit. It is in `docs/store`, as drafts. Nothing was submitted or registered. This section is about the one part that changes the app: **how reviewers sign in. It is a plan. Nothing of it is built, and today's sign-in is unchanged.**
+
+### What the stores ask
+
+Read on 1 January 2027. Apple wants a demo account that does not expire, for every part of the app. Google wants sign-in details that work at all times, from everywhere, more than once and without a one-time code, because it looks at apps again without saying when. So for Google a way in has to stay open. The question is only what it opens.
+
+### The review school
+
+**A second made-up school, in a Supabase project of its own** (`controlpad-review`, US East). It has the tables, rules and Edge Functions of the real one, and no real person in it.
+
+- **Who goes there:** emails that end in `@review.example.com`, and nobody else. That ending is set aside, so no such address can exist. The app looks at the ending before it asks any server. For such an email it asks for a password, and connects to the review school until the person signs out.
+- **Everyone else** signs in with a code, as now. "Use a password instead" goes from the screen, and no login in the real database has a password that anybody knows. So this makes the real sign-in stricter than it is today.
+- **Every screen says so:** "Review school: made-up names", at the top, as on the test site.
+- **Six logins:** a teacher, a parent and an admin for Apple, and the same for Google. Each has its own password of at least 24 letters, made by a password manager. It is in the school's password manager and in that store's form, and nowhere else.
+- **They change with every version that is submitted.** Whoever looks after the project sets them with a script that asks for them and does not show them. Apple's are closed when its review is over. Google's stay, because Google asks for that.
+- **Made-up data only.** The database refuses every other email, and phone numbers outside 555-0100 to 555-0199. It starts again every night, with every day a school day. The reset refuses on any other database. All of this is there already, for the test site (`supabase/test-site/setup.sql`).
+- **Deleting an account works there,** because Apple tries it. The login comes back within an hour.
+- **Nothing is ever sent from it.** `send-messages` and the senders of texts are not deployed there, and its schedules are removed.
+
+What somebody gets who finds one of these passwords: made-up names, until the next version. There is no link between the two databases, and no key of one opens the other.
+
+### Why not something simpler
+
+| Way | For | Against |
+|---|---|---|
+| **A review school of its own.** Suggested. | Nothing real is behind the password. Reviewers can see the admin's part too. | $10 a month, and about one task to build |
+| A made-up class in the real database, as section 11 first had it | Free, and nearly nothing to build | A password that always works opens the real database. Whoever has it reads the names of all staff, the school's settings and every announcement to all parents. An admin's login cannot be given at all, because it reads everyone. |
+| The test site's database | Free, and it is there | Its logins are public, so a stranger can write something into what Apple sees. It shares its free plan's pause after a quiet week, and then the reviewer cannot sign in. |
+| A demo mode without a server | No password at all | Apple takes it in place of an account only if it has agreed before. It would be a second app to keep right. |
+
+The $10 are for a second project beside the real one on Supabase Pro. On the free plan it would be paused after a week without visitors, and Google would find a closed door.
+
+### When it is built
+
+In a pull request of its own, before the first submission. It is done when these tests exist:
+
+- An email with another ending never reaches the review school, and one with that ending never reaches the real one. That holds for capitals, spaces, `@review.example.com.org` and `@x.review.example.com`, which are all other endings.
+- After signing out, the phone keeps nothing of the review school, and the next person signs in to the real one.
+- The real builds hold the address of the review school, and none of its passwords (`npm run real-build:test`).
+- No password signs anybody in to the real database, also not a reviewer's.
+- The setup and the reset refuse on the real database and on the test site.
+
+### Choices that are not Muaz's yet
+
+- **The review school, for $10 a month.** Suggested: yes.
+- **The app ID.** Suggested: the school's own web address, backwards, with `.controlpad`. It can never change after the first build that is uploaded (`docs/store/app-id.md`).
+- **The kind of release.** Suggested: unlisted at Apple, and public in the United States at Google, which has no unlisted kind that we found (`docs/store/README.md`).
+- **The day's message on a locked phone.** It holds the child's name, the results and the teacher's notes (section 5). Apple's guideline 4.5.4 says that push messages "should not be used to send sensitive personal or confidential information". Suggested: say only that the day's record is ready.
 
 ---
 
@@ -2054,6 +2109,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Added section 20, speed, with targets. | Asked for by Muaz on 31 December 2026: 60 students in a class and a full year of lessons. The targets are not his yet. |
 | Added section 22, the web pages, as drafts. | Asked for by Muaz on 31 December 2026: a privacy policy, texting terms and a page to ask for account deletion, not to be published. |
+| Added section 25, the stores, with a plan for the reviewers' sign-in, and `docs/store`. Section 11 no longer puts a demo class into production. | Asked for by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
 ---
