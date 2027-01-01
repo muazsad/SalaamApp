@@ -16,6 +16,7 @@ import type { Permission, Phone } from './phone';
 
 jest.mock('@/features/auth/api');
 jest.mock('@/features/children/api');
+jest.mock('@/features/grades/api');
 jest.mock('@/features/recitations/api');
 jest.mock('@/features/students/api');
 jest.mock('./api');

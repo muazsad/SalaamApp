@@ -1,4 +1,3 @@
-import type { Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -13,12 +12,14 @@ import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { JuzSquares } from '@/features/children/components/JuzSquares';
+import { SchoolGrades } from '@/features/grades/components/SchoolGrades';
 import type { Day } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
 
 import { paceAndFinish } from '../finish';
 import { useDetails, usePullToRefresh, useSaveSetup, useStudents } from '../hooks';
 import { orderText, printText } from '../setup';
+import type { List } from '../lists';
 import type { ListedStudent, Setup, StudentDetails } from '../types';
 import { History } from './History';
 import { JuzTests } from './JuzTests';
@@ -26,9 +27,9 @@ import { SetupForm } from './SetupForm';
 import { type SchoolProps, WithSchool } from './WithSchool';
 
 /** The list it was opened from, which is where Back leads. */
-type FromList = { list: Href };
+type FromList = { list: List };
 
-/** One student: the set-up, the lessons week by week, the juz, the tests and the pace. */
+/** One student: the school grades, the set-up, the lessons week by week, the juz, the tests and the pace. */
 export function StudentScreen({ studentId, list }: { studentId: string } & FromList) {
   return (
     <WithSchool title="Student" before={<BackButton to={list} />}>
@@ -79,6 +80,7 @@ function StudentPage({ student, list, school, today }: SchoolProps & FromList & 
         <Header title={student.full_name} before={<BackButton to={list} />} />
         <AppText color={colors.quiet}>{school.classes.find(({ id }) => id === student.class_id)?.name}</AppText>
       </View>
+      <SchoolGrades studentId={student.id} today={today} list={list} />
       {details.isError && (
         <ErrorState message="Could not load the student. Check the connection and try again." onRetry={() => void details.refetch()} />
       )}

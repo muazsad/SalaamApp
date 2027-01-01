@@ -18,6 +18,7 @@ import StaffStudents from '@/app/staff/(tabs)/students/index';
 import StaffAttendance from '@/app/staff/attendance';
 import ManageLayout from '@/app/staff/manage/_layout';
 import ManagePeople from '@/app/staff/manage/people/index';
+import StaffGrades from '@/app/staff/grades/[studentId]';
 import StaffStudent from '@/app/staff/students/[studentId]';
 import * as children from '@/features/children/api';
 import * as people from '@/features/people/api';
@@ -81,6 +82,7 @@ const ROUTES = {
   'staff/manage/_layout': ManageLayout,
   'staff/manage/people/index': ManagePeople,
   'staff/students/[studentId]': StaffStudent,
+  'staff/grades/[studentId]': StaffGrades,
   'staff/attendance': StaffAttendance,
   'parent/_layout': ParentLayout,
   'parent/record/index': ParentHome,
@@ -95,7 +97,7 @@ async function open(address: string, me: Me | null | 'signed out') {
 const lands = (path: string) => waitFor(() => expect(screen).toHavePathname(path));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
-test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/manage/people', '/staff/attendance?classId=class-1', '/parent/record', '/account', '/nowhere'])(
+test.each(['/', '/staff/record', '/staff/students', '/staff/manage', '/staff/manage/people', '/staff/grades/yusuf?courseId=math', '/staff/attendance?classId=class-1', '/parent/record', '/account', '/nowhere'])(
   'someone signed out who opens %s has to sign in',
   async (address) => {
     await open(address, 'signed out');
@@ -116,8 +118,10 @@ test.each([
   ['a parent', PARENT, '/staff/record', '/parent/record'],
   ['a parent', PARENT, '/staff/students', '/parent/record'],
   ['a parent', PARENT, '/staff/students/yusuf', '/parent/record'],
+  ['a parent', PARENT, '/staff/grades/yusuf?courseId=math', '/parent/record'],
   ['a parent', PARENT, '/staff/attendance?classId=class-1', '/parent/record'],
   ['a teacher', TEACHER, '/staff/students/yusuf', '/staff/students/yusuf'],
+  ['a teacher', TEACHER, '/staff/grades/yusuf?courseId=math', '/staff/grades/yusuf'],
   ['a teacher', TEACHER, '/staff/attendance?classId=class-1', '/staff/attendance'],
   ['an admin', ADMIN, '/', '/staff/record'],
   ['an admin', ADMIN, '/staff/manage', '/staff/manage'],

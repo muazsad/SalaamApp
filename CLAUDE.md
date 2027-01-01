@@ -41,6 +41,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - `npm run staff:test`: the same for Students and Attendance: a teacher gets only their own class, and nobody else can save.
 - `npm run lessons:test`: saves, corrects and deletes lessons with the app's own code on the running local stack, also when the connection drops, and checks what the parent then sees.
 - `npm run people:test`: checks Manage and the two Edge Functions on the running local stack: an admin can set up the school, everyone else is refused, and nothing is left half done.
+- `npm run grades:test`: saves, corrects and deletes school grades with the app's own code on the running local stack, also when the connection drops, and checks what a parent, another teacher and an admin get.
 - `npm run messages:test`: runs the sender of messages on the running local stack, with the clock moved and a stand-in for Expo's push service. Stop `npm run phone` first, because both use the stand-in's port.
 - `npm run real-build:test`: makes the real iPhone, Android and web builds, and proves that nothing of the test site is in them.
 - `npm run test-site:test`: checks the rules and the nightly reset of the test site on the running local stack, and empties the local database at the end.
@@ -53,6 +54,10 @@ Copied from section 8 of the spec. Change them there first, then here.
 - In `features/recitations/api.ts`, `getClassDay` asks for the recitations twice, each time under a name of its own (`on_day`, `last_para`). A filter on the plain table name would land on the wrong one, without an error: `npm run lessons:test` found that, and no other test did.
 - The made-up class in `features/recitations/made-up` is for tests only. The app never loads it.
 - Everything in `features/recitations/api.ts` that saves can be sent twice without harm, because the answer can get lost on the way back, and someone else may have changed the lesson since. So each press of Save has its own `saveId`, which Retry sends again, and a deletion names the record by its id. Keep it that way. The record form says "Not saved" and offers Retry only when the save itself failed, not when loading the student again did.
+- A "school class" on the screens (math, English) is a `course` in the code, because a class is a Quran class. What the school gives for it is a grade, and a lesson has a result.
+- School grades are written only by `save_grade` and `delete_grade`, and only for today. Save sends the boxes that were changed and nothing else, so that it never puts an older number back over one that someone else has saved. As with lessons, each press has its own `saveId`.
+- `getCourses` asks for the grades of a class under two names, and each needs one that is not the table's own. With `grades:grades` the limit landed on the wrong one, without an error, and the server sent everything. `npm run grades:test` counts the rows.
+- No screen of a teacher or a parent says anything about a grade under 70. Only admins see that, and only from `low_grades`, which answers nobody else.
 - The staff screens with the bar at the bottom are in `src/app/staff/(tabs)`. Everything that opens over them is next to that folder.
 - A teacher whose child is in another class may read that child as a parent. The staff screens ask by class, only for their own classes, and open a student only from that list. Keep it that way in `features/students/api.ts` and `features/recitations/api.ts`.
 - Saving attendance never sends an untouched "Present" over what someone else saved. Doing so would tell parents that an absent child is at school. See `attendanceToSave`.
