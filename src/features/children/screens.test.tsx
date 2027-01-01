@@ -3,6 +3,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import '../../../jest.app';
 
 import * as absences from '@/features/absences/api';
+import * as announcements from '@/features/announcements/api';
 import * as auth from '@/features/auth/api';
 import * as grades from '@/features/grades/api';
 import type { Course } from '@/features/grades/types';
@@ -12,6 +13,7 @@ import * as api from './api';
 import type { Child, Lesson, Next, Progress, Week } from './types';
 
 jest.mock('@/features/absences/api');
+jest.mock('@/features/announcements/api');
 jest.mock('@/features/auth/api');
 jest.mock('@/features/grades/api');
 jest.mock('./api');
@@ -72,6 +74,7 @@ beforeEach(() => {
   jest.mocked(auth.getUserId).mockResolvedValue('parent');
   jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Amina Example', email: null, staffName: null, isAdmin: false, isParent: true });
   server.getParentHome.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], children: [YUSUF] });
+  jest.mocked(announcements.getAnnouncements).mockResolvedValue([]);
   jest.mocked(absences.getReports).mockResolvedValue([]);
   server.getWeek.mockImplementation(async (id, from, to) => {
     const inWeek = ({ day }: { day: string }) => id === 'yusuf' && day >= from && day <= to;

@@ -2,6 +2,7 @@
 // the running local stack with the made-up school: `npm run parent:test`.
 import * as absences from '@/features/absences/api';
 import { AlreadyReported, NotAllowed, WrongDay } from '@/features/absences/problems';
+import { getAnnouncements, markRead } from '@/features/announcements/api';
 import { signOut } from '@/features/auth/api';
 import * as api from '@/features/children/api';
 import { sundayOf } from '@/features/children/days';
@@ -24,6 +25,7 @@ const today = schoolToday('America/New_York');
 /** Everything the parent screens can ask for: each child, ten weeks back, and every juz. */
 async function openEverything() {
   const home = await api.getParentHome();
+  await getAnnouncements();
   for (const { id } of home.children) {
     const thisMonday = addDays(firstWeek(today), 49);
     await Promise.all([
@@ -171,4 +173,19 @@ test('a parent reports an absence once, corrects it, and takes it back', async (
   await absences.takeBackAbsence(id);
   expect(await absences.getReports(YUSUF, today)).toEqual([wedding]);
   await expect(absences.decideAbsence(wedding.id, 'excused', 'not_excused')).rejects.toThrow(NotAllowed);
+});
+
+test('a parent gets the announcements for their children, and reads each once', async () => {
+  const seen = async () => (await getAnnouncements()).map(({ classes, is_new }) => [classes, is_new]);
+  await signIn('parent01@example.com');
+  expect(await seen()).toEqual([[null, true], [['Class 1'], true], [null, false]]);
+  const [, library] = await getAnnouncements();
+  await markRead(library.id);
+  await markRead(library.id); // its answer got lost
+  expect(await seen()).toEqual([[null, true], [['Class 1'], false], [null, false]]);
+  await signIn('parent02@example.com');
+  expect(await seen()).toEqual([[null, true], [['Class 1'], true], [null, true]]);
+  await signIn('kareem@example.com'); // teaches Class 1, and has a child in Class 2
+  expect(await seen()).toEqual([[null, true], [null, true]]);
+  await asServer(`/rest/v1/announcement_reads?announcement_id=eq.${library.id}`, 'DELETE');
 });

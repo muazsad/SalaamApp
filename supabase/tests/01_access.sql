@@ -35,6 +35,8 @@ $$, $$ values
   ('early_warnings()'),
   ('juz_heard(uuid,date,uuid)'),
   ('low_grades()'),
+  ('my_announcements()'),
+  ('read_announcement(uuid)'),
   ('register_push_token(text)'),
   ('report_absence(uuid,uuid,date,date,text)'),
   ('save_grade(uuid,uuid,jsonb,uuid)'),
@@ -42,7 +44,7 @@ $$, $$ values
   ('server_time()'),
   ('take_back_absence(uuid)'),
   ('who_comes(uuid,date)')
-$$, 'signed in: only these fourteen functions can be called from the app');
+$$, 'signed in: only these sixteen functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -50,7 +52,7 @@ select results_eq($$
     and has_table_privilege('authenticated', c.oid, 'insert, update, delete, truncate')
   order by 1
 $$, $$ values
-  ('attendance' collate "C"), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
+  ('announcements' collate "C"), ('attendance'), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
   ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('schedules'), ('school_breaks'),
   ('school_settings'), ('staff'), ('student_setup'), ('students')
 $$, 'signed in: profiles, messages, push_tickets, grades and absence_reports can never be written from the app');

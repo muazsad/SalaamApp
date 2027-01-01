@@ -2,6 +2,7 @@
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import '../../../jest.app';
 
+import * as announcements from '@/features/announcements/api';
 import type { AttendanceStatus } from '@/features/attendance/status';
 import * as auth from '@/features/auth/api';
 import * as children from '@/features/children/api';
@@ -16,6 +17,7 @@ import { AlreadyDecided, AlreadyReported, TakenBack } from './problems';
 import type { SchoolReport } from './types';
 
 jest.mock('./api');
+jest.mock('@/features/announcements/api');
 jest.mock('@/features/auth/api');
 jest.mock('@/features/children/api');
 jest.mock('@/features/grades/api');
@@ -47,6 +49,7 @@ beforeEach(() => {
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
   jest.mocked(auth.getUserId).mockResolvedValue('me');
+  jest.mocked(announcements.getAnnouncements).mockResolvedValue([]);
   server.getReports.mockImplementation(async () => reports);
   server.getSchoolReports.mockImplementation(async () => reports);
   server.reportAbsence.mockImplementation(async (id, student_id, row) => void (reports = [...reports.filter((one) => one.id !== id), report({ id, student_id, ...row })]));

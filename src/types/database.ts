@@ -37,6 +37,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"announcement_reads": {
+                  Row: {
+                    "announcement_id": string,"profile_id": string,"read_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "announcement_id": string,"profile_id": string,"read_at"?: string
+                  }
+                  Update: {
+                    "announcement_id"?: string,"profile_id"?: string,"read_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "announcement_reads_announcement_id_fkey"
+      columns: ["announcement_id"]
+isOneToOne: false
+      referencedRelation: "announcements"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "announcement_reads_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"announcements": {
+                  Row: {
+                    "class_ids": (string)[] | null,"id": string,"posted_at": string,"posted_on": string,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "class_ids"?: (string)[] | null,"id": string,"posted_at"?: string,"posted_on"?: string,"text": string
+                  }
+                  Update: {
+                    "class_ids"?: (string)[] | null,"id"?: string,"posted_at"?: string,"posted_on"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"attendance": {
                   Row: {
                     "arrived_at": string | null,"day": string,"marked_at": string,"marked_by": string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
@@ -575,6 +615,14 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "course": string,"course_id": string,"day": string,"grade": number,"student_id": string
             }[]
+                           },
+"my_announcements":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "classes": (string)[],"id": string,"is_new": boolean,"posted_on": string,"text": string
+            }[]
+                           },
+"read_announcement":
+{ Args: { "p_id": string }; Returns: undefined
                            },
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined

@@ -1,7 +1,7 @@
 import { Refused } from '@/lib/supabase';
 
 import type { Everyone, ManagedStudent, Person } from './types';
-import { classText, courseText, daysText, invitationText, listed, messagesText, notSaved, roleText, scheduleText } from './wording';
+import { beginning, classText, courseText, daysText, invitationText, listed, messagesText, notSaved, roleText, scheduleText } from './wording';
 
 const student = (id: string, left_on: string | null = null): ManagedStudent => ({ id, full_name: `${id} Example`, class_id: 'class', schedule_id: null, left_on });
 const person = (changes: Partial<Person>): Person => ({ id: 'p', full_name: 'Kareem Example', email: 'kareem@example.com', phone: null, staff: null, child_ids: [], messages_on: false, ...changes });
@@ -67,4 +67,10 @@ test.each([
 test('a schedule is told by its days and its start, without the days on which the school is closed', () => {
   expect(scheduleText({ days: [1, 2, 3, 5], starts_at: '11:00:00' }, [1, 2, 3, 4])).toBe('Monday to Wednesday, from 11:00 am');
   expect(scheduleText({ days: [5], starts_at: '08:15:00' }, [1, 2, 3, 4])).toBe('No school day, from 8:15 am');
+});
+
+test('the list of announcements shows how each one begins', () => {
+  expect(beginning('No school.\n\nEnjoy the day.')).toBe('No school. Enjoy the day.');
+  expect(beginning('a'.repeat(100))).toBe('a'.repeat(100));
+  expect(beginning(`${'a'.repeat(99)} bcd`)).toBe(`${'a'.repeat(99)} ...`);
 });

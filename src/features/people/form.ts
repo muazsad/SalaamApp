@@ -4,7 +4,7 @@ import { emailInput } from '@/features/auth/rules';
 import { type Day, daysBetween } from '@/lib/dates';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
-import type { BreakRow, Details, ManagedClass, ManagedStudent, Person, ScheduleRow, SchoolBreak, Settings, Staff } from './types';
+import type { AnnouncementRow, BreakRow, Details, ManagedClass, ManagedStudent, Person, ScheduleRow, SchoolBreak, Settings, Staff } from './types';
 
 export const MAX_NAME = 100;
 
@@ -170,3 +170,12 @@ export const settingsToSave = (draft: Settings): Settings => ({
   school_name: tidyName(draft.school_name),
   school_days: [...draft.school_days].sort(),
 });
+
+export const MAX_ANNOUNCEMENT = 1000;
+
+/** The blank lines inside it stay. */
+export const tidyAnnouncement = ({ text, class_ids }: AnnouncementRow): AnnouncementRow => ({ text: text.trim(), class_ids });
+
+/** A new one has no classes chosen yet, which is not the same as everyone. */
+export const missingFromAnnouncement = ({ text, class_ids }: AnnouncementRow): string | null =>
+  text.trim() === '' ? 'Write the announcement' : class_ids?.length === 0 ? 'Choose who it is for' : null;

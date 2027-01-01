@@ -22,6 +22,11 @@ export type ScheduleRow = { name: string; days: number[]; starts_at: string };
 
 export type Schedule = ScheduleRow & { id: string };
 
+/** What an admin writes to parents. Without classes it is for everyone. */
+export type AnnouncementRow = { text: string; class_ids: string[] | null };
+
+export type Announcement = AnnouncementRow & { id: string; posted_on: Day };
+
 /** What an admin enters about a student. Without a schedule, they come on every school day. */
 export type StudentRow = { full_name: string; class_id: string; schedule_id: string | null };
 
@@ -62,5 +67,7 @@ export type Everyone = {
   /** In the order of the calendar. */
   breaks: SchoolBreak[];
   schedules: Schedule[];
+  /** The latest first. */
+  announcements: Announcement[];
   people: Person[];
 };

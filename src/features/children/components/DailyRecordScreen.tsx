@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
 import { ChildsReports } from '@/features/absences/components/ChildsReports';
+import { AllAnnouncements, NewAnnouncement } from '@/features/announcements/components/Announcements';
 import { withArrival } from '@/features/attendance/status';
 import type { OpenedDay } from '@/features/messages/rules';
 import { PartMark } from '@/features/recitations/components/PartMark';
@@ -30,7 +31,7 @@ export function DailyRecordScreen({ opened, message }: { opened: OpenedDay | nul
   const open = useEffectEvent(() => opened && choose(opened.child, opened.day));
   // The message is there because two of them can be about the same child and day.
   useEffect(() => void open(), [opened?.child, opened?.day, message]);
-  return <ParentScreen title="Daily record" view={DailyRecord} />;
+  return <ParentScreen title="Daily record" view={DailyRecord} top={NewAnnouncement} />;
 }
 
 function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
@@ -60,6 +61,7 @@ function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
       {week.data && isLatest && <WhatIsNext child={child} today={today} />}
       {child.left_on === null && <ChildsReports child={child} today={today} />}
       {week.data && !isLatest && <Button kind="plain" label="Back to the latest day" onPress={() => setPicked(null)} />}
+      <AllAnnouncements today={today} />
     </>
   );
 }

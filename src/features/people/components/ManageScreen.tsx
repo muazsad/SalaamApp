@@ -5,6 +5,7 @@ import { Header } from '@/components/Header';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { AccountButton } from '@/features/auth/components/AccountButton';
+import { fullDate } from '@/features/children/days';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { useToday } from '@/lib/useToday';
 
@@ -28,7 +29,7 @@ export function ManageScreen() {
   );
 }
 
-function Menu({ everyone: { settings, classes, students, courses, breaks, schedules, people } }: { everyone: Everyone }) {
+function Menu({ everyone: { settings, classes, students, courses, breaks, schedules, announcements, people } }: { everyone: Everyone }) {
   const router = useRouter();
   const today = useToday(settings.time_zone);
   const here = students.filter((student) => !hasLeft(student, today));
@@ -41,6 +42,7 @@ function Menu({ everyone: { settings, classes, students, courses, breaks, schedu
     { name: 'School classes', line: courses.map(({ name }) => name).join(', ') || 'Math, English and so on', href: '/staff/manage/school-classes' },
     { name: 'School breaks', line: nextBreak ? `${nextBreak.name}, ${breakText(nextBreak, today)}` : 'Holidays, such as spring break', href: '/staff/manage/breaks' },
     { name: 'Schedules', line: schedules.map(({ name }) => name).join(', ') || 'For students who come on fewer days', href: '/staff/manage/schedules' },
+    { name: 'Announcements', line: announcements.length > 0 ? `The latest: ${fullDate(announcements[0].posted_on, today)}` : 'To all parents, or to some classes', href: '/staff/manage/announcements' },
     { name: 'School', line: settings.school_name, href: '/staff/manage/school' },
   ];
   return (

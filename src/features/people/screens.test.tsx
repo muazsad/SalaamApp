@@ -32,6 +32,7 @@ const EMPTY: Everyone = {
   courses: [],
   breaks: [],
   schedules: [],
+  announcements: [],
   people: [ME],
 };
 let school: Everyone;
@@ -913,4 +914,75 @@ test('a first day after the last one moves it along, and leaving asks first', as
   await tap('Leave');
   await find('School breaks', 'header');
   expect(server.changeBreak).not.toHaveBeenCalled();
+});
+
+describe('announcements', () => {
+  const CLASSES = [{ id: 'a', name: 'Class 1' }, { id: 'b', name: 'Class 2' }];
+
+  beforeEach(() => {
+    school = { ...SMALL, classes: CLASSES };
+    // As the database does it: one that is there already is only corrected.
+    server.addAnnouncement.mockImplementation(async (id, row, corrected = {}) => {
+      const there = school.announcements.find((one) => one.id === id);
+      school = { ...school, announcements: [there ? { ...there, ...corrected } : { id, posted_on: '2026-12-30', ...row }] };
+    });
+    server.changeAnnouncement.mockImplementation(async (id, changes) => {
+      school = { ...school, announcements: school.announcements.map((one) => (one.id === id ? { ...one, ...changes } : one)) };
+    });
+    server.deleteAnnouncement.mockImplementation(async () => void (school = { ...school, announcements: [] }));
+  });
+
+  test('an admin writes one, has to say who it is for, and deletes it', async () => {
+    await open('/staff/manage');
+    await tap('Announcements, To all parents, or to some classes');
+    await sees('There are no announcements yet.');
+    await tap('Write an announcement');
+    expect(await find('Write the announcement')).toBeDisabled();
+    await type('What parents read', ' No school on Friday.\n\nEnjoy the day. ');
+    expect(await find('Choose who it is for')).toBeDisabled();
+    await tap('Everyone');
+    await tap('Class 2'); // instead of everyone
+    await tap('Class 1');
+    await tap('Class 2');
+    await tap('Class 2');
+    await tap('Post the announcement');
+    await tap(/^Class 1 and Class 2, Wednesday 30 December, No school on Friday/);
+    expect(server.addAnnouncement).toHaveBeenCalledWith(expect.any(String), { text: 'No school on Friday.\n\nEnjoy the day.', class_ids: ['a', 'b'] }, {});
+    await tap('Everyone');
+    await tap('Save the announcement');
+    await find(/^Everyone, Wednesday 30 December/);
+    expect(server.changeAnnouncement).toHaveBeenCalledWith(expect.any(String), { class_ids: null });
+    await tap(/^Everyone, /);
+    await tap('Delete the announcement');
+    await tap('Keep it');
+    await tap('Delete the announcement');
+    await tap('Delete');
+    await sees('There are no announcements yet.');
+  });
+
+  test('a correction counts after a save whose answer got lost', async () => {
+    await open('/staff/manage/announcements/new');
+    await type('What parents read', 'No shcool');
+    await tap('Everyone');
+    server.addAnnouncement.mockImplementationOnce(async (...sent) => {
+      await server.addAnnouncement.getMockImplementation()!(...sent);
+      throw NO_CONNECTION;
+    });
+    await tap('Post the announcement');
+    await sees(NOT_SAVED);
+    await type('What parents read', 'No school');
+    await tap('Class 1');
+    await tap('Post the announcement');
+    await find('Class 1, Wednesday 30 December, No school');
+    expect(server.addAnnouncement).toHaveBeenLastCalledWith(expect.any(String), { text: 'No school', class_ids: ['a'] }, { text: 'No school', class_ids: ['a'] });
+  });
+
+  test('one that is gone says so, and one for a class that is gone can still be opened', async () => {
+    school = { ...school, announcements: [{ id: 'old', text: 'Old news', class_ids: ['gone'], posted_on: '2026-12-01' }] };
+    await open('/staff/manage/announcements');
+    await tap('A class that is not there any more, Tuesday 1 December, Old news');
+    await find('Delete the announcement');
+    await open('/staff/manage/announcements/nothing');
+    await sees('This announcement is not there any more.');
+  });
 });
