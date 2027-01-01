@@ -53,7 +53,7 @@ function Decide({ report, student, className, today, onClose }: DecideProps) {
     <Sheet title={student.full_name} onClose={onClose}>
       {className !== undefined && <AppText color={colors.quiet}>{className}</AppText>}
       <View>
-        <AppText weight="medium">{daysText(report, today)}</AppText>
+        <AppText variant="name">{daysText(report, today)}</AppText>
         <AppText>{report.reason}</AppText>
       </View>
       {report.reported_by !== null && <AppText color={colors.quiet}>{`Reported by ${report.reported_by}`}</AppText>}

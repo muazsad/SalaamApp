@@ -60,7 +60,7 @@ function OneReport({ report, today }: { report: Report; today: Day }) {
   return (
     <View style={styles.report}>
       <View accessible>
-        <AppText weight="medium">{days}</AppText>
+        <AppText variant="name">{days}</AppText>
         <AppText>{report.reason}</AppText>
         <AppText color={colors.quiet}>{ANSWERS[report.status]}</AppText>
       </View>
@@ -122,7 +122,7 @@ function ReportForm({ child, today, draft: { id, row }, onChange, onClose }: For
           onPress={() => report.mutate([id, child.id, { ...row, reason: row.reason.trim() }], { onSuccess: onClose })}
         />
       }>
-      <AppText>{child.full_name}</AppText>
+      <AppText variant="name">{child.full_name}</AppText>
       <FormPart title="First day">
         <Button kind="plain" label={fullDate(row.first_day, today)} onPress={() => setChoosing('first')} />
       </FormPart>
