@@ -1,0 +1,200 @@
+# Scratch only: on the branch duet/store-pictures-try. It opens the app on an Android emulator and iPhone
+# simulators, against the made-up school, and keeps the pictures for the stores.
+name: Store pictures (try)
+
+on:
+  push:
+    branches: [duet/store-pictures-try]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-pictures-try-${{ github.sha }}
+  cancel-in-progress: true
+
+env:
+  EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54400
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+  CI: '1'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v5
+        with: { path: phones/app.apk, key: "apk-3-${{ hashFiles('package-lock.json', 'app.json', 'assets/images/*') }}" }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          npm ci
+          node phones/patch.mjs
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -q
+          cp app/build/outputs/apk/release/app-release.apk ../phones/app.apk
+
+  ios-app:
+    if: "!contains(github.event.head_commit.message, '[android]')"
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v5
+        with: { path: phones/app.tgz, key: "ios-3-${{ hashFiles('package-lock.json', 'app.json', 'assets/images/*') }}" }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          npm ci
+          node phones/patch.mjs
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          set -o pipefail
+          xcodebuild -workspace ios/ControlPad.xcworkspace -scheme ControlPad -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > xcode.log || (tail -60 xcode.log; exit 1)
+          tar -czf phones/app.tgz -C build/Build/Products/Release-iphonesimulator ControlPad.app
+
+  android:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        phone:
+          - { name: android, size: 1080x2400, density: 420, text: '1.0' }
+        shard: ['1/1']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/cache/restore@v5
+        with: { path: phones/app.apk, key: "apk-3-${{ hashFiles('package-lock.json', 'app.json', 'assets/images/*') }}", fail-on-cache-miss: true }
+      - run: npm ci
+      - name: Emulator
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54330,54400
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/avd" && mkdir -p "$ANDROID_AVD_HOME"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install emulator platform-tools 'system-images;android-35;google_apis;x86_64' > /dev/null
+          echo no | avdmanager create avd -n small -k 'system-images;android-35;google_apis;x86_64' --force > /dev/null
+          nohup emulator -avd small -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 > emulator.log 2>&1 &
+          sleep 15; cat emulator.log; kill -0 $!; adb devices
+      - run: npx supabase start --exclude studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime,edge-runtime > /dev/null
+      - run: node --no-warnings --experimental-strip-types phones/seed.mjs
+      - name: Put today's code into the app
+        run: |
+          node phones/patch.mjs
+          mkdir -p b/assets b/res
+          npx expo export:embed --platform android --dev false --minify false --entry-file phones/entry.js --bundle-output b/plain.js --assets-dest b/res
+          node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -emit-binary -O -w -out b/assets/index.android.bundle b/plain.js
+          (cd b && zip -q -0 ../phones/app.apk assets/index.android.bundle)
+          zip -q -d phones/app.apk 'META-INF/*' || true
+          TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          $TOOLS/zipalign -p -f 4 phones/app.apk ready.apk
+          keytool -genkeypair -keystore try.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Android -keyalg RSA -validity 9999
+          $TOOLS/apksigner sign --ks try.keystore --ks-pass pass:android ready.apk
+      - name: Look at every screen
+        run: |
+          tail -5 emulator.log; adb devices
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+          adb shell wm size ${{ matrix.phone.size }}; adb shell wm density ${{ matrix.phone.density }}
+          adb shell settings put system font_scale ${{ matrix.phone.text }}
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb shell settings put global sysui_demo_allowed 1
+          sleep 5
+          adb install ready.apk
+          adb reverse tcp:54400 tcp:54400
+          demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /dev/null; }
+          demo enter; demo clock -e hhmm 0941; demo notifications -e visible false; demo battery -e level 100 -e plugged false
+          demo network -e wifi show -e level 4 -e fully true; demo network -e mobile hide
+          mkdir -p out; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump badging ready.apk > out/apk-facts.txt || true
+          SCHOOL_TODAY=$(cat phones/today.txt) SHARD=${{ matrix.shard }} OUT=out KEEP=out/kept.json node phones/drive.mjs
+      - if: always()
+        run: echo "SLUG=$(echo '${{ matrix.shard }}' | cut -c1)" >> "$GITHUB_ENV"; adb logcat -d -t 400 '*:E' > out/logcat.txt || true; cp phones/today.txt out/ || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.phone.name }}-${{ env.SLUG }}", path: out, retention-days: 3 }
+
+  ios:
+    needs: [ios-app, android]
+    if: always() && needs.ios-app.result == 'success'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        phone:
+          - { name: iphone-6.3, types: '17-Pro 16-Pro 18-Pro' }
+          - { name: iphone-6.9, types: '17-Pro-Max 16-Pro-Max 18-Pro-Max' }
+        shard: ['1/1']
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "SLUG=$(echo '${{ matrix.shard }}' | cut -c1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/cache/restore@v5
+        with: { path: phones/app.tgz, key: "ios-3-${{ hashFiles('package-lock.json', 'app.json', 'assets/images/*') }}", fail-on-cache-miss: true }
+      - uses: actions/download-artifact@v8
+        with: { name: "android-${{ env.SLUG }}", path: kept }
+      - name: Simulator
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          for t in ${{ matrix.phone.types }}; do ID=$(xcrun simctl create small "com.apple.CoreSimulator.SimDeviceType.iPhone-$t" 2>/dev/null) && break; done
+          echo "$t $ID"; test -n "$ID"
+          xcrun simctl boot "$ID" &
+      - run: npm ci
+      - name: Put today's code into the app
+        run: |
+          node phones/patch.mjs
+          tar -xzf phones/app.tgz
+          mkdir -p b
+          npx expo export:embed --platform ios --dev false --minify false --entry-file phones/entry.js --bundle-output b/plain.js --assets-dest b/res
+          node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -w -out ControlPad.app/main.jsbundle b/plain.js
+          /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' ControlPad.app/Info.plist || /usr/libexec/PlistBuddy -c 'Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true' ControlPad.app/Info.plist
+      - name: Look at every screen
+        run: |
+          xcrun simctl bootstatus booted
+          xcrun simctl ui booted content_size large
+          xcrun simctl status_bar booted override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName '' --batteryState discharging --batteryLevel 100
+          mkdir -p out; plutil -p ControlPad.app/Info.plist > out/info-plist.txt; cat ControlPad.app/PrivacyInfo.xcprivacy > out/privacy-info.txt || true; find ControlPad.app -name '*.xcprivacy' > out/privacy-files.txt
+          xcrun simctl install booted ControlPad.app
+          SCHOOL_TODAY=$(cat kept/today.txt) PLATFORM=ios SHARD=${{ matrix.shard }} OUT=out REPLAY=kept/kept.json node phones/drive.mjs
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.phone.name }}-${{ env.SLUG }}", path: out, retention-days: 3 }
+
+  # The pictures of the made-up school go on this same scratch branch. A push with this token starts no new run.
+  pictures:
+    needs: [android, ios]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: duet/store-pictures-try }
+      - uses: actions/download-artifact@v8
+        with: { path: all }
+      - name: Push them
+        run: |
+          rm -rf pictures && mkdir pictures && cp -r all/. pictures/ && rm -f pictures/*/kept.json
+          git add -f pictures
+          git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -qm "Scratch pictures of run ${{ github.run_id }}"
+          git push -q origin HEAD:refs/heads/duet/store-pictures-try
