@@ -8,6 +8,7 @@ import { ErrorState } from './ErrorState';
 import { Grid } from './Grid';
 import { ResultPicker } from './ResultPicker';
 import { Stepper } from './Stepper';
+import { TextLink } from './TextLink';
 import { Tile } from './Tile';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -146,4 +147,9 @@ test('a title grows with the phone text size by as many points as the text does'
   };
   expect(await size(1)).toBe(42);
   expect(await size(3)).toBeCloseTo(42 + 16 * 2);
+});
+
+test('a short word to tap is still wide enough for a finger', async () => {
+  await render(<TextLink label="More" onPress={jest.fn()} />);
+  expect(StyleSheet.flatten(screen.getByRole('button', { name: 'More' }).props.style).minWidth).toBeGreaterThanOrEqual(48);
 });

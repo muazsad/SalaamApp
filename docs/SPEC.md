@@ -433,7 +433,7 @@ Green, yellow and red are only ever used for results.
 - **Spacing:** 4, 8, 12, 20, 32.
 - **Shapes:** round beads, and buttons with round ends. Main buttons are filled. Other buttons have a line around them, and turn filled when they are the chosen one of a set. A text field is a line to write on. The one box is a question that asks before something is lost.
 - **Icons** are our own, drawn with the same round line as the thread. The account is a word, not an icon.
-- **The app icon** is three beads on a thread, one of them filled.
+- **The app icon** is a string of three beads in white on `thread`, two filled and the next one hollow, like a lesson that goes on tomorrow. The opening screen shows the same string in `thread` on white. `assets/images/icon.svg` is the drawing.
 - No gradients, glows, emoji or decorative Arabic text.
 - Touch targets are at least 48 points. The three result buttons are circles of at least 72 points. The plus button for mistakes is wider, because it is tapped while listening.
 - A word always goes with a colour, so nothing depends on seeing colour.
