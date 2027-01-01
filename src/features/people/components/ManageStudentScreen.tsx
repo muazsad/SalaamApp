@@ -16,11 +16,12 @@ import { fullDate } from '@/features/children/days';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { newId } from '@/lib/newId';
 import { clockText } from '@/lib/times';
+import { useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { addStudent, changeStudent, deleteStudent, setLeft } from '../api';
-import { changesIn, hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
-import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
+import { hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
+import { useRefreshEveryone, useRemove, useSave } from '../hooks';
 import type { Everyone, ManagedStudent, StudentRow } from '../types';
 import { messagesText, notSaved, scheduleText } from '../wording';
 import { Choices } from './Choices';
@@ -131,14 +132,16 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
   const save = useSave(changeStudent);
   const left = useSave(setLeft);
   const remove = useRemove(deleteStudent);
-  const form = useDraft((): StudentRow => asSaved(student));
+  const form = useDraft((): StudentRow => asSaved(student), { tidy: (typed) => ({ ...typed, full_name: tidyName(typed.full_name) }) });
   const [seen, setSeen] = useState(student);
   if (seen.full_name !== student.full_name || seen.class_id !== student.class_id || seen.schedule_id !== student.schedule_id) {
     setSeen(student);
     form.follow(asSaved(student));
   }
+  // Nothing is left to save when an answer got lost after all: the student loads again, and is what was typed.
+  const { edited } = form;
   const guard = useLeaveGuard({
-    edited: form.edited,
+    edited,
     saving: save.isPending || left.isPending || remove.isPending,
     message: `What you changed for ${student.full_name} will be lost.`,
     onLeave: () => {},
@@ -150,13 +153,13 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
       <Card>
         <StudentFields {...form} everyone={everyone} />
         <SaveArea
-          label={form.edited ? 'Save' : 'Saved'}
+          label={edited ? 'Save' : 'Saved'}
           lacks={missing(form.draft)}
-          edited={form.edited}
+          edited={edited}
           saving={save.isPending}
-          problem={save.error && notSaved(save.error)}
+          problem={edited && save.error ? notSaved(save.error) : null}
           onSave={() => {
-            const changes = changesIn(form.opened, { ...form.draft, full_name: tidyName(form.draft.full_name) });
+            const { changes } = form.send();
             save.mutate([student.id, changes], { onSuccess: () => form.saved(changes) });
           }}
         />

@@ -1,5 +1,6 @@
 // The rules of attendance, from sections 1 (A2), 4 and 17 of docs/SPEC.md.
 
+import { mayBeElse, type Tried } from '@/lib/changes';
 import { clockText } from '@/lib/times';
 
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
@@ -25,11 +26,14 @@ const before = (row: RollRow) => row.status ?? (startsEmpty(row) ? null : 'prese
 /** Everyone who is expected starts as Present. */
 export const shownStatus = (row: RollRow, marks: Marks): AttendanceStatus | null => marks[row.id] ?? before(row);
 
-/** What a tap on a student changes the status to. After the last it starts again. */
-export function statusAfter(row: RollRow, marks: Marks): AttendanceStatus | null {
+/**
+ * What a tap on a student changes the status to. After the last it starts again. A mark that a failed try sent may
+ * be saved, and cannot be taken back to nothing any more.
+ */
+export function statusAfter(row: RollRow, marks: Marks, tried: Tried<Marks> = []): AttendanceStatus | null {
   const status = shownStatus(row, marks);
   if (status === null) return ORDER[0];
-  return ORDER[ORDER.indexOf(status) + 1] ?? (startsEmpty(row) ? null : ORDER[0]);
+  return ORDER[ORDER.indexOf(status) + 1] ?? (startsEmpty(row) && !tried.some((sent) => row.id in sent) ? null : ORDER[0]);
 }
 
 /**
@@ -56,8 +60,8 @@ export const howToMark = (roll: readonly RollRow[]): string =>
     : 'Tap a student to change what is saved.';
 
 /** Whether something would be lost by leaving. A list nobody tapped can simply be opened again. */
-export const isMarked = (roll: readonly RollRow[], marks: Marks): boolean =>
-  roll.some((row) => shownStatus(row, marks) !== before(row));
+export const isMarked = (roll: readonly RollRow[], marks: Marks, tried: Tried<Marks> = []): boolean =>
+  roll.some((row) => shownStatus(row, marks) !== before(row) || mayBeElse(tried, row.id, shownStatus(row, marks)));
 
 export type AttendanceToSave = {
   /** Still as they started. Saved only where nothing is recorded yet. */
@@ -70,17 +74,24 @@ export type AttendanceToSave = {
  * What Save sends. A student the teacher did not touch is kept apart, and one who already has the
  * same status is left out. Somebody else may have marked that student absent since the list was
  * loaded, and an untouched "Present" must never undo that: parents would be told it was a mistake.
+ *
+ * `tried` is what earlier tries marked without an answer. An absence that was sent and then taken back is sent as
+ * Present, because it may have arrived.
  */
-export function attendanceToSave(roll: readonly RollRow[], marks: Marks): AttendanceToSave {
+export function attendanceToSave(roll: readonly RollRow[], marks: Marks, tried: Tried<Marks> = []): AttendanceToSave {
   const toSave: AttendanceToSave = { assumedPresent: [], marked: [] };
   for (const row of roll) {
     const status = shownStatus(row, marks);
     if (status === null) continue;
-    if (row.status === null && status === 'present' && !startsEmpty(row)) toSave.assumedPresent.push(row.id);
+    if (mayBeElse(tried, row.id, status)) toSave.marked.push({ id: row.id, status });
+    else if (row.status === null && status === 'present' && !startsEmpty(row)) toSave.assumedPresent.push(row.id);
     else if (status !== row.status) toSave.marked.push({ id: row.id, status });
   }
   return toSave;
 }
+
+/** What a try marked, for `tried`. */
+export const marksIn = ({ marked }: AttendanceToSave): Marks => Object.fromEntries(marked.map(({ id, status }) => [id, status]));
 
 const isHere = (status: AttendanceStatus) => status === 'present' || status === 'late';
 

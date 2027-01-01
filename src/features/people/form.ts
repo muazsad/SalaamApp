@@ -1,11 +1,11 @@
 // The rules of the Manage forms: what may be saved, and what a change comes down to.
 
 import { emailInput } from '@/features/auth/rules';
+import { changesIn, type Links, linksIn } from '@/lib/changes';
 import { type Day, daysBetween } from '@/lib/dates';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
-import type { Links } from './api';
-import type { Details, ManagedClass, ManagedStudent, Person, ScheduleRow, SchoolBreak, Settings, Staff } from './types';
+import type { BreakRow, Details, ManagedClass, ManagedStudent, Person, ScheduleRow, SchoolBreak, Settings, Staff } from './types';
 
 export const MAX_NAME = 100;
 
@@ -32,6 +32,20 @@ export const startDetails = (person?: Details): DetailsDraft => ({
   name: person?.full_name ?? '',
   email: person?.email ?? '',
   phone: person?.phone ? phoneText(person.phone) : '',
+});
+
+/** As it is saved. What cannot be right stays as it was typed. */
+export const tidyDetails = ({ name, email, phone }: DetailsDraft): DetailsDraft => ({
+  name: tidyName(name),
+  email: emailInput.safeParse(email).data ?? email.trim(),
+  phone: readPhone(phone) ?? phone.trim(),
+});
+
+/** Only the details whose boxes were changed. */
+export const changedDetails = ({ full_name, email, phone }: Details, changes: Partial<DetailsDraft>): Partial<Details> => ({
+  ...('name' in changes && { full_name }),
+  ...('email' in changes && { email }),
+  ...('phone' in changes && { phone }),
 });
 
 export type DetailsProblems = { name?: string; email?: string; phone?: string };
@@ -64,29 +78,6 @@ export function readDetails(draft: DetailsDraft, needs: Needs): { details: Detai
 export const toggled = (chosen: readonly string[], id: string): string[] =>
   chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id];
 
-/** What to add and what to take away to get from one set to the other. */
-export const linksToSave = (before: readonly string[], after: readonly string[]): Links => ({
-  add: after.filter((id) => !before.includes(id)),
-  remove: before.filter((id) => !after.includes(id)),
-});
-
-/** The same after earlier tries that failed, as with `changesSince`. */
-export const linksSince = (before: readonly (readonly string[])[], after: readonly string[]): Links => ({
-  add: after.filter((id) => before.some((one) => !one.includes(id))),
-  remove: [...new Set(before.flat())].filter((id) => !after.includes(id)),
-});
-
-const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((one) => b.includes(one));
-
-/** Only what differs from how a form was opened. The order in which things were chosen does not count. */
-export const changesIn = <Draft extends object>(opened: Draft, draft: Draft): Partial<Draft> => {
-  const keys = (Object.keys(draft) as (keyof Draft)[]).filter((key) => {
-    const [before, after] = [opened[key], draft[key]];
-    return Array.isArray(before) && Array.isArray(after) ? !sameSet(before.map(String), after.map(String)) : before !== after;
-  });
-  return Object.fromEntries(keys.map((key) => [key, draft[key]])) as Partial<Draft>;
-};
-
 /**
  * What a save has to send when earlier tries of it failed: any of them may have arrived with only its answer
  * lost. So whatever one of them had different is sent too, and the rest may have been changed by someone else.
@@ -94,7 +85,8 @@ export const changesIn = <Draft extends object>(opened: Draft, draft: Draft): Pa
 export const changesSince = <Row extends object>(before: readonly Row[], row: Row): Partial<Row> =>
   Object.assign({}, ...before.map((one) => changesIn(one, row)));
 
-export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean => Object.keys(changesIn(opened, draft)).length > 0;
+/** The same for what was added to a list, and taken away from it. */
+export const linksSince = ([opened, ...tried]: readonly (readonly string[])[], after: readonly string[]): Links => linksIn(opened, after, tried);
 
 /** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */
 export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>
@@ -125,6 +117,13 @@ export type BreakDraft = { name: string; starts_on: Day | null; ends_on: Day | n
 /** A new first day after the last one moves the last one along. So a break of one day takes one choice. */
 export const startingOn = ({ ends_on }: BreakDraft, starts_on: Day): Partial<BreakDraft> =>
   ends_on === null || ends_on < starts_on ? { starts_on, ends_on: starts_on } : { starts_on };
+
+/** What is sent of a break. Save waits for both days, so there is nothing to send about one that is not chosen. */
+export const daysChosen = ({ starts_on, ends_on, ...rest }: Partial<BreakDraft>): Partial<BreakRow> => ({
+  ...rest,
+  ...(starts_on && { starts_on }),
+  ...(ends_on && { ends_on }),
+});
 
 export const MOST_BREAK_DAYS = 366; // a wrong year would silence every warning, so the database refuses more
 

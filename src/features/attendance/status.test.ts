@@ -1,4 +1,4 @@
-import { attendanceToSave, byComing, hereText, howToMark, isMarked, type Marks, type RollRow, shownStatus, statusAfter } from './status';
+import { attendanceToSave, byComing, hereText, howToMark, isMarked, type Marks, marksIn, type RollRow, shownStatus, statusAfter } from './status';
 
 const row = (id: string, status: RollRow['status'] = null, comes: RollRow['comes'] = 'now', starts_at = '08:00:00'): RollRow => ({ id, full_name: id, status, comes, starts_at });
 
@@ -23,6 +23,11 @@ describe('a student who is not expected yet, or not today', () => {
     expect(tapped(roll[1], 6)).toEqual(['present', 'late', 'absent', 'excused', null, 'present']);
     expect(isMarked(roll, { b: 'present' })).toBe(true);
     expect(isMarked(roll, { b: null })).toBe(false);
+  });
+
+  test('stays marked after a try that may have arrived', () => {
+    expect(statusAfter(roll[1], { b: 'excused' })).toBeNull();
+    expect(statusAfter(roll[1], { b: 'excused' }, [{ b: 'present' }])).toBe('present');
   });
 
   test('is not saved as present, unless a teacher says so', () => {
@@ -76,6 +81,19 @@ test('a full round of taps is the same as none', () => {
   expect(isMarked(roll, marks)).toBe(false);
   expect(attendanceToSave(roll, marks)).toEqual({ assumedPresent: ['b'], marked: [] });
   expect(isMarked(roll, { a: 'present' })).toBe(true);
+});
+
+test('an absence that may have arrived is taken back out loud', () => {
+  const roll = [row('a'), row('b', 'present'), row('c')];
+  const tried = [marksIn(attendanceToSave(roll, { a: 'absent', b: 'absent' }))];
+  const back = { a: 'present', b: 'present' } as const;
+  expect(attendanceToSave(roll, back, tried)).toEqual({
+    assumedPresent: ['c'],
+    marked: [{ id: 'a', status: 'present' }, { id: 'b', status: 'present' }],
+  });
+  expect(isMarked(roll, back, tried)).toBe(true);
+  // Once the list has loaded again and shows it, nothing is left to send.
+  expect(attendanceToSave([row('a', 'absent')], { a: 'absent' }, tried)).toEqual({ assumedPresent: [], marked: [] });
 });
 
 test('late students are here, absent and excused ones are not', () => {
