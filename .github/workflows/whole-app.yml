@@ -21,9 +21,12 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install Maestro
+        env:
+          VERSION: 2.14.0
+          SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
         run: |
-          curl -fsSL https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
-          sha256sum "$RUNNER_TEMP/maestro.zip"
+          curl -fsSL --retry 3 "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$VERSION/maestro.zip" -o "$RUNNER_TEMP/maestro.zip"
+          echo "$SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - run: npx supabase start --exclude studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime

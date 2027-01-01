@@ -111,6 +111,16 @@ npm run messages:test
 
 The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
 
+## Test the whole app
+
+```sh
+npm run app:test
+```
+
+Three flows press through the app like a person: a teacher records a sabaq, a parent reads it without the mistake count, and a teacher marks a student absent and then corrects it. They are in `.maestro`, and section 10 of the spec says what they cover. They need Chrome, the local database (`npx supabase start`) and [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli), which is free and needs Java 17 or later but no account. `.github/workflows/whole-app.yml` names the version that GitHub uses.
+
+The command builds the web version of the app and **starts the local database again**, so what you tried out there is gone. Every day is a school day in it. `npx supabase db reset` brings the usual made-up school back. Anything after `--` goes to Maestro: with `npm run app:test -- --test-output-dir out`, a flow that fails leaves a picture of the screen in `out`.
+
 ## Set up the production project
 
 This is for the school's own database, with real people in it. The test site (section 7 of the spec) is set up in another way: it holds made-up data only, and `send-messages` is never deployed or scheduled there.
