@@ -1,14 +1,14 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Header } from '@/components/Header';
 import { Screen } from '@/components/Screen';
 import { NameRow } from '@/features/recitations/components/StudentRow';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 import { sortBreaks } from '../form';
 import { useRefreshEveryone } from '../hooks';
@@ -44,10 +44,7 @@ function Breaks({ everyone, today }: ManageProps) {
       {sections.map(
         ({ title, breaks }) =>
           breaks.length > 0 && (
-            <View key={title} style={styles.section}>
-              <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-                {title}
-              </AppText>
+            <Section key={title} rows title={title}>
               {breaks.map((one) => (
                 <NameRow
                   key={one.id}
@@ -56,11 +53,9 @@ function Breaks({ everyone, today }: ManageProps) {
                   onPress={() => router.push({ pathname: '/staff/manage/breaks/[breakId]', params: { breakId: one.id } })}
                 />
               ))}
-            </View>
+            </Section>
           ),
       )}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({ section: { gap: spacing.s } });

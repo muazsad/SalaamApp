@@ -283,21 +283,33 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "after_correction": boolean,"attempts": number,"body": string,"day": string,"id": number,"kind": Database["public"]['Enums']["message_kind"],"last_error": string | null,"profile_id": string,"send_after": string,"sent_at": string | null,"student_id": string,"title": string
+                    "after_correction": boolean,"announcement_id": string | null,"attempts": number,"body": string,"changed_at": string,"day": string | null,"id": number,"kind": Database["public"]['Enums']["message_kind"],"last_error": string | null,"profile_id": string,"report_id": string | null,"send_after": string,"sent_at": string | null,"student_id": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "after_correction"?: boolean,"attempts"?: number,"body": string,"day": string,"id"?: never,"kind": Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id": string,"send_after"?: string,"sent_at"?: string | null,"student_id": string,"title": string
+                    "after_correction"?: boolean,"announcement_id"?: string | null,"attempts"?: number,"body": string,"changed_at"?: string,"day"?: string | null,"id"?: never,"kind": Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id": string,"report_id"?: string | null,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string | null,"title": string
                   }
                   Update: {
-                    "after_correction"?: boolean,"attempts"?: number,"body"?: string,"day"?: string,"id"?: never,"kind"?: Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id"?: string,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string,"title"?: string
+                    "after_correction"?: boolean,"announcement_id"?: string | null,"attempts"?: number,"body"?: string,"changed_at"?: string,"day"?: string | null,"id"?: never,"kind"?: Database["public"]['Enums']["message_kind"],"last_error"?: string | null,"profile_id"?: string,"report_id"?: string | null,"send_after"?: string,"sent_at"?: string | null,"student_id"?: string | null,"title"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "messages_announcement_id_fkey"
+      columns: ["announcement_id"]
+isOneToOne: false
+      referencedRelation: "announcements"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "messages_profile_id_fkey"
       columns: ["profile_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_report_id_fkey"
+      columns: ["report_id"]
+isOneToOne: false
+      referencedRelation: "absence_reports"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "messages_student_id_fkey"
@@ -343,14 +355,14 @@ isOneToOne: false
                   ]
                 },"push_tickets": {
                   Row: {
-                    "created_at": string,"id": string,"message_id": number | null,"profile_id": string,"token": string
+                    "created_at": string,"id": string,"message_id": number | null,"phone_id": string,"profile_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id": string,"message_id"?: number | null,"profile_id": string,"token": string
+                    "created_at"?: string,"id": string,"message_id"?: number | null,"phone_id": string,"profile_id": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"message_id"?: number | null,"profile_id"?: string,"token"?: string
+                    "created_at"?: string,"id"?: string,"message_id"?: number | null,"phone_id"?: string,"profile_id"?: string
                   }
                   Relationships: [
                     {
@@ -369,14 +381,14 @@ isOneToOne: false
                   ]
                 },"push_tokens": {
                   Row: {
-                    "profile_id": string,"token": string,"updated_at": string
+                    "id": string,"profile_id": string,"token": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "profile_id": string,"token": string,"updated_at"?: string
+                    "id"?: string,"profile_id": string,"token": string,"updated_at"?: string
                   }
                   Update: {
-                    "profile_id"?: string,"token"?: string,"updated_at"?: string
+                    "id"?: string,"profile_id"?: string,"token"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -463,14 +475,14 @@ isOneToOne: false
                   ]
                 },"school_settings": {
                   Row: {
-                    "absence_alert_minutes": number,"daily_message_at": string,"id": boolean,"school_days": (number)[],"school_name": string,"starts_at": string,"study_days_per_year": number,"time_zone": string
+                    "absence_alert_minutes": number,"daily_message_at": string,"id": boolean,"keep_messages_days": number,"school_days": (number)[],"school_name": string,"starts_at": string,"study_days_per_year": number,"time_zone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name": string,"starts_at"?: string,"study_days_per_year"?: number,"time_zone": string
+                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"keep_messages_days"?: number,"school_days"?: (number)[],"school_name": string,"starts_at"?: string,"study_days_per_year"?: number,"time_zone": string
                   }
                   Update: {
-                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"school_days"?: (number)[],"school_name"?: string,"starts_at"?: string,"study_days_per_year"?: number,"time_zone"?: string
+                    "absence_alert_minutes"?: number,"daily_message_at"?: string,"id"?: boolean,"keep_messages_days"?: number,"school_days"?: (number)[],"school_name"?: string,"starts_at"?: string,"study_days_per_year"?: number,"time_zone"?: string
                   }
                   Relationships: [
                     
@@ -567,19 +579,28 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "claim_due_messages":
+            "announcements_to_send":
+{ Args: { "p_ids": (number)[] }; Returns: number[]
+                           },
+"check_session":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"claim_due_messages":
 { Args: { "p_limit"?: number }; Returns: {
               "after_correction": boolean,
+"announcement_id": string | null,
 "attempts": number,
 "body": string,
-"day": string,
+"changed_at": string,
+"day": string | null,
 "id": number,
 "kind": Database["public"]['Enums']["message_kind"],
 "last_error": string | null,
 "profile_id": string,
+"report_id": string | null,
 "send_after": string,
 "sent_at": string | null,
-"student_id": string,
+"student_id": string | null,
 "title": string
             }[]
                           SetofOptions: {
@@ -592,6 +613,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "class": string,"class_id": string,"no_attendance": number,"no_lesson": (string)[],"teachers": (string)[]
             }[]
+                           },
+"clean_up_is_late":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "decide_absence":
 { Args: { "p_from": Database["public"]['Enums']["report_status"],"p_id": string,"p_to": Database["public"]['Enums']["report_status"] }; Returns: undefined
@@ -628,6 +652,9 @@ isOneToOne: false
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
+"remove_push_token":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
 "report_absence":
 { Args: { "p_first_day": string,"p_id": string,"p_last_day": string,"p_reason": string,"p_student_id": string }; Returns: undefined
                            },
@@ -650,7 +677,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attendance_status": "present"|"late"|"absent"|"excused","message_kind": "daily_record"|"absence_review"|"absence"|"absence_correction","recitation_kind": "sabaq"|"sabaq_para"|"dhor"|"juz_test","recitation_result": "good"|"mistakes"|"fail","report_status": "waiting"|"excused"|"not_excused"
+            "attendance_status": "present"|"late"|"absent"|"excused","message_kind": "daily_record"|"absence_review"|"absence"|"absence_correction"|"absence_report"|"absence_decision"|"announcement","recitation_kind": "sabaq"|"sabaq_para"|"dhor"|"juz_test","recitation_result": "good"|"mistakes"|"fail","report_status": "waiting"|"excused"|"not_excused"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -766,7 +793,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attendance_status": ["present", "late", "absent", "excused"],"message_kind": ["daily_record", "absence_review", "absence", "absence_correction"],"recitation_kind": ["sabaq", "sabaq_para", "dhor", "juz_test"],"recitation_result": ["good", "mistakes", "fail"],"report_status": ["waiting", "excused", "not_excused"]
+            "attendance_status": ["present", "late", "absent", "excused"],"message_kind": ["daily_record", "absence_review", "absence", "absence_correction", "absence_report", "absence_decision", "announcement"],"recitation_kind": ["sabaq", "sabaq_para", "dhor", "juz_test"],"recitation_result": ["good", "mistakes", "fail"],"report_status": ["waiting", "excused", "not_excused"]
           }
         }
 } as const

@@ -10,9 +10,11 @@ test('parents and admins get messages, and a teacher who is neither does not', (
   expect([me({ isParent: true }), me({ staffName: 'A', isAdmin: true }), me({ staffName: 'A' })].map(getsMessages)).toEqual([true, true, false]);
 });
 
-test('a message opens its own child and day, or the list with attendance', () => {
+test('a message opens its own child and day, the list with attendance, the summary with the reports, or the daily record under a new announcement', () => {
   expect(placeFor({ open: 'day', message: 7, child: YUSUF, day: '2027-01-06' })).toEqual({ pathname: '/parent/record', params: { child: YUSUF, day: '2027-01-06', message: 7 } });
   expect(placeFor({ open: 'attendance', message: 7 })).toEqual({ pathname: '/staff/students', params: { message: 7 } });
+  expect(placeFor({ open: 'reports', message: 7 })).toEqual({ pathname: '/staff/summary', params: { message: 7 } });
+  expect(placeFor({ open: 'announcements', message: 7 })).toEqual({ pathname: '/parent/record', params: { message: 7 } });
 });
 
 test.each([[undefined], ['/staff/manage'], [{}], [{ url: 'https://example.com' }], [{ open: 'day', message: 7, child: '../staff', day: '2027-01-06' }], [{ open: 'day', message: 7, child: YUSUF, day: '2027-02-30' }]])(

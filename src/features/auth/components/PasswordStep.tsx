@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { TextLink } from '@/components/TextLink';
 
 import { useSignInWithPassword } from '../hooks';
@@ -26,7 +26,7 @@ export function PasswordStep({ onUseCode }: { onUseCode: () => void }) {
 
   return (
     <View>
-      <Card>
+      <Section>
         <EmailField value={text} onChangeText={setText} problem={emailProblem} />
         <Field
           label="Password"
@@ -44,8 +44,8 @@ export function PasswordStep({ onUseCode }: { onUseCode: () => void }) {
           disabled={signIn.isPending || password === ''}
           onPress={submit}
         />
-      </Card>
-      <TextLink label="Use a code instead" onPress={onUseCode} />
+      </Section>
+      <TextLink middle label="Use a code instead" onPress={onUseCode} />
     </View>
   );
 }

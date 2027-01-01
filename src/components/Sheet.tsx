@@ -1,17 +1,20 @@
 import { createContext, type PropsWithChildren, type ReactNode, use, useLayoutEffect } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
+import { useOneScroll } from '@/components/useStacked';
 import { testSite } from '@/features/test-site';
 import { colors, spacing, touch } from '@/theme';
 
 type Props = PropsWithChildren<{
   title: string;
   onClose: () => void;
+  /** Once the sheet is there, such as to start typing. */
   onShow?: () => void;
-  /** Stays in view under the scrolling part, such as a Done button. */
+  /** Stays in view under the scrolling part, such as a Done button. With large text it comes after it. */
   footer?: ReactNode;
 }>;
 
@@ -21,34 +24,51 @@ type Props = PropsWithChildren<{
  */
 export const SheetWatcher = createContext<(isOpen: boolean) => void>(() => {});
 
+/** Android opens no keyboard for a sheet that has only just come, and says nothing about it. */
+const ANDROID_WAIT = 250;
+
 /** A page that slides over the screen for one question, and gives the screen back unchanged. */
 export function Sheet({ title, onClose, onShow, footer, children }: Props) {
+  const oneScroll = useOneScroll(); // then only the way out stays at the top
   const tell = use(SheetWatcher);
   useLayoutEffect(() => {
     tell(true);
     return () => tell(false);
   }, [tell]);
+  const heading = (
+    <AppText variant="name" accessibilityRole="header" style={!oneScroll && styles.middle}>
+      {title}
+    </AppText>
+  );
   return (
-    <Modal animationType="slide" onRequestClose={onClose} onShow={onShow}>
+    <Modal animationType="slide" onRequestClose={onClose} onShow={() => void (Platform.OS === 'android' ? onShow && setTimeout(onShow, ANDROID_WAIT) : onShow?.())}>
       {testSite && <testSite.Banner />}
       <SafeAreaProvider>
         <SafeAreaView style={styles.screen}>
           <View style={styles.header}>
-            <AppText variant="heading" weight="semibold" accessibilityRole="header" style={styles.title}>
-              {title}
-            </AppText>
+            <View style={styles.side} />
+            {oneScroll ? <View style={styles.middle} /> : heading}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close"
               onPress={onClose}
-              style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-              <Icon name="close" color={colors.pen} />
+              style={({ pressed }) => [styles.side, styles.close, pressed && styles.pressed]}>
+              <Icon name="close" color={colors.thread} />
             </Pressable>
           </View>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            {children}
-          </ScrollView>
-          {footer !== undefined && <View style={styles.footer}>{footer}</View>}
+          <AboveKeyboard>
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={[styles.content, oneScroll && styles.underClose]}
+              automaticallyAdjustKeyboardInsets
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag">
+              {oneScroll && heading}
+              {children}
+              {oneScroll && footer}
+            </ScrollView>
+            {footer !== undefined && !oneScroll && <View style={styles.footer}>{footer}</View>}
+          </AboveKeyboard>
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
@@ -57,11 +77,13 @@ export function Sheet({ title, onClose, onShow, footer, children }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.l, gap: spacing.s },
-  title: { flex: 1 },
-  close: { minWidth: touch.target + spacing.l, minHeight: touch.target, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  middle: { flex: 1, textAlign: 'center' },
+  side: { minWidth: touch.target + spacing.m },
+  close: { minHeight: touch.target + spacing.s, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
   content: { padding: spacing.l, gap: spacing.l },
-  footer: { padding: spacing.l, borderTopWidth: 1, borderColor: colors.rule, backgroundColor: colors.card },
+  underClose: { paddingTop: 0 },
+  footer: { padding: spacing.l, borderTopWidth: 1, borderColor: colors.wash },
   pressed: { opacity: 0.7 },
 });

@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
@@ -34,14 +35,16 @@ function Courses({ everyone, today }: ManageProps) {
       <AppText color={colors.quiet}>What the students take at the online school. Teachers enter a grade for each, one student at a time.</AppText>
       <Button label="Add a school class" onPress={() => router.push('/staff/manage/school-classes/new')} />
       {everyone.courses.length === 0 && <EmptyState title="There are no school classes yet." message="Start with one, such as Math." />}
-      {everyone.courses.map((course) => (
-        <NameRow
-          key={course.id}
-          name={course.name}
-          line={courseText(course, everyone, today)}
-          onPress={() => router.push({ pathname: '/staff/manage/school-classes/[courseId]', params: { courseId: course.id } })}
-        />
-      ))}
+      <View>
+        {everyone.courses.map((course) => (
+          <NameRow
+            key={course.id}
+            name={course.name}
+            line={courseText(course, everyone, today)}
+            onPress={() => router.push({ pathname: '/staff/manage/school-classes/[courseId]', params: { courseId: course.id } })}
+          />
+        ))}
+      </View>
     </Screen>
   );
 }

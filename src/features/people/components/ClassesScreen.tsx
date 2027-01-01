@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { View } from 'react-native';
 
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
@@ -30,14 +31,16 @@ function Classes({ everyone, today }: ManageProps) {
       <LoadProblem />
       <Button label="Add a class" onPress={() => router.push('/staff/manage/classes/new')} />
       {everyone.classes.length === 0 && <EmptyState title="There are no classes yet." />}
-      {everyone.classes.map(({ id, name }) => (
-        <NameRow
-          key={id}
-          name={name}
-          line={classText(id, everyone, today)}
-          onPress={() => router.push({ pathname: '/staff/manage/classes/[classId]', params: { classId: id } })}
-        />
-      ))}
+      <View>
+        {everyone.classes.map(({ id, name }) => (
+          <NameRow
+            key={id}
+            name={name}
+            line={classText(id, everyone, today)}
+            onPress={() => router.push({ pathname: '/staff/manage/classes/[classId]', params: { classId: id } })}
+          />
+        ))}
+      </View>
     </Screen>
   );
 }

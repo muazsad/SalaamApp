@@ -1,7 +1,9 @@
 // Who can open what, in the real routes, with the server made up.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { DefaultTheme } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import NotFound from '@/app/+not-found';
 import Account from '@/app/account';
@@ -28,6 +30,7 @@ import * as students from '@/features/students/api';
 import * as summary from '@/features/summary/api';
 
 import { Refused } from '@/lib/supabase';
+import { colors } from '@/theme';
 
 import * as api from './api';
 import { AppStack } from './components/AppStack';
@@ -157,6 +160,23 @@ test.each([
   await lands('/sign-in');
 });
 
+test('a screen that is opening is white, not the gray of the router', async () => {
+  await open('/parent/record', PARENT);
+  await lands('/parent/record');
+  await fireEvent.press(await screen.findByRole('tab', { name: 'Progress' }));
+  await lands('/parent/progress');
+  const backgrounds: unknown[] = [];
+  type Drawn = { props: { style?: ViewStyle }; children: Drawn[] | null } | string;
+  const look = (drawn: Drawn) => {
+    if (typeof drawn === 'string') return;
+    backgrounds.push(StyleSheet.flatten(drawn.props.style)?.backgroundColor);
+    drawn.children?.forEach(look);
+  };
+  look(screen.toJSON() as unknown as Drawn);
+  expect(backgrounds).toContain(colors.paper);
+  expect(backgrounds).not.toContain(DefaultTheme.colors.background);
+});
+
 test('someone with no view can still delete their own account', async () => {
   await open('/', NEITHER);
   await press('Delete my account');
@@ -237,6 +257,40 @@ test('signing out forgets everything the person loaded', async () => {
   expect(client.getQueryData(['students'])).toBeUndefined();
   expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data))).not.toContain('Kareem');
   expect(lastView.read()).toBeNull();
+});
+
+describe('while signing out', () => {
+  let finish: () => void;
+  beforeEach(() => {
+    server.signOut.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  });
+
+  test.each([
+    ['the account screen', '/account', PARENT],
+    ['the screen of a login with no view', '/', NEITHER],
+    ['the screen of an account that did not load', '/', 'not loaded'],
+  ] as const)('%s says so, and a second press does nothing', async (_screen, address, me) => {
+    if (me === 'not loaded') {
+      server.getUserId.mockResolvedValue('user-1');
+      server.getMe.mockRejectedValue(new Error('no connection'));
+      await renderRouter(ROUTES, { initialUrl: address });
+    } else {
+      await open(address, me);
+    }
+    const button = await screen.findByRole('button', { name: 'Sign out' });
+    // Two presses so quick that the button could not change in between.
+    await act(async () => {
+      button.props.onClick?.({ stopPropagation: () => {} });
+      button.props.onClick?.({ stopPropagation: () => {} });
+    });
+    const busy = await screen.findByRole('button', { name: 'Signing out' });
+    expect(busy).toBeDisabled();
+    await fireEvent.press(busy);
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(server.signOut).toHaveBeenCalledTimes(1);
+    await act(async () => (tellApp(null), finish()));
+    await lands('/sign-in');
+  });
 });
 
 test('a bad connection offers to try again, and does not ask to sign in', async () => {

@@ -1,6 +1,8 @@
-import { IBMPlexSans_400Regular } from '@expo-google-fonts/ibm-plex-sans/400Regular';
-import { IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans/500Medium';
-import { IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans/600SemiBold';
+import { MarkaziText_600SemiBold } from '@expo-google-fonts/markazi-text/600SemiBold';
+import { MarkaziText_700Bold } from '@expo-google-fonts/markazi-text/700Bold';
+import { ReadexPro_400Regular } from '@expo-google-fonts/readex-pro/400Regular';
+import { ReadexPro_500Medium } from '@expo-google-fonts/readex-pro/500Medium';
+import { ReadexPro_600SemiBold } from '@expo-google-fonts/readex-pro/600SemiBold';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import type { ErrorBoundaryProps } from 'expo-router';
@@ -18,11 +20,13 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
-    IBMPlexSans_600SemiBold,
+    MarkaziText_600SemiBold,
+    MarkaziText_700Bold,
+    ReadexPro_400Regular,
+    ReadexPro_500Medium,
+    ReadexPro_600SemiBold,
   });
-  // If the font cannot load, the app still opens, in the phone's own font.
+  // If a font cannot load, the app still opens, in the phone's own font.
   const ready = loaded || error !== null;
 
   useEffect(() => {

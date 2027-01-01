@@ -1,5 +1,5 @@
 // A parent reads what the school wrote, in the real routes, with the server made up.
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import '../../../jest.app';
 
 import * as absences from '@/features/absences/api';
@@ -65,6 +65,16 @@ test('a parent reads the new ones one after the other, and finds them all again'
   expect(screen.queryByText('From the school')).toBeNull();
   await tap('Announcements');
   for (const text of ['The library on Thursday', 'Picture day', 'Use the side entrance', 'Monday 1 December 2025']) await sees(text);
+});
+
+test('a new one shows within a minute, without leaving the page', async () => {
+  const later = all;
+  all = [];
+  await open();
+  await find('Report an absence');
+  all = later;
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+  await sees('The library on Thursday');
 });
 
 test('without a connection it stays, and says so', async () => {

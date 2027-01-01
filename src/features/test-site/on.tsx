@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Header } from '@/components/Header';
+import { Section } from '@/components/Section';
 import { useSignInWithPassword } from '@/features/auth/hooks';
 import { notSignedIn } from '@/features/auth/wording';
 import { colors, spacing } from '@/theme';
@@ -15,7 +16,7 @@ import { LOGINS, PASSWORD } from './logins';
 function Banner() {
   return (
     <View style={styles.banner}>
-      <AppText variant="label" weight="medium" color={colors.card} style={styles.centered}>
+      <AppText variant="label" weight="medium" color={colors.paper} style={styles.centered}>
         Test site: made-up data, do not enter real names
       </AppText>
     </View>
@@ -27,10 +28,7 @@ function TryAs() {
   return (
     <>
       <View style={styles.top}>
-        <AppText variant="title" weight="semibold" accessibilityRole="header">
-          Try ControlPad
-        </AppText>
-        <AppText color={colors.quiet}>Look around and change anything you like. Everyone shares this made-up school, and it starts again every night.</AppText>
+        <Header title="Try ControlPad" line="Look around and change anything you like. Everyone shares this made-up school, and it starts again every night." />
       </View>
       {signIn.error && (
         <AppText accessibilityRole="alert" weight="medium">
@@ -47,9 +45,9 @@ function TryAs() {
 }
 
 const SharedLogin = () => (
-  <Card title="Delete account">
+  <Section title="Delete account">
     <AppText>In the real app, people can delete their account here. On the test site everyone shares this login, so it stays.</AppText>
-  </Card>
+  </Section>
 );
 
 const MadeUpOnly = () => (
@@ -61,7 +59,7 @@ const MadeUpOnly = () => (
 const styles = StyleSheet.create({
   banner: { backgroundColor: colors.ink, paddingHorizontal: spacing.l, paddingVertical: spacing.xs },
   centered: { textAlign: 'center' },
-  top: { gap: spacing.xs, paddingTop: spacing.xl },
+  top: { paddingTop: spacing.xl },
   buttons: { gap: spacing.m },
 });
 

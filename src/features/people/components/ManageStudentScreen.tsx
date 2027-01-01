@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
 import { FormPart } from '@/components/FormPart';
@@ -49,7 +50,7 @@ function NewStudent({ everyone }: { everyone: Everyone }) {
   return (
     <Screen>
       <Header title="Add a student" before={<BackButton to={LIST} />} />
-      <Card>
+      <Section>
         <StudentFields {...form} everyone={everyone} />
         <SaveArea
           label="Add the student"
@@ -66,7 +67,7 @@ function NewStudent({ everyone }: { everyone: Everyone }) {
             })
           }
         />
-      </Card>
+      </Section>
       {guard.question}
     </Screen>
   );
@@ -150,7 +151,7 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title={student.full_name} before={<BackButton to={LIST} />} />
       <LoadProblem />
-      <Card>
+      <Section>
         <StudentFields {...form} everyone={everyone} />
         <SaveArea
           label={edited ? 'Save' : 'Saved'}
@@ -163,9 +164,9 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
             save.mutate([student.id, changes], { onSuccess: () => form.saved(changes) });
           }}
         />
-      </Card>
+      </Section>
       <Parents student={student} people={everyone.people} />
-      <Card title="Leaving the school">
+      <Section title="Leaving the school">
         {hasLeft(student, today) ? (
           <>
             <AppText>{`Marked as left on ${fullDate(student.left_on ?? today, today)}. Teachers no longer see ${student.full_name} in the class.`}</AppText>
@@ -195,7 +196,7 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
             })
           }
         />
-      </Card>
+      </Section>
       {guard.question}
     </Screen>
   );
@@ -205,16 +206,18 @@ function Parents({ student, people }: { student: ManagedStudent; people: Everyon
   const router = useRouter();
   const parents = people.filter(({ child_ids }) => child_ids.includes(student.id));
   return (
-    <Card title="Parents">
+    <Section title="Parents">
       {parents.length === 0 && <AppText color={colors.quiet}>Nobody gets messages about this student yet.</AppText>}
-      {parents.map((parent) => (
-        <NameRow
-          key={parent.id}
-          name={parent.full_name}
-          line={messagesText(parent)}
-          onPress={() => router.push({ pathname: '/staff/manage/people/[personId]', params: { personId: parent.id } })}
-        />
-      ))}
+      <View>
+        {parents.map((parent) => (
+          <NameRow
+            key={parent.id}
+            name={parent.full_name}
+            line={messagesText(parent)}
+            onPress={() => router.push({ pathname: '/staff/manage/people/[personId]', params: { personId: parent.id } })}
+          />
+        ))}
+      </View>
       <Button
         kind="plain"
         label="Add a parent"
@@ -223,7 +226,7 @@ function Parents({ student, people }: { student: ManagedStudent; people: Everyon
       <AppText variant="label" color={colors.quiet}>
         To link someone who already has a login, open them under People.
       </AppText>
-    </Card>
+    </Section>
   );
 }
 

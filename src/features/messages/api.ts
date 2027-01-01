@@ -14,10 +14,11 @@ export async function savePhone(address: string): Promise<void> {
 
 const MOST_MS = 3000; // nobody should wait long to sign out
 
+/** Only if it is still this person's. With a function, because the address of a request ends up in the server's log. */
 export async function deletePhone(address: string): Promise<void> {
   const tooLong = new AbortController(); // AbortSignal.timeout is not on every phone
   const timer = setTimeout(() => tooLong.abort(), MOST_MS);
-  const { error } = await supabase.from('push_tokens').delete().eq('token', address).abortSignal(tooLong.signal);
+  const { error } = await supabase.rpc('remove_push_token', { p_token: address }).abortSignal(tooLong.signal);
   clearTimeout(timer);
   if (error) throw error;
 }

@@ -1,0 +1,40 @@
+# A teacher signs in, records a sabaq, and sees that part marked as done and the next part open.
+url: http://localhost:8090
+name: 1-teacher-records-a-sabaq
+---
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      EMAIL: kareem@example.com
+- tapOn: Not now # this teacher is also a parent, so the app asks about messages first
+- assertVisible: Today's class
+- tapOn:
+    id: Yusuf Example, sabaq, not recorded, para, not recorded, .*
+
+# It starts after yesterday's sabaq. A tap on the last ayah is the whole portion.
+- assertVisible: From An-Nisa 98
+- tapOn:
+    id: An-Nisa 100, .*
+- assertVisible: An-Nisa 98 to 100
+- tapOn: Mistakes
+# Three mistakes are counted, which the parent must not see in the next flow.
+- tapOn: Details
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          id: Mistakes \(parents never see this\), one more
+- assertVisible: "Details: 3 counted"
+- tapOn: Save
+
+# The form goes on to the para by itself, with a tick on the sabaq.
+- assertVisible: "Saved: Yusuf Example, Sabaq"
+- assertVisible: First page
+- assertVisible:
+    id: Sabaq, recorded
+- assertVisible:
+    id: Para
+- tapOn:
+    id: Back to the class
+- assertVisible:
+    id: Yusuf Example, sabaq, mistakes, para, not recorded, .*

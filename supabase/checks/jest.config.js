@@ -11,6 +11,7 @@ process.env.LOCAL_SECRET_KEY = status.SECRET_KEY;
 module.exports = {
   preset: 'jest-expo',
   rootDir: '../..',
+  globalSetup: './supabase/checks/global-setup.js',
   testEnvironment: './supabase/checks/jest-environment.js',
   setupFiles: ['./jest.setup.js'],
   testMatch: ['<rootDir>/supabase/checks/*.live.ts'],

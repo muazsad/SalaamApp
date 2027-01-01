@@ -4,7 +4,7 @@ import { Share } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
@@ -75,7 +75,7 @@ function PersonPage({ person, everyone, today }: ManageProps & { person: Person 
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title={person.full_name} before={<BackButton to={LIST} />} />
       <LoadProblem />
-      <Card title="Contact">
+      <Section title="Contact">
         {open === 'details' ? (
           <DetailsForm person={person} people={everyone.people} {...form} />
         ) : (
@@ -88,15 +88,15 @@ function PersonPage({ person, everyone, today }: ManageProps & { person: Person 
             {changeButton('details', 'Change the name or contact')}
           </>
         )}
-      </Card>
-      <Card title="Teaching">
+      </Section>
+      <Section title="Teaching">
         {open === 'teaching' ? (
           <TeachingForm person={person} everyone={everyone} isMe={isMe} {...form} />
         ) : (
           <Teaching person={person} everyone={everyone} button={changeButton('teaching', person.staff ? 'Change the teaching' : 'Make this person a teacher')} />
         )}
-      </Card>
-      <Card title="Children">
+      </Section>
+      <Section title="Children">
         {open === 'children' ? (
           <ChildrenForm person={person} everyone={everyone} today={today} {...form} />
         ) : (
@@ -107,8 +107,8 @@ function PersonPage({ person, everyone, today }: ManageProps & { person: Person 
             {changeButton('children', person.child_ids.length > 0 ? 'Change the children' : 'Link children')}
           </>
         )}
-      </Card>
-      <Card title="Login">
+      </Section>
+      <Section title="Login">
         {isMe ? (
           <AppText>This is you. To delete your own account, open Account from the first screen.</AppText>
         ) : (
@@ -126,7 +126,7 @@ function PersonPage({ person, everyone, today }: ManageProps & { person: Person 
             }
           />
         )}
-      </Card>
+      </Section>
       {guard.question}
     </Screen>
   );
@@ -176,7 +176,7 @@ function DetailsForm({ person, people, onEdited, onSaving, onClose, onSaved }: F
         withPhone={person.staff === null || person.child_ids.length > 0 || person.phone !== null}
       />
       {person.email !== null && details !== null && details.email !== person.email && (
-        <AppText>From now on they sign in with the new email. A phone that is signed in with the old one is signed out within an hour.</AppText>
+        <AppText>From now on they sign in with the new email. A phone that is signed in with the old one is signed out.</AppText>
       )}
       <SaveArea
         label="Save the changes"

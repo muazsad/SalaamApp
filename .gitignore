@@ -9,6 +9,16 @@ dist/
 web-build/
 expo-env.d.ts
 
+# The drafts of the web pages, made by `npm run pages`
+/docs/paperwork/pages/
+
+# The website for the school's own database, made by `npm run real-site:build`
+/dist-real/
+
+# Pages with real names, and copies of the database. docs/pilot says how to make them, and when to delete them
+/records/
+/backup*.sql
+
 # Native
 .kotlin/
 *.orig.*

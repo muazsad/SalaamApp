@@ -1,10 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 
-import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
@@ -16,7 +14,6 @@ import { type SchoolProps, WithSchool } from '@/features/students/components/Wit
 import { useStudents } from '@/features/students/hooks';
 import { fromList, type List } from '@/features/students/lists';
 import type { ListedStudent } from '@/features/students/types';
-import { colors } from '@/theme';
 
 import { gradeOf, nextCourse } from '../form';
 import { useChangeGrade, useCourses } from '../hooks';
@@ -92,13 +89,8 @@ function Grades({ student, today, ...props }: Props & SchoolProps & { student: L
 
   return (
     <Screen>
-      <View>
-        <Header title={student.full_name} before={<BackButton to={studentPage(props)} />} />
-        {/* Always one line, so that the boxes stay where they are when something is saved. */}
-        <AppText variant="label" color={colors.quiet} accessibilityLiveRegion="polite">
-          {done ?? 'School grades'}
-        </AppText>
-      </View>
+      {/* Always one line under it, so that the fields stay where they are when something is saved. */}
+      <Header title={student.full_name} before={<BackButton to={studentPage(props)} />} line={done ?? 'School grades'} />
       {courses.length > 0 && (
         <TickTabs
           tabs={courses.map((one) => ({
@@ -151,8 +143,8 @@ function Grades({ student, today, ...props }: Props & SchoolProps & { student: L
 function Earlier({ grades, today }: Pick<Parameters<typeof GradeHistory>[0], 'grades' | 'today'>) {
   if (grades.length === 0) return null;
   return (
-    <Card title="Earlier grades">
+    <Section title="Earlier grades">
       <GradeHistory grades={grades} today={today} />
-    </Card>
+    </Section>
   );
 }

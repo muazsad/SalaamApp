@@ -19,6 +19,10 @@ export type Phone = {
   ask: () => Promise<Permission>;
   /** Fails without a connection. */
   address: () => Promise<string>;
+  /** Takes the messages that were already shown off the lock screen. They can name a child. */
+  clearShown: () => Promise<void>;
+  /** Also makes its address useless, so that nothing that is still on its way arrives. */
+  forget: () => Promise<void>;
   /** Calls back for a message that is tapped, also the one that opened the app. Returns a way to stop. */
   follow: (on: { tapped: (data: unknown) => void; addressChanged: () => void }) => () => void;
 };
@@ -55,6 +59,17 @@ async function makeChannel() {
 const inOurWords = ({ granted, canAskAgain }: { granted: boolean; canAskAgain: boolean }): Permission =>
   granted ? 'on' : canAskAgain ? 'not_asked' : 'refused';
 
+type Forgetting = Pick<Awaited<ReturnType<typeof notifications>>, 'dismissAllNotificationsAsync' | 'setAutoServerRegistrationEnabledAsync' | 'unregisterForNotificationsAsync'>;
+
+/** Each of them on its own: one that fails must not keep the others from being done. */
+export async function forgetWith({ dismissAllNotificationsAsync, setAutoServerRegistrationEnabledAsync, unregisterForNotificationsAsync }: Forgetting): Promise<void> {
+  await Promise.allSettled([
+    dismissAllNotificationsAsync(),
+    setAutoServerRegistrationEnabledAsync(false), // or the package would tell Expo about the phone's next address
+    unregisterForNotificationsAsync(),
+  ]);
+}
+
 const realPhone = (projectId: string): Phone => ({
   isStandIn: false,
   permission: async () => inOurWords(await (await notifications()).getPermissionsAsync()),
@@ -66,6 +81,8 @@ const realPhone = (projectId: string): Phone => ({
     await makeChannel();
     return (await (await notifications()).getExpoPushTokenAsync({ projectId })).data;
   },
+  clearShown: async () => (await notifications()).dismissAllNotificationsAsync(),
+  forget: async () => forgetWith(await notifications()),
   follow: ({ tapped, addressChanged }) => {
     let stop = () => {};
     let stopped = false;
@@ -105,5 +122,7 @@ const standIn: Phone = {
     return 'on';
   },
   address: async () => localStorage.getItem(KEY) ?? '',
+  clearShown: async () => {},
+  forget: async () => localStorage.removeItem(KEY),
   follow: () => () => {}, // its messages are opened from the page they arrive on
 };

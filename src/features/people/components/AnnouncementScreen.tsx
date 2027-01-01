@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
 import { FormPart } from '@/components/FormPart';
@@ -66,7 +66,7 @@ function AnnouncementForm({ title, opened, everyone: { classes } }: ManageProps 
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
-      <Card>
+      <Section>
         <Field label="What parents read" value={draft.text} onChangeText={(text) => change({ text })} maxLength={MAX_ANNOUNCEMENT} multiline />
         <FormPart title="Who it is for">
           <Choices
@@ -83,7 +83,7 @@ function AnnouncementForm({ title, opened, everyone: { classes } }: ManageProps 
           problem={save.error && notSaved(save.error)}
           onSave={() => save.mutate([tidyAnnouncement(draft), form.send()], { onSuccess: close })}
         />
-      </Card>
+      </Section>
       {opened && (
         <DeleteAnnouncement deleting={remove.isPending} problem={remove.error && notSaved(remove.error, { done: 'deleted' })} onDelete={() => remove.mutate([id], { onSuccess: close })} />
       )}

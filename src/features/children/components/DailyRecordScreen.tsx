@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
+import { Bead, OnThread } from '@/components/Thread';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
@@ -11,9 +12,8 @@ import { ChildsReports } from '@/features/absences/components/ChildsReports';
 import { AllAnnouncements, NewAnnouncement } from '@/features/announcements/components/Announcements';
 import { withArrival } from '@/features/attendance/status';
 import type { OpenedDay } from '@/features/messages/rules';
-import { PartMark } from '@/features/recitations/components/PartMark';
+import { ResultLine } from '@/features/recitations/components/ResultLine';
 import type { Day } from '@/lib/dates';
-import { colors, spacing } from '@/theme';
 
 import { dayToOpen, daysToTap, fullDate, mondayOf } from '../days';
 import { useNext, useWeek } from '../hooks';
@@ -72,10 +72,10 @@ function DayRecord({ week, day, today }: { week: Week; day: Day; today: Day }) {
   return (
     <>
       <View>
-        <AppText variant="heading" weight="semibold" accessibilityRole="header">
+        <AppText variant="portion" accessibilityRole="header" style={styles.middle}>
           {fullDate(day, today)}
         </AppText>
-        {mark && <AppText color={colors.quiet}>{withArrival(ATTENDANCE_WORDS[mark.status], mark.arrived_at)}</AppText>}
+        {mark && <AppText style={styles.middle}>{withArrival(ATTENDANCE_WORDS[mark.status], mark.arrived_at)}</AppText>}
       </View>
       {lessons.length === 0 ? <EmptyState title="Nothing was recorded on this day." /> : <Recited lessons={lessons} />}
     </>
@@ -83,32 +83,36 @@ function DayRecord({ week, day, today }: { week: Week; day: Day; today: Day }) {
 }
 
 function Recited({ lessons }: { lessons: Lesson[] }) {
+  const lines = recordLines(lessons);
   return (
     <>
-      <Card title="Recited">
-        {recordLines(lessons).map(({ id, name, portion, result, word }) => (
-          <View key={id} accessible accessibilityLabel={`${name}: ${portion}. ${word}`} style={styles.line}>
-            <View style={styles.top}>
-              <AppText variant="label" weight="medium" color={colors.quiet}>
-                {name}
-              </AppText>
-              <PartMark name={word} result={result} />
-            </View>
-            <AppText weight="medium">{portion}</AppText>
-          </View>
-        ))}
-      </Card>
+      <Section title="Recited">
+        <View>
+          {lines.map(({ id, name, portion, result, word }, n) => (
+            <ResultLine
+              key={id}
+              portion={portion}
+              about={name}
+              result={result}
+              word={word}
+              first={n === 0}
+              last={n === lines.length - 1}
+              accessibilityLabel={`${name}: ${portion}. ${word}`}
+            />
+          ))}
+        </View>
+      </Section>
       {teacherNotes(lessons).map(({ teacher, notes }) => (
-        <Card key={teacher} title={teacher}>
+        <Section key={teacher} title={teacher}>
           {notes.map(({ id, about, text }) => (
             <View key={id}>
-              <AppText variant="label" weight="medium" color={colors.quiet}>
+              <AppText variant="label" weight="medium" style={styles.middle}>
                 {about}
               </AppText>
-              <AppText>{text}</AppText>
+              <AppText style={styles.middle}>{text}</AppText>
             </View>
           ))}
-        </Card>
+        </Section>
       ))}
     </>
   );
@@ -126,21 +130,21 @@ function WhatIsNext({ child, today }: { child: Child; today: Day }) {
     );
   }
   if (next.data.length === 0) return null;
+  const lines = nextLines(next.data, today);
   return (
-    <Card title="What is next">
-      {nextLines(next.data, today).map(({ name, portion }) => (
-        <View key={name} accessible accessibilityLabel={`${name}: ${portion}`}>
-          <AppText variant="label" weight="medium" color={colors.quiet}>
-            {name}
-          </AppText>
-          <AppText>{portion}</AppText>
-        </View>
-      ))}
-    </Card>
+    <Section title="What is next">
+      <View>
+        {lines.map(({ name, portion }, n) => (
+          <OnThread key={name} bead={<Bead size={20} />} first={n === 0} last={n === lines.length - 1}>
+            <View accessible accessibilityLabel={`${name}: ${portion}`}>
+              <AppText variant="name">{portion}</AppText>
+              <AppText variant="label">{name}</AppText>
+            </View>
+          </OnThread>
+        ))}
+      </View>
+    </Section>
   );
 }
 
-const styles = StyleSheet.create({
-  line: { gap: spacing.xs },
-  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
-});
+const styles = StyleSheet.create({ middle: { textAlign: 'center' } });

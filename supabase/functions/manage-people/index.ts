@@ -3,10 +3,11 @@
 import { type SupabaseContext, withSupabase } from '@supabase/server';
 
 import type { Database } from '../../../src/types/database.ts';
-import { type Details, isOnlyAdmin, LAST_ADMIN, type NewPerson, type PeopleProblem } from '../_shared/people.ts';
+import { type Details, isOnlyAdmin, LAST_ADMIN, type NewPerson, type PeopleProblem, SESSION_ENDED } from '../_shared/people.ts';
 import { Input } from './input.ts';
 
 type Server = SupabaseContext<Database>['supabaseAdmin'];
+type Caller = SupabaseContext<Database>['supabase'];
 type Result = { person_id: string } | { problem: PeopleProblem };
 
 const STATUS: Record<PeopleProblem, number> = {
@@ -21,11 +22,11 @@ const STATUS: Record<PeopleProblem, number> = {
 };
 
 export default {
-  fetch: withSupabase<Database>({ auth: 'user', errors: { detailed: false } }, async (request, { supabaseAdmin, userClaims }) => {
+  fetch: withSupabase<Database>({ auth: 'user', errors: { detailed: false } }, async (request, { supabase, supabaseAdmin, userClaims }) => {
     const answer = (result: Result) =>
       Response.json(result, { status: 'problem' in result ? STATUS[result.problem] : 200 });
     try {
-      if (!userClaims || !(await isAdmin(supabaseAdmin, userClaims.id))) return answer({ problem: 'not_admin' });
+      if (!userClaims || !(await isAdmin(supabase, userClaims.id))) return answer({ problem: 'not_admin' });
       const input = Input.safeParse(await request.json().catch(() => null)); // null when it is not JSON
       if (!input.success) return answer({ problem: 'invalid' });
       switch (input.data.action) {
@@ -43,9 +44,13 @@ export default {
   }),
 };
 
-/** Asked of the database each time, because a login stays valid for a while after someone is made inactive. */
-async function isAdmin(server: Server, personId: string): Promise<boolean> {
-  const { data, error } = await server.from('staff').select('is_admin, is_active').eq('profile_id', personId).maybeSingle();
+/**
+ * Asked of the database each time, because a login stays valid for a while after someone is made inactive. And asked
+ * as the caller, because then the database also refuses a session that has ended.
+ */
+async function isAdmin(caller: Caller, personId: string): Promise<boolean> {
+  const { data, error } = await caller.from('staff').select('is_admin, is_active').eq('profile_id', personId).maybeSingle();
+  if (error?.code === SESSION_ENDED) return false;
   if (error) throw error;
   return data !== null && data.is_admin && data.is_active;
 }

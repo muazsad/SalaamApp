@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { ErrorState } from '@/components/ErrorState';
 import { Header } from '@/components/Header';
 import { Loading } from '@/components/Loading';
@@ -16,7 +16,6 @@ import { usePullToRefresh, useStudents } from '@/features/students/hooks';
 import { EarlyWarnings } from '@/features/warnings/components/EarlyWarnings';
 import { now } from '@/lib/clock';
 import { dayText } from '@/lib/dates';
-import { colors, spacing } from '@/theme';
 
 import { useTodaysSummary } from '../hooks';
 import { isDone, noSchoolText, progressText } from '../wording';
@@ -39,10 +38,7 @@ function Summary({ school, today }: SchoolProps) {
   const open = (studentId: string) => router.push({ pathname: '/staff/students/[studentId]', params: { studentId, from: 'summary' } });
   return (
     <Screen aboveTabs onRefresh={refresh} refreshing={refreshing}>
-      <View>
-        <Header title={TITLE} after={<AccountButton />} />
-        <AppText color={colors.quiet}>{dayText(today)}</AppText>
-      </View>
+      <Header title={TITLE} after={<AccountButton />} line={dayText(today)} />
       {students.data && <SchoolReports students={students.data} classes={school.classes} today={today} />}
       <StillToEnter school={school} today={today} />
       {students.isError && (
@@ -80,10 +76,7 @@ function StillToEnter({ school, today }: SchoolProps) {
   const left = summary.data.classes.filter((one) => !isDone(one));
   if (left.length === 0) return <AppText>Attendance and lessons are entered for every class.</AppText>;
   return (
-    <View style={styles.section}>
-      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-        Still to enter
-      </AppText>
+    <Section rows title="Still to enter">
       {left.map((one) => (
         <NameRow
           key={one.class_id}
@@ -92,8 +85,6 @@ function StillToEnter({ school, today }: SchoolProps) {
           onPress={() => router.navigate({ pathname: '/staff/record', params: { classId: one.class_id, opened: String(now().getTime()) } })}
         />
       ))}
-    </View>
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({ section: { gap: spacing.s } });

@@ -30,11 +30,16 @@ jobs:
       - run: npm run grades:test
       - run: npm run people:test
       - run: npm run messages:test
+      - run: npm run access:test
       - run: npm run test-site:test
+      # After the others, because it adds a big school.
+      - run: npm run speed:test
       - name: Check that src/types/database.ts matches the migrations
         run: |
           npm run db:types
           git diff --exit-code -- src/types/database.ts
+      # The commands of docs/pilot, which the school's own database depends on.
+      - run: npx supabase db reset && npm run pilot:test
       - name: Check the script that makes the first admin
         run: |
           npx supabase db reset --no-seed

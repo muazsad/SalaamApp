@@ -2,20 +2,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Bar } from '@/components/Bar';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
-import { PartMark } from '@/features/recitations/components/PartMark';
-import { portionText, RESULT_WORDS } from '@/features/recitations/wording';
+import { JuzTests } from '@/features/recitations/components/JuzTests';
 import type { Day } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
 
-import { fullDate } from '../days';
 import { useProgress } from '../hooks';
 import { linesText, weeklyLines } from '../progress';
-import { bookedText } from '../record';
-import type { Next, Progress } from '../types';
-import { JuzSquares } from './JuzSquares';
+import type { Progress } from '../types';
+import { JuzBeads } from './JuzBeads';
 import { type ChildViewProps, ParentScreen } from './ParentScreen';
 
 /** How far one child has come. */
@@ -33,8 +30,8 @@ function ChildProgress({ child, today }: ChildViewProps) {
       {progress.isPending && <Loading />}
       {progress.data && (
         <>
-          <JuzSquares childId={child.id} progress={progress.data} today={today} />
-          <JuzTests tests={progress.data.tests} booked={child.left_on === null ? progress.data.booked : null} today={today} />
+          <JuzBeads childId={child.id} progress={progress.data} today={today} />
+          <JuzTests words="parents" tests={progress.data.tests} booked={child.left_on === null ? progress.data.booked : null} today={today} />
           <SabaqLines sabaqs={progress.data.sabaqs} today={today} />
         </>
       )}
@@ -42,39 +39,15 @@ function ChildProgress({ child, today }: ChildViewProps) {
   );
 }
 
-function JuzTests({ tests, booked, today }: { tests: Progress['tests']; booked: Next | null; today: Day }) {
-  return (
-    <Card title="Juz tests">
-      {booked && <AppText weight="medium" color={colors.pen}>{`Next test: ${bookedText(booked, today)}`}</AppText>}
-      {tests.map((test) => {
-        const word = RESULT_WORDS[test.result].parents;
-        const date = fullDate(test.day, today);
-        return (
-          <View key={test.id} accessible accessibilityLabel={`${portionText(test)}, ${date}. ${word}`} style={styles.test}>
-            <View style={styles.row}>
-              <AppText weight="medium">{portionText(test)}</AppText>
-              <PartMark name={word} result={test.result} />
-            </View>
-            <AppText variant="label" color={colors.quiet}>
-              {date}
-            </AppText>
-          </View>
-        );
-      })}
-      {tests.length === 0 && <AppText color={colors.quiet}>No juz test has been recorded yet.</AppText>}
-    </Card>
-  );
-}
-
 function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day }) {
   const weeks = weeklyLines(sabaqs, today);
   const most = Math.max(...weeks.map(({ lines }) => lines), 1);
   return (
-    <Card title="Sabaq lines each week">
+    <Section title="Sabaq lines each week">
       {weeks.map(({ monday, label, lines }) => (
         <View key={monday} accessible accessibilityLabel={`${label}: ${linesText(lines)}`}>
           <View style={styles.row}>
-            <AppText variant="control">{label}</AppText>
+            <AppText variant="control" style={styles.week}>{label}</AppText>
             <AppText variant="control" weight="medium">
               {linesText(lines)}
             </AppText>
@@ -82,14 +55,15 @@ function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day 
           <Bar part={lines / most} />
         </View>
       ))}
-      <AppText variant="label" color={colors.quiet}>
+      <AppText variant="label" color={colors.quiet} style={styles.middle}>
         Lines to repeat are not counted.
       </AppText>
-    </Card>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  test: { gap: spacing.xs },
+  middle: { textAlign: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s },
+  week: { flexShrink: 1 },
 });

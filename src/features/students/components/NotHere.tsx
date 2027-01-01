@@ -1,10 +1,8 @@
-import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/AppText';
+import { Section } from '@/components/Section';
 import { Button } from '@/components/Button';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { awayText, isAway } from '@/features/recitations/lesson';
-import { colors, spacing } from '@/theme';
 
 import type { ListedStudent, SchoolClass } from '../types';
 
@@ -25,10 +23,7 @@ export function NotHere({ students, classes, onOpen, onCorrect }: Props) {
   const ofClasses = classes.filter(({ id }) => away.some(({ class_id }) => class_id === id));
   const nameOf = (classId: string) => classes.find(({ id }) => id === classId)?.name;
   return (
-    <View style={styles.section}>
-      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-        Not here today
-      </AppText>
+    <Section rows title="Not here today">
       {away.map((student) => (
         <NameRow
           key={student.id}
@@ -40,8 +35,6 @@ export function NotHere({ students, classes, onOpen, onCorrect }: Props) {
       {ofClasses.map(({ id, name }) => (
         <Button key={id} kind="plain" label={classes.length > 1 ? `Correct attendance, ${name}` : 'Correct attendance'} onPress={() => onCorrect(id)} />
       ))}
-    </View>
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({ section: { gap: spacing.s } });

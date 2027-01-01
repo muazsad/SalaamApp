@@ -5,7 +5,7 @@ import { colors, spacing } from '@/theme';
 export function Loading() {
   return (
     <View style={styles.box}>
-      <ActivityIndicator size="large" color={colors.pen} accessibilityLabel="Loading" />
+      <ActivityIndicator size="large" color={colors.thread} accessibilityLabel="Loading" />
     </View>
   );
 }

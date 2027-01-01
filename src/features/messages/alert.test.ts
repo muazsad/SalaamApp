@@ -1,5 +1,5 @@
 // The notice for admins, and what staff see about the parents' alert.
-import { type AlertState, alertState, isTooLate, type QueuedAlert, reviewNotice } from '../../../supabase/functions/_shared/messages';
+import { type AlertState, alertState, announcementNotice, dayOfDecision, isTooLate, type QueuedAlert, reportNotice, reviewNotice } from '../../../supabase/functions/_shared/messages';
 
 test('one notice names every absent student', () => {
   expect(reviewNotice(['Yusuf'])).toEqual({ title: 'Yusuf is marked absent', body: 'If this is wrong, please correct it before parents are told.' });
@@ -9,11 +9,32 @@ test('one notice names every absent student', () => {
   });
 });
 
+test('one notice names every student whose absence was reported, and each of them once', () => {
+  const body = 'Open the app to see the days and to answer.';
+  expect(reportNotice(['Yusuf'])).toEqual({ title: 'Absence reported for Yusuf', body });
+  expect(reportNotice(['Yusuf', 'Aisha', 'Yusuf'])).toEqual({ title: '3 absences reported', body: `Aisha and Yusuf. ${body}` });
+  expect(reportNotice(['Yusuf', 'Yusuf'])).toEqual({ title: '2 absences reported', body: `Yusuf. ${body}` });
+});
+
+test('one notice counts the new announcements', () => {
+  expect([1, 2].map(announcementNotice)).toEqual([
+    { title: 'New announcement', body: 'Open the app to read it.' },
+    { title: '2 new announcements', body: 'Open the app to read them.' },
+  ]);
+});
+
+test('a decision opens today, and the last day of an absence that is over', () => {
+  expect(['2027-01-04', '2027-01-06', '2027-02-20'].map((last) => dayOfDecision(last, '2027-01-06'))).toEqual(['2027-01-04', '2027-01-06', '2027-01-06']);
+});
+
 test('an absence is only news on the same day, and a daily record also later', () => {
   expect(isTooLate({ kind: 'absence', day: '2027-01-06' }, '2027-01-06')).toBe(false);
   expect(isTooLate({ kind: 'absence', day: '2027-01-06' }, '2027-01-07')).toBe(true);
   expect(isTooLate({ kind: 'absence_correction', day: '2027-01-06' }, '2027-01-07')).toBe(true);
   expect(isTooLate({ kind: 'daily_record', day: '2027-01-06' }, '2027-01-07')).toBe(false);
+  expect(isTooLate({ kind: 'absence_report', day: null }, '2027-01-07')).toBe(false);
+  expect(isTooLate({ kind: 'absence_decision', day: null }, '2027-01-07')).toBe(false);
+  expect(isTooLate({ kind: 'announcement', day: null }, '2027-01-07')).toBe(false);
 });
 
 const NOW = new Date('2027-01-06T14:05:00Z');

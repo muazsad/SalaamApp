@@ -161,10 +161,10 @@ create function pg_temp.heard(class text, day date default private.school_today(
   ) as students;
 $$;
 select pg_temp.sign_in('teacher_a');
-select is(pg_temp.heard('class_a'), 'Maryam 2: 3; Yusuf 1: 2 4, 2: 0 2',
-  'the last two times of each juz, from dhor and juz tests, and never from sabaq para');
-select is(pg_temp.heard('class_a', private.school_today() - 3), 'Maryam 2: 3; Yusuf 1: 4, 2: 6 9', 'on an earlier day, only what was heard by then');
-select is(pg_temp.heard('class_a', student => 'yusuf'), 'Yusuf 1: 2 4, 2: 0 2', 'for one student');
+select is(pg_temp.heard('class_a'), 'Maryam 2: 3; Yusuf 1: 2, 2: 0 2',
+  'the last time of each juz, from dhor and juz tests, and never from sabaq para. The one before it only when the last was that day');
+select is(pg_temp.heard('class_a', private.school_today() - 3), 'Maryam 2: 3; Yusuf 1: 4, 2: 6', 'on an earlier day, only what was heard by then');
+select is(pg_temp.heard('class_a', student => 'yusuf'), 'Yusuf 1: 2, 2: 0 2', 'for one student');
 select is(pg_temp.heard('class_b', student => 'yusuf'), 'nothing', 'a student is only found in their own class');
 select is((select bool_and(exists (select from public.recitations r where r.id = (one ->> 'recitation_id')::uuid and r.juz = (one ->> 'juz')::integer))
   from public.juz_heard(pg_temp.id('class_a'), private.school_today()) h, jsonb_array_elements(h.heard) as one), true,
@@ -173,9 +173,9 @@ select pg_temp.sign_in('teacher_b');
 select is(pg_temp.heard('class_a'), 'nothing', 'a teacher learns nothing about another class');
 select is(pg_temp.heard('class_b'), 'Dawud 2: 5', 'only about their own');
 select pg_temp.sign_in('mother');
-select is(pg_temp.heard('class_a'), 'Yusuf 1: 2 4, 2: 0 2', 'a parent learns only about their own child');
+select is(pg_temp.heard('class_a'), 'Yusuf 1: 2, 2: 0 2', 'a parent learns only about their own child');
 select pg_temp.sign_in('admin');
-select is(pg_temp.heard('class_a') || '; ' || pg_temp.heard('class_b'), 'Maryam 2: 3; Yusuf 1: 2 4, 2: 0 2; Dawud 2: 5', 'an admin, about everyone');
+select is(pg_temp.heard('class_a') || '; ' || pg_temp.heard('class_b'), 'Maryam 2: 3; Yusuf 1: 2, 2: 0 2; Dawud 2: 5', 'an admin, about everyone');
 select pg_temp.be_owner();
 select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('save_recitation', 'delete_recitation', 'juz_heard') and prosecdef),
   0::bigint, 'none of the three goes around the access rules');

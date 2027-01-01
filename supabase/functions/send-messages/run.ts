@@ -6,7 +6,7 @@ import type { SupabaseContext } from '@supabase/server';
 import type { Database, Tables } from '../../../src/types/database.ts';
 import { dayText, schoolClock, schoolToday, weekday } from '../_shared/dates.ts';
 import { describeDay } from '../_shared/describe.ts';
-import { isDailyRecordDue, isQuiet, isTooLate, type MessageData, NO_PHONE, NOT_DELIVERED, reviewNotice } from '../_shared/messages.ts';
+import { announcementNotice, dayOfDecision, isDailyRecordDue, isQuiet, isTooLate, type MessageData, NO_PHONE, NOT_DELIVERED, reportNotice, reviewNotice } from '../_shared/messages.ts';
 import { SURAH_NAMES } from '../_shared/surah-names.ts';
 import { GONE, isPhone, MOST_IN_ONE_REQUEST, type PushMessage, type PushService } from './push.ts';
 
@@ -32,6 +32,12 @@ export async function runSender(run: Run): Promise<{ done: Record<string, number
       failed.push(name);
       console.error(`send-messages: ${name}:`, codeOf(error)); // never the message, which can hold a name
     }
+  }
+  // The database clears old messages by itself, every hour. Nobody would notice if that stopped, so it is looked at here.
+  const late = await run.server.rpc('clean_up_is_late');
+  if (late.error || late.data) {
+    failed.push('clean_up');
+    console.error('send-messages: clean_up:', late.error ? codeOf(late.error) : 'late');
   }
   return { done, failed };
 }
@@ -77,7 +83,7 @@ export async function queueDailyRecords({ server, now }: Run): Promise<number> {
 
 // 2. Send what is due -------------------------------------------------------------
 
-/** What one person gets at once. For an admin, that is every absence notice that is due, in one. */
+/** What one person gets at once. For an admin, that is every absence that was marked, in one, and every one that was reported, in another. For a parent, every new announcement is in one. */
 type Notice = { profile_id: string; ids: number[]; urgent: boolean; title: string; body: string; data: MessageData };
 
 export async function sendDue(run: Run): Promise<number> {
@@ -90,7 +96,7 @@ export async function sendDue(run: Run): Promise<number> {
   const [parents, admins, phones, students] = await Promise.all([
     all((from, to) => server.from('guardians').select('profile_id, student_id').order('student_id').order('profile_id').range(from, to)),
     all((from, to) => server.from('staff').select('profile_id').eq('is_admin', true).eq('is_active', true).order('profile_id').range(from, to)),
-    all((from, to) => server.from('push_tokens').select('token, profile_id').order('token').range(from, to)),
+    all((from, to) => server.from('push_tokens').select('id, token, profile_id').order('id').range(from, to)),
     all((from, to) => server.from('students').select('id, full_name').order('id').range(from, to)),
   ]);
 
@@ -99,16 +105,20 @@ export async function sendDue(run: Run): Promise<number> {
   const isAdmin = new Set(admins.map(({ profile_id }) => profile_id));
   const today = schoolToday(settings.time_zone, now);
   const [late, inTime] = split(claimed, (message) => isTooLate(message, today));
-  const [theirs, notTheirs] = split(inTime, (message) => (message.kind === 'absence_review' ? isAdmin.has(message.profile_id) : isParent.has(link(message))));
+  const toSend = await announcementsToSend(server, claimed);
+  const [theirs, notTheirs] = split(inTime, (message) =>
+    isForAdmins(message) ? isAdmin.has(message.profile_id) : message.student_id === null ? toSend.has(message.id) : isParent.has(link(message)),
+  );
   await neverSend(server, late, 'too_late');
   await neverSend(server, notTheirs, 'not_theirs');
 
   const phonesOf = groupBy(phones.filter(({ token }) => isPhone(token)), ({ profile_id }) => profile_id);
   const names = new Map(students.map(({ id, full_name }) => [id, full_name]));
-  const notices = toNotices(theirs, names).sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const notices = toNotices(theirs, names, today, await lastDays(server, theirs)).sort((a, b) => Number(b.urgent) - Number(a.urgent));
   const pushes = notices.flatMap((notice) =>
-    (phonesOf.get(notice.profile_id) ?? []).map(({ token }) => ({
+    (phonesOf.get(notice.profile_id) ?? []).map(({ id, token }) => ({
       notice,
+      phone: { id, profile_id: notice.profile_id },
       message: { to: token, title: notice.title, body: notice.body, data: notice.data } satisfies PushMessage,
     })),
   );
@@ -116,21 +126,16 @@ export async function sendDue(run: Run): Promise<number> {
   const reached = new Set<Notice>();
   const problems = new Map<Notice, string>(notices.map((notice) => [notice, NO_PHONE]));
   for (let n = 0; n < pushes.length; n += MOST_IN_ONE_REQUEST) {
-    const batch = pushes.slice(n, n + MOST_IN_ONE_REQUEST);
+    const batch = await stillTheirs(server, pushes.slice(n, n + MOST_IN_ONE_REQUEST));
     const outcomes = (await push.send(batch.map(({ message }) => message))).map((outcome, i) => ({ ...batch[i], outcome }));
-    const accepted = outcomes.flatMap(({ notice, message, outcome }) => (outcome.status === 'accepted' ? [{ notice, token: message.to, id: outcome.ticket }] : []));
+    const accepted = outcomes.flatMap(({ notice, phone, outcome }) => (outcome.status === 'accepted' ? [{ notice, phone_id: phone.id, id: outcome.ticket }] : []));
     // One phone is enough. This comes straight after sending: until it is saved, a crash means that
     // the message is sent a second time.
     for (const { notice } of accepted) reached.add(notice);
     await markSent(server, [...new Set(accepted.map(({ notice }) => notice))].flatMap(({ ids }) => ids));
-    if (accepted.length > 0) {
-      const { error } = await server
-        .from('push_tickets')
-        .upsert(accepted.map(({ notice, token, id }) => ({ id, token, profile_id: notice.profile_id, message_id: notice.ids[0] })), { ignoreDuplicates: true });
-      if (error) console.error('send-messages: tickets:', codeOf(error)); // the messages did go out
-    }
-    for (const { notice, message, outcome } of outcomes) {
-      if (outcome.status === 'gone') await forgetPhone(server, message.to, now);
+    await saveTickets(server, accepted.map(({ notice, phone_id, id }) => ({ id, phone_id, profile_id: notice.profile_id, message_id: notice.ids[0] })));
+    for (const { notice, phone, outcome } of outcomes) {
+      if (outcome.status === 'gone') await forgetPhone(server, phone.id, now);
       if (outcome.status === 'failed') problems.set(notice, outcome.why);
     }
   }
@@ -156,24 +161,59 @@ async function claimAll(server: Server): Promise<Message[]> {
   }
 }
 
-function toNotices(messages: readonly Message[], names: ReadonlyMap<string, string>): Notice[] {
-  const [reviews, toParents] = split(messages, ({ kind }) => kind === 'absence_review');
+/**
+ * A run can take most of a minute. Someone may have signed out or deleted their account since it began, or someone else
+ * may have signed in on the phone. So the list of phones is looked at again right before each request.
+ */
+async function stillTheirs<T extends { phone: { id: string; profile_id: string } }>(server: Server, batch: readonly T[]): Promise<T[]> {
+  const phones = must(await server.from('push_tokens').select('id, profile_id').in('id', batch.map(({ phone }) => phone.id))) ?? [];
+  const owners = new Map(phones.map(({ id, profile_id }) => [id, profile_id]));
+  return batch.filter(({ phone }) => owners.get(phone.id) === phone.profile_id);
+}
+
+const isForAdmins = ({ kind }: Message) => kind === 'absence_review' || kind === 'absence_report';
+
+/**
+ * Which messages about an announcement should still go out. The database knows who can read one, and who has. Someone may
+ * have read it, moved to another class or been unlinked since the message was queued, and the announcement may be gone.
+ */
+async function announcementsToSend(server: Server, messages: readonly Message[]): Promise<Set<number>> {
+  const found = new Set<number>();
+  await inParts(messages.filter(({ kind }) => kind === 'announcement').map(({ id }) => id), async (ids) => {
+    for (const id of must(await server.rpc('announcements_to_send', { p_ids: ids })) ?? []) found.add(id);
+  });
+  return found;
+}
+
+/** The last day of each report that a message to a parent is about. Nothing else of a report is read here, above all not the reason. */
+async function lastDays(server: Server, messages: readonly Message[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  const reports = messages.flatMap(({ kind, report_id }) => (kind === 'absence_decision' && report_id !== null ? [report_id] : []));
+  await inParts(reports, async (ids) => {
+    for (const { id, last_day } of must(await server.from('absence_reports').select('id, last_day').in('id', ids)) ?? []) found.set(id, last_day);
+  });
+  return found;
+}
+
+function toNotices(messages: readonly Message[], names: ReadonlyMap<string, string>, today: string, lastDay: ReadonlyMap<string, string>): Notice[] {
+  const inOne = (kind: Message['kind'], words: typeof reviewNotice, open: 'attendance' | 'reports' | 'announcements'): Notice[] =>
+    [...groupBy(messages.filter((message) => message.kind === kind), ({ profile_id }) => profile_id)].map(([profile_id, ofPerson]) => ({
+      profile_id,
+      ids: ofPerson.map(({ id }) => id),
+      urgent: kind !== 'announcement',
+      ...words(ofPerson.map(({ student_id }) => names.get(student_id ?? '') ?? '')),
+      data: { message: ofPerson[0].id, open },
+    }));
   return [
-    ...[...groupBy(reviews, ({ profile_id }) => profile_id)].map(([profile_id, ofAdmin]) => ({
-      profile_id,
-      ids: ofAdmin.map(({ id }) => id),
-      urgent: true,
-      ...reviewNotice(ofAdmin.map(({ student_id }) => names.get(student_id) ?? '')),
-      data: { message: ofAdmin[0].id, open: 'attendance' as const },
-    })),
-    ...toParents.map(({ id, profile_id, student_id, day, kind, title, body }) => ({
-      profile_id,
-      ids: [id],
-      urgent: kind !== 'daily_record',
-      title,
-      body,
-      data: { message: id, open: 'day' as const, child: student_id, day },
-    })),
+    ...inOne('absence_review', reviewNotice, 'attendance'),
+    ...inOne('absence_report', reportNotice, 'reports'),
+    ...inOne('announcement', (each) => announcementNotice(each.length), 'announcements'),
+    ...messages.flatMap((message): Notice[] => {
+      const { id, profile_id, student_id, day, report_id, kind, title, body } = message;
+      if (student_id === null || isForAdmins(message)) return [];
+      const data = { message: id, open: 'day' as const, child: student_id, day: day ?? dayOfDecision(lastDay.get(report_id ?? '') ?? today, today) };
+      return [{ profile_id, ids: [id], urgent: kind !== 'daily_record', title, body, data }];
+    }),
   ];
 }
 
@@ -189,21 +229,40 @@ async function markSent(server: Server, ids: readonly number[]): Promise<void> {
   });
 }
 
+type Ticket = { id: string; phone_id: string; profile_id: string; message_id: number };
+
+/**
+ * A message can be gone by now, because a parent took the report back, an admin was first or an announcement was deleted,
+ * and so can the person, because they deleted their account. The database then refuses
+ * all the tickets of the request, and nobody would hear that one of the others was not delivered. So they are saved one
+ * by one. Nothing is thrown, because the messages did go out.
+ */
+async function saveTickets(server: Server, tickets: readonly Ticket[]): Promise<void> {
+  if (tickets.length === 0) return;
+  const save = (some: Ticket[]) => server.from('push_tickets').upsert(some, { ignoreDuplicates: true });
+  const { error } = await save([...tickets]);
+  if (!error) return;
+  const errors = codeOf(error) === IS_GONE ? (await Promise.all(tickets.map((ticket) => save([ticket])))).map((answer) => answer.error) : [error];
+  for (const one of errors) if (one && codeOf(one) !== IS_GONE) console.error('send-messages: tickets:', codeOf(one));
+}
+const IS_GONE = '23503'; // foreign_key_violation
+
+/** As in markSent, attempts is 0 when the message was made new again since. Then it is not this one's to put aside. */
 const neverSend = (server: Server, messages: readonly Message[], why: string) =>
-  inParts(messages.map(({ id }) => id), async (ids) => must(await server.from('messages').update({ send_after: 'infinity', last_error: why }).in('id', ids)));
+  inParts(messages.map(({ id }) => id), async (ids) => must(await server.from('messages').update({ send_after: 'infinity', last_error: why }).in('id', ids).gt('attempts', 0)));
 
 // 3. Clean up -----------------------------------------------------------------------
 
 /** Asks what became of the messages Expo took, forgets phones without the app, and drops the tickets. */
 export async function cleanUp({ server, push, now }: Run): Promise<number> {
-  const tickets = await all((from, to) => server.from('push_tickets').select('id, token, message_id, created_at').order('created_at').order('id').range(from, to));
+  const tickets = await all((from, to) => server.from('push_tickets').select('id, phone_id, message_id, created_at').order('created_at').order('id').range(from, to));
   const age = ({ created_at }: { created_at: string }) => now.getTime() - Date.parse(created_at);
   const ripe = tickets.filter((ticket) => age(ticket) >= RECEIPT_AFTER);
   if (ripe.length === 0) return 0;
   const receipts = await push.receipts(ripe.map(({ id }) => id));
 
-  for (const { id, token, created_at } of ripe) {
-    if (receipts.get(id) === GONE) await forgetPhone(server, token, new Date(created_at));
+  for (const { id, phone_id, created_at } of ripe) {
+    if (receipts.get(id) === GONE) await forgetPhone(server, phone_id, new Date(created_at));
   }
 
   // The phones of one message are looked at together: one that got it is enough. So its tickets stay
@@ -223,9 +282,12 @@ export async function cleanUp({ server, push, now }: Run): Promise<number> {
   return settled.length;
 }
 
-/** Unless the app has registered the same phone again since: then it is back. */
-async function forgetPhone(server: Server, token: string, since: Date): Promise<void> {
-  must(await server.from('push_tokens').delete().eq('token', token).lte('updated_at', since.toISOString()));
+/**
+ * Unless the app has registered the same phone again since: then it is back. The phone is named by its number and never
+ * by its address, because the server writes what is in the address of a request in its log.
+ */
+async function forgetPhone(server: Server, id: string, since: Date): Promise<void> {
+  must(await server.from('push_tokens').delete().eq('id', id).lte('updated_at', since.toISOString()));
 }
 
 // Small helpers ----------------------------------------------------------------------
@@ -254,7 +316,7 @@ async function inParts<T>(ids: readonly T[], use: (some: T[]) => Promise<unknown
   for (let n = 0; n < ids.length; n += 100) await use(ids.slice(n, n + 100));
 }
 
-const link = ({ profile_id, student_id }: { profile_id: string; student_id: string }) => `${profile_id} ${student_id}`;
+const link = ({ profile_id, student_id }: { profile_id: string; student_id: string | null }) => `${profile_id} ${student_id}`;
 
 function groupBy<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T[]> {
   const groups = new Map<K, T[]>();

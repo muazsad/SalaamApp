@@ -1,10 +1,11 @@
 import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
-import { colors, corners, fonts, spacing, textSizes, touch } from '@/theme';
+import { colors, fonts, line, spacing, textSizes, touch } from '@/theme';
 
 type Props = TextInputProps & { accessibilityLabel: string; ref?: Ref<ComponentRef<typeof TextInput>> };
 
+/** A line to write on. */
 export function TextField({ style, ...rest }: Props) {
   return <TextInput {...rest} placeholderTextColor={colors.quiet} style={[styles.field, style]} />;
 }
@@ -12,14 +13,11 @@ export function TextField({ style, ...rest }: Props) {
 const styles = StyleSheet.create({
   field: {
     minHeight: touch.target,
-    borderRadius: corners.control,
-    borderWidth: 1,
-    borderColor: colors.edge,
-    backgroundColor: colors.card,
+    borderBottomWidth: line.thread,
+    borderColor: colors.thread,
     color: colors.ink,
     fontFamily: fonts.regular,
-    fontSize: textSizes.body,
-    paddingHorizontal: spacing.m,
-    paddingVertical: spacing.m,
+    fontSize: textSizes.control,
+    paddingVertical: spacing.s,
   },
 });

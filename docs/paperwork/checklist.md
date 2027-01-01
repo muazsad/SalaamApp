@@ -13,7 +13,7 @@ Start steps 1, 2 and 3 on the same day. Everything else waits for one of them.
 ```
 1 Legal papers ─┬─> 3 D-U-N-S number ───────────────┬─> 6 Apple account ──┐
                 │                                   └─> 7 Google account ─┴─> 8 Store forms, then review
-2 Website and email ─> 4 Publish the two pages ─> 5 Twilio registration
+2 Website and email ─> 4 Publish the pages ─> 5 Twilio registration
 ```
 
 - **Start first: the D-U-N-S number.** Both stores need it, and it can be the longest wait.
@@ -56,12 +56,12 @@ A free nine-digit business number from Dun & Bradstreet. Apple and Google use it
 - [ ] If not, ask for one through the same page. It is free and gives the shortest official time.
 - [ ] Check that it is recorded as a legal entity. Apple turns down trade names and branches.
 
-## 4. Publish the privacy policy and the texting terms
+## 4. Publish the privacy policy, the texting terms and the deletion page
 
 | | |
 |---|---|
 | **Needs** | [privacy-policy.md](privacy-policy.md) and [texting-terms.md](texting-terms.md), filled in and approved by the school, each on its own public page. The consent box from [enrollment-consent.md](enrollment-consent.md) on the enrollment form, and a public picture of the blank form. |
-| | A page where people can ask to delete their account without the app. Google asks for this link ([source](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)). |
+| | [delete-account.md](delete-account.md) on a page of its own, once somebody at the school answers those requests. Google asks for this link ([source](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)). |
 | **Who** | School approves. A lawyer should read both pages first. |
 | **Costs** | Free, apart from the lawyer |
 | **Takes** | Up to the school. Twilio reviews both pages, so do not register before they are live. |
@@ -158,7 +158,8 @@ Based on the spec. Check them against the finished app. Definitions: [Apple](htt
 | Names | Name | Name |
 | Emails | Email Address | Email address |
 | Phone numbers | Phone Number | Phone number |
-| Attendance, lesson records, notes | Other User Content | Other user-generated content |
+| Attendance, lesson records, notes, school grades | Other User Content | Other user-generated content |
+| The reason for an absence | **Ask a lawyer:** it can be about a child's health | **Ask a lawyer:** the same question |
 | Account ID | User ID | User IDs |
 | Push token | Device ID | Device or other IDs |
 | Lessons at an Islamic school | **Ask a lawyer:** "Sensitive Info" includes religious beliefs | **Ask a lawyer:** check the same question |

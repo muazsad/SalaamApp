@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
@@ -39,14 +40,16 @@ function Schedules({ everyone: { schedules, settings, students }, today }: Manag
       </AppText>
       <Button label="Add a schedule" onPress={() => router.push('/staff/manage/schedules/new')} />
       {schedules.length === 0 && <EmptyState title="There are no schedules yet." message="Add one when some students come at other times, such as Quran only." />}
-      {schedules.map((schedule) => (
-        <NameRow
-          key={schedule.id}
-          name={schedule.name}
-          line={`${scheduleText(schedule, settings.school_days)}. ${count(on(schedule.id), 'student')}`}
-          onPress={() => router.push({ pathname: '/staff/manage/schedules/[scheduleId]', params: { scheduleId: schedule.id } })}
-        />
-      ))}
+      <View>
+        {schedules.map((schedule) => (
+          <NameRow
+            key={schedule.id}
+            name={schedule.name}
+            line={`${scheduleText(schedule, settings.school_days)}. ${count(on(schedule.id), 'student')}`}
+            onPress={() => router.push({ pathname: '/staff/manage/schedules/[scheduleId]', params: { scheduleId: schedule.id } })}
+          />
+        ))}
+      </View>
     </Screen>
   );
 }

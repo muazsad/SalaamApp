@@ -11,6 +11,7 @@ import { Grid } from '@/components/Grid';
 import { Header } from '@/components/Header';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
 import { TextField } from '@/components/TextField';
 import { TextLink } from '@/components/TextLink';
 import { Tile } from '@/components/Tile';
@@ -18,7 +19,6 @@ import { AccountButton } from '@/features/auth/components/AccountButton';
 import { type SchoolProps, WithSchool } from '@/features/students/components/WithSchool';
 import { usePullToRefresh } from '@/features/students/hooks';
 import type { Day } from '@/lib/dates';
-import { colors, spacing } from '@/theme';
 
 import { useClassDay } from '../hooks';
 import { classList, hereText, matches, partToOpen, SEARCH_FROM } from '../lesson';
@@ -82,7 +82,7 @@ function ClassList({ school, today, opensOn }: SchoolProps & { opensOn: string |
       <View>
         <Header title={day === today ? TODAY : 'Earlier class'} after={<AccountButton />} />
         <DayButton day={day} onPress={() => setChoosingDay(true)} />
-        {all && all.length > 0 && (here ? <TextLink label={`${className}: ${here}`} hint="Opens the attendance" onPress={openAttendance} /> : <AppText color={colors.quiet}>{className}</AppText>)}
+        {all && all.length > 0 && (here ? <TextLink middle label={`${className}: ${here}`} hint="Opens the attendance" onPress={openAttendance} /> : <AppText style={styles.middle}>{className}</AppText>)}
       </View>
       {all && all.length > 0 && !here && <Button label="Take attendance" onPress={openAttendance} />}
       {day !== today && <Button kind="plain" label="Back to today" onPress={() => setChosenDay(null)} />}
@@ -115,12 +115,12 @@ function ClassList({ school, today, opensOn }: SchoolProps & { opensOn: string |
       )}
 
       {sections.map((one) => (
-        <Section key={one.title} {...one} onRecord={open} onStudent={openStudent} />
+        <Students key={one.title} {...one} onRecord={open} onStudent={openStudent} />
       ))}
 
       {all && all.length > 0 && (
-        <Button
-          kind="plain"
+        <TextLink
+          middle
           label="Record a juz test"
           onPress={() => router.push({ pathname: '/staff/record/juz-test', params: { classId, day } })}
         />
@@ -142,22 +142,17 @@ function ClassList({ school, today, opensOn }: SchoolProps & { opensOn: string |
   );
 }
 
-type SectionProps = { title: string; students: Student[]; onRecord: (student: Student) => void; onStudent: (student: Student) => void };
+type StudentsProps = { title: string; students: Student[]; onRecord: (student: Student) => void; onStudent: (student: Student) => void };
 
-function Section({ title, students, onRecord, onStudent }: SectionProps) {
+function Students({ title, students, onRecord, onStudent }: StudentsProps) {
   if (students.length === 0) return null;
   return (
-    <View style={styles.section}>
-      <AppText variant="label" weight="semibold" color={colors.quiet} accessibilityRole="header">
-        {`${title} (${students.length})`}
-      </AppText>
+    <Section rows title={`${title} (${students.length})`}>
       {students.map((student) => (
         <StudentRow key={student.id} student={student} onRecord={() => onRecord(student)} onStudent={() => onStudent(student)} />
       ))}
-    </View>
+    </Section>
   );
 }
 
-const styles = StyleSheet.create({
-  section: { gap: spacing.s },
-});
+const styles = StyleSheet.create({ middle: { textAlign: 'center' } });

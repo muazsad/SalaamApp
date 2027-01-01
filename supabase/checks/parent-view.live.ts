@@ -141,7 +141,7 @@ test('an absence today is the latest day, although nothing was recited', async (
 
 test('signed out, the parent screens get nothing', async () => {
   await signOut();
-  await expect(api.getParentHome()).rejects.toThrow();
+  await expect(api.getParentHome()).rejects.toThrow('Nobody is signed in.');
   await expect(api.getNext(YUSUF)).rejects.toMatchObject({ code: '42501' });
 });
 

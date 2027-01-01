@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
@@ -32,17 +33,19 @@ function Announcements({ everyone: { announcements, classes }, today }: ManagePr
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title="Announcements" before={<BackButton to={MANAGE} />} />
       <LoadProblem />
-      <AppText color={colors.quiet}>Parents see a new one on top of the daily record when they open the app. Nobody gets a message about it.</AppText>
+      <AppText color={colors.quiet}>Parents see a new one on top of the daily record when they open the app. Those with messages on are told that there is one.</AppText>
       <Button label="Write an announcement" onPress={() => router.push('/staff/manage/announcements/new')} />
       {announcements.length === 0 && <EmptyState title="There are no announcements yet." />}
-      {announcements.map((one) => (
-        <NameRow
-          key={one.id}
-          name={`${audienceText(one, classes)}, ${fullDate(one.posted_on, today)}`}
-          line={beginning(one.text)}
-          onPress={() => router.push({ pathname: '/staff/manage/announcements/[announcementId]', params: { announcementId: one.id } })}
-        />
-      ))}
+      <View>
+        {announcements.map((one) => (
+          <NameRow
+            key={one.id}
+            name={`${audienceText(one, classes)}, ${fullDate(one.posted_on, today)}`}
+            line={beginning(one.text)}
+            onPress={() => router.push({ pathname: '/staff/manage/announcements/[announcementId]', params: { announcementId: one.id } })}
+          />
+        ))}
+      </View>
     </Screen>
   );
 }
