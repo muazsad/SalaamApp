@@ -1,4 +1,4 @@
-import { changesSince, hasLeft, linksSince, missingFromBreak, missingFromSchedule, missingFromSettings, onlyClass, readDetails, readPhone, phoneText, settingsToSave, sortBreaks, startingOn, startTeaching, teachersToChoose, tidyName, toggled, toggledDay, WEEKDAYS, withAll, zonesToChoose, studentsToChoose, changedDetails, startDetails, tidyDetails } from './form';
+import { hasLeft, missingFromBreak, missingFromSchedule, missingFromSettings, onlyClass, readDetails, readPhone, phoneText, settingsToSave, sortBreaks, startingOn, startTeaching, teachersToChoose, tidyName, toggled, toggledDay, WEEKDAYS, withAll, zonesToChoose, studentsToChoose, changedDetails, startDetails, tidyDetails } from './form';
 import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
@@ -102,15 +102,6 @@ test('a new teacher is active and no admin, and only teachers who work here can 
   expect(teachersToChoose(people, ['still in this class']).map(({ id }) => id)).toEqual(['here', 'still in this class']);
 });
 
-test('a later try sends what any earlier one had different, and nothing else', () => {
-  const opened = { name: 'Spring', starts_on: '2027-02-01', ends_on: '2027-02-05' };
-  expect(changesSince([], opened)).toEqual({});
-  expect(changesSince([opened], opened)).toEqual({});
-  expect(changesSince([opened], { ...opened, ends_on: '2027-02-08' })).toEqual({ ends_on: '2027-02-08' });
-  // The try with the 8th may have arrived, so going back to the 5th has to be said.
-  expect(changesSince([opened, { ...opened, ends_on: '2027-02-08' }], { ...opened, name: 'Break' })).toEqual({ name: 'Break', ends_on: '2027-02-05' });
-});
-
 test('a break needs a name and a day, and never lasts longer than a year', () => {
   const draft = { name: 'Spring break', starts_on: '2027-02-01', ends_on: '2027-02-05' };
   expect(missingFromBreak(draft)).toBeNull();
@@ -133,12 +124,6 @@ test('breaks that are over come last, the latest first. One that ends today is n
   const ids = ({ coming, over }: ReturnType<typeof sortBreaks>) => [coming.map(({ id }) => id), over.map(({ id }) => id)];
   expect(ids(sortBreaks(breaks, '2026-12-30'))).toEqual([['winter', 'spring'], ['november', 'autumn']]);
   expect(ids(sortBreaks(breaks, '2026-12-31'))).toEqual([['spring'], ['winter', 'november', 'autumn']]);
-});
-
-test('students who were put on a schedule by a try that may have arrived are taken off again', () => {
-  expect(linksSince([['a', 'b']], ['b', 'c'])).toEqual({ add: ['c'], remove: ['a'] });
-  expect(linksSince([['a'], ['a', 'b']], ['a'])).toEqual({ add: [], remove: ['b'] });
-  expect(linksSince([['a', 'b'], ['a']], ['a', 'b'])).toEqual({ add: ['b'], remove: [] });
 });
 
 test('a schedule needs a name and a day', () => {

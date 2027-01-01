@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
@@ -14,11 +14,11 @@ import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
 import { newId } from '@/lib/newId';
 import { clockText, LAST_QUARTER, quartersOf, timeOf } from '@/lib/times';
-import { useDraft } from '@/lib/useDraft';
+import { type ToSend, useDraft } from '@/lib/useDraft';
 import { colors } from '@/theme';
 
 import { addSchedule, changeSchedule, deleteSchedule, saveOnSchedule } from '../api';
-import { changesSince, linksSince, MAX_NAME, missingFromSchedule, tidyName, toggledDay, WEEKDAYS } from '../form';
+import { MAX_NAME, missingFromSchedule, tidyName, toggledDay, WEEKDAYS } from '../form';
 import { useRemove, useSave } from '../hooks';
 import type { Schedule, ScheduleRow } from '../types';
 import { notSaved } from '../wording';
@@ -50,6 +50,9 @@ export function ScheduleScreen({ scheduleId }: { scheduleId?: string }) {
 
 type Draft = ScheduleRow & { students: string[] };
 
+/** Without the students, who are saved after it. */
+const rowIn = <Changes extends Partial<Draft>>({ students: _students, ...row }: Changes) => row;
+
 function ScheduleForm({ title, opened, everyone, today }: ManageProps & { title: string; opened: Schedule | null }) {
   const goBack = useGoBack(LIST);
   const { schedules, settings, students } = everyone;
@@ -58,17 +61,12 @@ function ScheduleForm({ title, opened, everyone, today }: ManageProps & { title:
   const form = useDraft((): Draft => {
     const { name, days, starts_at } = opened ?? { name: '', days: [], starts_at: settings.starts_at };
     return { name, days, starts_at, students: students.filter(({ schedule_id }) => schedule_id === id).map((one) => one.id) };
-  });
+  }, { tidy: (typed) => ({ ...typed, name: tidyName(typed.name) }) });
   const { draft, change } = form;
-  const tried = useRef<Draft[]>([form.opened]); // as the page was opened, and every save since
-  const save = useSave(async ({ students: chosen, ...row }: Draft) => {
-    const before = tried.current;
-    tried.current = [...before, { ...row, students: chosen }];
-    // An empty new page was never saved, so what differs from it is no correction.
-    const changes = changesSince(before.slice(isNew ? 1 : 0).map(({ students: _students, ...one }) => one), row);
-    if (isNew) await addSchedule(id, row, changes);
-    else await changeSchedule(id, changes);
-    await saveOnSchedule(id, linksSince(before.map((one) => one.students), chosen));
+  const save = useSave(async (row: ScheduleRow, { changes, corrected, links }: ToSend<Draft>) => {
+    if (isNew) await addSchedule(id, row, rowIn(corrected));
+    else await changeSchedule(id, rowIn(changes));
+    await saveOnSchedule(id, links('students'));
   });
   const remove = useRemove(deleteSchedule);
   const guard = useLeaveGuard({
@@ -123,7 +121,7 @@ function ScheduleForm({ title, opened, everyone, today }: ManageProps & { title:
           edited={form.edited}
           saving={save.isPending}
           problem={save.error && notSaved(save.error, { named: 'schedule' })}
-          onSave={() => save.mutate([{ ...draft, name: tidyName(draft.name) }], { onSuccess: close })}
+          onSave={() => save.mutate([rowIn({ ...draft, name: tidyName(draft.name) }), form.send()], { onSuccess: close })}
         />
       </Card>
       {opened && (

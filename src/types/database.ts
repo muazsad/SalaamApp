@@ -111,6 +111,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"earlier_days": {
+                  Row: {
+                    "days": (number)[] | null,"student_id": string,"until": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "days"?: (number)[] | null,"student_id": string,"until": string
+                  }
+                  Update: {
+                    "days"?: (number)[] | null,"student_id"?: string,"until"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "earlier_days_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"finished_juz": {
                   Row: {
                     "finished_on": string,"juz": number,"student_id": string

@@ -1,7 +1,6 @@
 // The rules of the Manage forms: what may be saved, and what a change comes down to.
 
 import { emailInput } from '@/features/auth/rules';
-import { changesIn, type Links, linksIn } from '@/lib/changes';
 import { type Day, daysBetween } from '@/lib/dates';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
@@ -77,16 +76,6 @@ export function readDetails(draft: DetailsDraft, needs: Needs): { details: Detai
 
 export const toggled = (chosen: readonly string[], id: string): string[] =>
   chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id];
-
-/**
- * What a save has to send when earlier tries of it failed: any of them may have arrived with only its answer
- * lost. So whatever one of them had different is sent too, and the rest may have been changed by someone else.
- */
-export const changesSince = <Row extends object>(before: readonly Row[], row: Row): Partial<Row> =>
-  Object.assign({}, ...before.map((one) => changesIn(one, row)));
-
-/** The same for what was added to a list, and taken away from it. */
-export const linksSince = ([opened, ...tried]: readonly (readonly string[])[], after: readonly string[]): Links => linksIn(opened, after, tried);
 
 /** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */
 export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>

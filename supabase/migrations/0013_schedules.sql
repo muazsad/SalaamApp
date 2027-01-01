@@ -71,7 +71,8 @@ revoke execute on function private.who_comes(uuid, date, date, time), public.who
 grant  execute on function private.who_comes(uuid, date, date, time), public.who_comes(uuid, date) to authenticated;
 
 -- What is still to be entered -----------------------------------------------------
--- As in 0011, except that it does not wait for a student who is not expected yet, or not today.
+-- As in 0011, except that it does not wait for a student who is not expected yet, or not today. So a class of which
+-- nobody comes today is done, although its teacher can still take attendance.
 
 create or replace function private.class_progress()
 returns table (
@@ -100,9 +101,9 @@ begin
              where ct.class_id = c.id
              order by st.display_name
            ),
-           count(*) filter (where a.status is null and w.comes = 'now')::integer,
+           count(*) filter (where a.status is null and w.comes = 'now' and comes_today)::integer,
            coalesce(array_agg(s.full_name order by s.full_name, s.id) filter (
-             where (a.status in ('present', 'late') or a.status is null and w.comes = 'now')
+             where (a.status in ('present', 'late') or a.status is null and w.comes = 'now' and comes_today)
                and exists (select from public.student_setup su where su.student_id = s.id)
                and not exists (select from public.recitations r where r.student_id = s.id and r.day = today)
            ), '{}')
@@ -110,20 +111,63 @@ begin
     cross join lateral public.who_comes(c.id, today) as w
     join public.students s on s.id = w.student_id
     left join public.attendance a on a.student_id = s.id and a.day = today
+    cross join lateral (select cardinality(private.days_of(s.id, array[today])) > 0 as comes_today) as expected
     group by c.id, c.name
     order by c.name;
 end;
 $$;
 
 -- The early warnings --------------------------------------------------------------
--- Only the days on which the student comes count.
+-- Only the days on which the student comes count. When a schedule changes, or someone moves to another one, the
+-- days before that go by the old one. The app cannot read or change this.
+
+create table public.earlier_days (
+  student_id uuid not null references public.students on delete cascade,
+  until      date not null,                         -- the day of the change, which goes by the new days
+  days       smallint[],                            -- null for every school day
+  primary key (student_id, until)
+);
+
+alter table public.earlier_days enable row level security;
+revoke all on public.earlier_days from public, anon, authenticated;
+grant  all on public.earlier_days to service_role;
+
+-- The first change of a day counts: what was chosen in between was never used.
+create function private.remember_earlier_days() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_table_name = 'students' then
+    insert into public.earlier_days (student_id, until, days)
+    values (old.id, private.school_today(), (select s.days from public.schedules s where s.id = old.schedule_id))
+    on conflict do nothing;
+  else
+    insert into public.earlier_days (student_id, until, days)
+    select s.id, private.school_today(), old.days from public.students s where s.schedule_id = old.id
+    on conflict do nothing;
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+revoke execute on function private.remember_earlier_days() from public, anon, authenticated;
+
+create trigger remember_earlier_days before update of schedule_id on public.students
+  for each row when (old.schedule_id is distinct from new.schedule_id) execute function private.remember_earlier_days();
+create trigger remember_earlier_days before update of days on public.schedules
+  for each row when (old.days is distinct from new.days) execute function private.remember_earlier_days();
+create trigger remember_days_of_deleted before delete on public.schedules
+  for each row execute function private.remember_earlier_days();
 
 create or replace function private.days_of(p_student_id uuid, p_days date[]) returns date[]
 language sql stable set search_path = '' as $$
-  select case when own.days is null and not exists (select from public.times_away a where a.student_id = p_student_id) then p_days
+  select case when own.days is null
+      and not exists (select from public.times_away a where a.student_id = p_student_id)
+      and not exists (select from public.earlier_days e where e.student_id = p_student_id) then p_days
   else array(
     select d from unnest(p_days) as d
-    where (own.days is null or extract(isodow from d)::smallint = any (own.days))
+    left join lateral (
+      select e.until, e.days from public.earlier_days e where e.student_id = p_student_id and e.until > d order by e.until limit 1
+    ) as earlier on true
+    where extract(isodow from d)::smallint = any (case when earlier.until is null then own.days else earlier.days end) is not false
       and not exists (select from public.times_away a where a.student_id = p_student_id and d >= a.left_on and d < a.back_on)
     order by d desc
   ) end
