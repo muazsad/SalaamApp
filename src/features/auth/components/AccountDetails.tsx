@@ -17,7 +17,7 @@ import { DeleteAccount } from './DeleteAccount';
 
 export function AccountDetails() {
   const router = useRouter();
-  const signOut = useSignOut();
+  const { signOut, isPending } = useSignOut();
   const me = useMe().data;
   if (!me) return null; // the root layout does not open this screen without a person
 
@@ -43,7 +43,7 @@ export function AccountDetails() {
           )}
         </View>
         {other !== null && <Button label="Switch view" onPress={() => switchTo(other)} />}
-        <Button kind="plain" label="Sign out" onPress={() => signOut.mutate()} />
+        <Button kind="plain" label={isPending ? 'Signing out' : 'Sign out'} disabled={isPending} onPress={signOut} />
       </Section>
       <MessagesCard />
       {testSite ? <testSite.SharedLogin /> : <DeleteAccount />}
