@@ -1,7 +1,6 @@
 // Loads and saves the attendance of one class on one day. The database decides who may: a teacher of
-// the class, or an admin. Marking a student absent today also queues the alerts, in the database.
+// the class, or an admin. It also notes who marked each student, and queues the alerts for an absence.
 
-import { getUserId } from '@/features/auth/api';
 import type { Day } from '@/lib/dates';
 import { rows, supabase } from '@/lib/supabase';
 
@@ -36,10 +35,9 @@ export async function saveAttendance(day: Day, { assumedPresent, marked }: Atten
     if (error) throw error;
   }
   if (marked.length > 0) {
-    const by = { marked_by: await getUserId(), marked_at: new Date().toISOString() };
     const { error } = await supabase
       .from('attendance')
-      .upsert(marked.map(({ id, status }) => ({ student_id: id, day, status, ...by })), { onConflict: ONE_PER_DAY });
+      .upsert(marked.map(({ id, status }) => ({ student_id: id, day, status })), { onConflict: ONE_PER_DAY });
     if (error) throw error;
   }
 }
