@@ -41,18 +41,21 @@ export function Strand({ hidden = false, run = false }: { hidden?: boolean; run?
 
 type OnThreadProps = PropsWithChildren<{ bead: ReactNode; first: boolean; last: boolean }>;
 
-/** One line of a list that hangs on a thread: its bead, and the thread down to the next one. */
+/**
+ * One line of a list that hangs on a thread: its bead, and the thread down to the next one. The thread is drawn
+ * behind the beads and takes no room. When it was made of parts that grow between them, as in BeadList but one level
+ * deeper, every line became as tall as the whole page on a phone, though not in a browser.
+ */
 export function OnThread({ bead, first, last, children }: OnThreadProps) {
   const room = useShapeSize(32);
+  const middle = room / 2;
   return (
     <View style={styles.hanging}>
       <View style={[styles.side, { minWidth: room }]}>
-        <View style={[styles.side, { minHeight: room }]}>
-          <View style={[styles.down, first && styles.hidden]} />
-          {bead}
-          <View style={[styles.down, last && styles.hidden]} />
-        </View>
-        {!last && <View style={styles.down} />}
+        {!(first && last) && (
+          <View style={[styles.down, { top: first ? middle : 0 }, last ? { height: middle } : { bottom: 0 }]} />
+        )}
+        <View style={[styles.middle, { minHeight: room }]}>{bead}</View>
       </View>
       <View style={[styles.beside, !last && styles.room]}>{children}</View>
     </View>
@@ -67,7 +70,8 @@ const styles = StyleSheet.create({
   hidden: { backgroundColor: 'transparent' },
   hanging: { flexDirection: 'row', gap: spacing.m },
   side: { alignItems: 'center' },
-  down: { flexGrow: 1, width: line.thread, backgroundColor: colors.thread },
+  middle: { justifyContent: 'center' },
+  down: { position: 'absolute', width: line.thread, backgroundColor: colors.thread },
   beside: { flex: 1 },
   room: { paddingBottom: spacing.m },
 });

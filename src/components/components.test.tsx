@@ -15,6 +15,7 @@ import { Stepper } from './Stepper';
 import { Sheet } from './Sheet';
 import { mostInBar } from './TabbedView';
 import { TextLink } from './TextLink';
+import { Bead, OnThread } from './Thread';
 import { TickTabs } from './TickTabs';
 import { Tile } from './Tile';
 import { useHeadingScrolls } from './useStacked';
@@ -210,6 +211,24 @@ describe('beads on a thread', () => {
     await render(<Beads beads={ayahs(3)} cell={46} />);
     expect(StyleSheet.flatten(screen.getByRole('button', { name: 'An-Nisa 98, 2 lines' }).props.style).width).toBe(`${Math.floor(10000 / count) / 100}%`);
   });
+});
+
+// Jest lays nothing out, and a browser does it in another way than a phone, so this looks for what went wrong there.
+test('the thread down a list takes no room, or a phone makes every line as tall as the page', async () => {
+  type Node = { props: { style?: object }; children: (Node | string)[] | null };
+  const style = (node: Node) => StyleSheet.flatten(node.props.style) as Record<string, unknown>;
+  const under = (node: Node): Node[] => [node, ...(node.children ?? []).filter((one) => typeof one !== 'string').flatMap(under)];
+  for (const [first, last] of [[true, false], [false, false], [false, true], [true, true]]) {
+    const { toJSON, unmount } = await render(
+      <OnThread bead={<Bead size={32} />} first={first} last={last}>
+        <Text>Juz 5</Text>
+      </OnThread>,
+    );
+    const side = under((toJSON() as unknown as Node).children?.[0] as Node);
+    expect(side.filter((node) => 'flexGrow' in style(node) || 'flex' in style(node))).toEqual([]);
+    expect(side.filter((node) => style(node).position === 'absolute')).toHaveLength(first && last ? 0 : 1);
+    await unmount();
+  }
 });
 
 test('a title grows with the phone text size by as many points as the text does', async () => {
