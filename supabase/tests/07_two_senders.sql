@@ -66,8 +66,9 @@ select is((select count(*) from public.messages m join public.students s on s.id
   where s.full_name like 'Two senders %'), 4::bigint, 'four messages are waiting');
 
 -- However the database chooses to look for them, one sender must not take more than it asks for. This is the way
--- it chooses when it thinks that the table is nearly empty.
-select dblink_exec('sender_1', 'set enable_hashjoin = off; set enable_mergejoin = off; set enable_hashagg = off; set enable_sort = off; set enable_material = off');
+-- it chooses when it knows that the table is nearly empty.
+select dblink_exec('sender_1', 'analyze public.messages');
+select dblink_exec('sender_1', 'set enable_hashjoin = off; set enable_mergejoin = off; set enable_material = off; set enable_sort = off; set enable_hashagg = off');
 
 -- Both senders are in the middle of their work: neither has finished.
 select dblink_exec('sender_1', 'begin');
