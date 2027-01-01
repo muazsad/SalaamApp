@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -45,6 +45,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 | Before the pilot | School grades first, then early warnings with school breaks, the admin's daily summary, fuller attendance, parents reporting an absence, and announcements. |
 | When a juz was last heard | The app works it out from what was recorded. It never asks. Until something is recorded, it shows "Not heard". |
 | School grades | Entered like a lesson: one student, one school class after the other, never a table of all students. Old grades are kept. A grade under 70 is pointed out to admins only. Section 14. |
+| Early warnings | No new sabaq for 7 school days, a finished juz not heard for more than 21, and several Fails in a row. School breaks do not count. For admins only. Section 15. |
 
 ### Assumed until someone confirms
 
@@ -76,8 +77,9 @@ Build with these. The last column shows what changes if one is wrong.
 | See school grades | Own children | Own class | Everyone |
 | Enter school grades, and correct today's | No | Own class | Everyone |
 | See which grades are under 70, as an alert | No | No | Yes |
+| See early warnings | No | No | Yes |
 | Add students, parents, teachers, classes and school classes | No | No | Yes |
-| Change school settings | No | No | Yes |
+| Change school settings and school breaks | No | No | Yes |
 
 - An admin creates every account. There is no public sign-up.
 - One person can be both a teacher and a parent. They get a "Switch view" button on the account screen. A teacher whose child is in another class sees that child as any parent would, without mistake counts.
@@ -307,7 +309,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 
 ### Students, and the student page
 
-- A searchable list. Admins see all classes, and above the list whose grades are under 70 (section 14).
+- A searchable list. Admins see all classes, and above the list the early warnings (section 15) and whose grades are under 70 (section 14).
 - **School grades:** the student's school classes, each with the last grade. Section 14.
 - **Set-up:** lines per page, publisher, current juz, finished juz, forwards or backwards. A new student has no set-up yet, so ask for it first.
 - **History:** a week at a time, laid out like the record book, with the week's total sabaq lines.
@@ -321,6 +323,7 @@ Everyone starts as Present. Tap a student to switch between Present, Late, Absen
 - **People:** add a parent or teacher, link parents to children, remove a login. Each person shows "Messages on" or "No messages yet", so the school can see who still needs help with the app. "Share invitation" opens the phone's share sheet with a ready-written message: the app link and the email to sign in with.
 - **Classes:** add, rename, choose teachers. Adding a second teacher covers an absent one.
 - **School classes:** math, English and so on, and who takes them. Section 14.
+- **School breaks:** the holidays, which early warnings leave out. Section 15.
 - **School:** name, time zone, school days, message time, how long to wait before telling parents of an absence, study days per year.
 
 ### Daily record (parent home)
@@ -666,6 +669,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - A phone moves to whoever signed in on it last.
 - Deleting a teacher's or parent's login keeps the students' records.
 - School grades: everything under "Who may do what" in section 14, also for someone who asks the database without the app.
+- Early warnings: each warning on the day before it is due and on the day itself, with a break, a day off and a booked test in between. Nobody but an active admin gets an answer.
 
 **Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The right day on a phone whose own date is wrong. The daily message on the day the clocks change.
 
@@ -714,7 +718,7 @@ ControlPad does more than sections 3 to 5 cover. Until a feature moves, it stays
 | Order | Feature | Notes |
 |---|---|---|
 | 1 | School grades | Section 14. |
-| 2 | Early warnings | No new sabaq for 7 school days. A finished juz not heard for more than 21. Several Fails in a row. Needs school breaks, so holidays do not count. |
+| 2 | Early warnings | Section 15. |
 | 3 | Admin's daily summary | Today's problems, and which teachers still have lessons or attendance to enter. |
 | 4 | Fuller attendance | Arrival times, tardy counts, and separate schedules such as *Full time* and *Quran only*. Until then, make these two separate classes. |
 | 5 | Parents reporting an absence | From the app, or by text once SMS works. An admin approves it. |
@@ -804,6 +808,53 @@ Each is the simplest one. Nothing else is built on them.
 - Left out from the website: the weekly table of all students, a note on a grade, the dates and the GCVS code of a school class, expected pace, "no update for 10 days", the fastest drops, and alerts about missing work.
 - Who takes a school class is chosen on the page of that school class only. A new student is added there, once for each.
 - A wrong grade that is only noticed a day later stays in the list. The right one is entered as a new grade.
+
+---
+
+## 15. Early warnings and school breaks
+
+The app shows an admin which students are falling behind, before it becomes a problem. Nobody has to look for it, and nobody gets a message.
+
+### School breaks
+
+- Manage has a page "School breaks": add one, change one, delete one. A break has a name, such as Spring break, a first day and a last day. A break of one day has the same day twice.
+- **A school day** is a day of the week on which the school is open (section 4, School), and that is not in a break.
+- Breaks only matter where school days are counted. Lessons and attendance can still be recorded in a break, and everything that was recorded shows as always.
+- A change counts at once, also for a break in the past: the warnings are worked out anew each time they are loaded.
+
+### The warnings
+
+| Warning | When |
+|---|---|
+| No new sabaq | 7 school days have gone by since the last sabaq. |
+| Juz not heard | More than 21 school days have gone by since a finished juz was last heard, in a dhor or a juz test. |
+| Fails in a row | The last 3 sabaqs, the last 3 sabaq paras or the last 3 dhors were all Fail. |
+
+- **Today never counts,** because today's lesson may still come. So a warning about 7 school days comes on the day after the seventh.
+- A sabaq counts whatever its result. Three Fails have a warning of their own.
+- For a student without any sabaq, the days count from when the student was added. For a juz that was never heard, or was marked as finished after it was last heard, they count from when it was marked as finished.
+- Days on which the student was absent do count. A student who has been ill for two weeks is behind as well, and the admin can see why.
+- While a juz test is booked for today or a later day, the first two wait: the student is preparing for the test.
+- A student with all 30 juz finished gets no warning about sabaq.
+- A student who has left the school gets no warnings.
+- Juz tests do not count as Fails in a row. They are rare, and the admin sees them on the student page.
+
+### Where they show
+
+- At the top of Students, for admins only: each student with a warning, and what it is about. One row for each student, however many warnings there are. Students without a new sabaq or with Fails in a row come first. A tap opens the student page.
+- A warning goes away by itself, with the next sabaq, the next time the juz is heard, or the next result that is not Fail.
+- Teachers and parents see nothing about it. The database answers only an active admin.
+- Five students show at first, and "Show all" opens the rest.
+
+### Choices that are not Muaz's yet
+
+Each is the simplest one. Nothing else is built on them.
+
+- Three Fails in a row. The list of features says "several".
+- The 7, the 21 and the 3 are fixed, not school settings. They stand in one place, the function `early_warnings`.
+- For admins only, like the grades under 70. The website also texted parents about the first two.
+- Breaks do not show to parents, and the days of a break can still be tapped in the daily record.
+- Left out from the website: half days, days with another start time, and days off for only some students.
 
 ---
 
@@ -1414,6 +1465,11 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - `delete_grade` deletes today's grade by its id.
 - `low_grades` says who is under 70, and answers only an admin.
 
+`0010_early_warnings.sql` is for section 15.
+
+- `school_breaks` holds the breaks. Everyone who is signed in may read them, and only admins change them.
+- `early_warnings` says which students have a warning, one row for each, and answers only an admin.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1490,6 +1546,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | The school's time zone has to be one that exists (migration 0005). | With an unknown one the app opened blank for everyone, and no admin could put it right in the app. |
 | The app goes by the server's clock, and nothing can be recorded for a day to come (migration 0007). | On a phone with the wrong date, today's absences were saved for another day, and nobody was told. |
 | The database notes who recorded a lesson and who marked attendance (migration 0008). | Without the app, a teacher could put a note to parents under another teacher's name. |
+| Added section 15, early warnings and school breaks. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 

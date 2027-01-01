@@ -1,4 +1,4 @@
-import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose } from './form';
+import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromBreak, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, sortBreaks, startingOn, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose } from './form';
 import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
@@ -107,4 +107,28 @@ test('a new teacher is active and no admin, and only teachers who work here can 
     ({ id, staff: is_active === null ? null : { display_name: id, is_admin: false, is_active, class_ids: [] } }) as unknown as Person;
   const people = [someone('here', true), someone('gone', false), someone('still in this class', false), someone('parent', null)];
   expect(teachersToChoose(people, ['still in this class']).map(({ id }) => id)).toEqual(['here', 'still in this class']);
+});
+
+test('a break needs a name and a day, and never lasts longer than a year', () => {
+  const draft = { name: 'Spring break', starts_on: '2027-02-01', ends_on: '2027-02-05' };
+  expect(missingFromBreak(draft)).toBeNull();
+  expect(missingFromBreak({ ...draft, name: '  ' })).toBe('Enter the name of the break');
+  expect(missingFromBreak({ name: 'Spring break', starts_on: null, ends_on: null })).toBe('Choose the first day');
+  expect(missingFromBreak({ ...draft, ends_on: '2028-02-02' })).toBeNull(); // as many days as the database takes
+  expect(missingFromBreak({ ...draft, ends_on: '2028-02-03' })).toBe('Longer than a year');
+});
+
+test('the first day of a break is its last day too, until another one is chosen', () => {
+  expect(startingOn({ name: '', starts_on: null, ends_on: null }, '2027-02-01')).toEqual({ starts_on: '2027-02-01', ends_on: '2027-02-01' });
+  const draft = { name: '', starts_on: '2027-02-01', ends_on: '2027-02-05' };
+  expect(startingOn(draft, '2027-02-05')).toEqual({ starts_on: '2027-02-05' });
+  expect(startingOn(draft, '2027-02-06')).toEqual({ starts_on: '2027-02-06', ends_on: '2027-02-06' });
+});
+
+test('breaks that are over come last, the latest first. One that ends today is not over', () => {
+  const made = (id: string, starts_on: string, ends_on: string) => ({ id, name: id, starts_on, ends_on });
+  const breaks = [made('autumn', '2026-10-05', '2026-10-09'), made('november', '2026-11-26', '2026-11-27'), made('winter', '2026-12-24', '2026-12-30'), made('spring', '2027-02-01', '2027-02-05')];
+  const ids = ({ coming, over }: ReturnType<typeof sortBreaks>) => [coming.map(({ id }) => id), over.map(({ id }) => id)];
+  expect(ids(sortBreaks(breaks, '2026-12-30'))).toEqual([['winter', 'spring'], ['november', 'autumn']]);
+  expect(ids(sortBreaks(breaks, '2026-12-31'))).toEqual([['spring'], ['winter', 'november', 'autumn']]);
 });

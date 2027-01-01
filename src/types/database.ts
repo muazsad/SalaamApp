@@ -341,6 +341,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"school_breaks": {
+                  Row: {
+                    "ends_on": string,"id": string,"name": string,"starts_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ends_on": string,"id"?: string,"name": string,"starts_on": string
+                  }
+                  Update: {
+                    "ends_on"?: string,"id"?: string,"name"?: string,"starts_on"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"school_settings": {
                   Row: {
                     "absence_alert_minutes": number,"daily_message_at": string,"id": boolean,"school_days": (number)[],"school_name": string,"study_days_per_year": number,"time_zone": string
@@ -446,6 +460,11 @@ isOneToOne: false
                            },
 "delete_recitation":
 { Args: { "p_put_back"?: Json,"p_recitation_id": string,"p_student_id": string }; Returns: undefined
+                           },
+"early_warnings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "fails": (Database["public"]['Enums']["recitation_kind"])[],"last_sabaq": string,"no_sabaq": number,"student_id": string,"unheard": (number)[]
+            }[]
                            },
 "juz_heard":
 { Args: { "p_class_id": string,"p_day": string,"p_student_id"?: string }; Returns: {

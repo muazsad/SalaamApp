@@ -30,13 +30,14 @@ select results_eq($$
 $$, $$ values
   ('delete_grade(uuid,uuid)' collate "C"),
   ('delete_recitation(uuid,uuid,jsonb)'),
+  ('early_warnings()'),
   ('juz_heard(uuid,date,uuid)'),
   ('low_grades()'),
   ('register_push_token(text)'),
   ('save_grade(uuid,uuid,jsonb,uuid)'),
   ('save_recitation(uuid,date,recitation_kind,smallint,jsonb,smallint,recitation_result,text,jsonb,uuid)'),
   ('server_time()')
-$$, 'signed in: only these eight functions can be called from the app');
+$$, 'signed in: only these nine functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -45,7 +46,7 @@ select results_eq($$
   order by 1
 $$, $$ values
   ('attendance' collate "C"), ('class_teachers'), ('classes'), ('course_students'), ('courses'), ('finished_juz'), ('guardians'),
-  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('school_settings'),
+  ('next_portions'), ('push_tokens'), ('recitation_mistakes'), ('recitations'), ('school_breaks'), ('school_settings'),
   ('staff'), ('student_setup'), ('students')
 $$, 'signed in: profiles, messages, push_tickets and grades can never be written from the app');
 

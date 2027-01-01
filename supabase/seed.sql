@@ -6,6 +6,8 @@
 --
 -- Everyone has lessons up to the last school day, so that a teacher can go on where they stopped and a
 -- parent has something to read. Only Aisha and Noor are new: they have no set-up and no lessons yet.
+-- An admin sees early warnings about a few of them: Haroon has had no new sabaq for 8 school days, Yahya's
+-- last three dhors were Fail, and some students with many finished juz have not recited all of them lately.
 --
 --   admin@example.com       admin
 --   kareem@example.com      teaches Class 1, and is a parent of Idris in Class 2
@@ -67,6 +69,11 @@ insert into public.staff (profile_id, display_name, is_admin) values
   ('00000000-0000-4000-8000-000000000001', 'Ustadha Salma',  true),
   ('00000000-0000-4000-8000-000000000002', 'Ustadh Kareem',  false),
   ('00000000-0000-4000-8000-000000000003', 'Ustadha Maryam', false);
+
+-- A week off, in a month or so.
+insert into public.school_breaks (name, starts_on, ends_on)
+select 'Made-up break', monday, monday + 6
+from (select private.school_today() + 36 - extract(isodow from private.school_today())::integer as monday) as later;
 
 insert into public.classes (id, name) values
   ('00000000-0000-4000-8000-000000000201', 'Class 1'),
@@ -295,12 +302,16 @@ begin
       end if;
       mix := (one.n * 5 + on_day.back * 3) % 11;
       how := case when mix = 0 then 'fail' when mix <= 2 then 'mistakes' else 'good' end;
-      dhor_how := case when mix = 5 then 'fail' when mix = 7 then 'mistakes' else 'good' end;
+      dhor_how := case when mix = 5 or (one.n = 23 and on_day.back <= 3) then 'fail' when mix = 7 then 'mistakes' else 'good' end;
       dhor := jsonb_build_object('juz', one.finished[half / 2 % cardinality(one.finished) + 1],
                                  'quarters', case half % 2 when 0 then '[1, 2]' else '[3, 4]' end::jsonb);
-      perform pg_temp.seed_lesson(who, teacher, on_day.day, 'sabaq', 1::smallint,
-        jsonb_build_object('start_surah', one.surah, 'start_ayah', ayah, 'end_surah', one.surah, 'end_ayah', ayah + one.ayahs - 1, 'lines', one.lines),
-        how, case how when 'fail' then 9 when 'mistakes' then 3 end, case how when 'fail' then 'Please listen to this at home tonight.' end);
+      if one.n = 13 and on_day.back <= 8 then
+        how := 'fail';  -- no sabaq at all, so nothing moves on
+      else
+        perform pg_temp.seed_lesson(who, teacher, on_day.day, 'sabaq', 1::smallint,
+          jsonb_build_object('start_surah', one.surah, 'start_ayah', ayah, 'end_surah', one.surah, 'end_ayah', ayah + one.ayahs - 1, 'lines', one.lines),
+          how, case how when 'fail' then 9 when 'mistakes' then 3 end, case how when 'fail' then 'Please listen to this at home tonight.' end);
+      end if;
       perform pg_temp.seed_lesson(who, teacher, on_day.day, 'sabaq_para', 1::smallint,
         jsonb_build_object('juz', one.juz, 'page_from', one.page, 'page_to', one.page + 4 + (20 - on_day.back) / 4), 'good');
       perform pg_temp.seed_lesson(who, teacher, on_day.day, 'dhor', 1::smallint, dhor,

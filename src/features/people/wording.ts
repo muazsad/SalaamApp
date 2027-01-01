@@ -1,9 +1,11 @@
 // The words of the Manage screens.
 
+import { fullDate } from '@/features/children/days';
+import type { Day } from '@/lib/dates';
 import { Refused } from '@/lib/supabase';
 
 import { hasLeft } from './form';
-import type { Course, Details, Everyone, ManagedStudent, Person } from './types';
+import type { BreakRow, Course, Details, Everyone, ManagedStudent, Person } from './types';
 
 /** "1 student", "2 students" */
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -72,6 +74,10 @@ export function classText(classId: string, { people, students }: Everyone, today
 /** "24 students": how many of those who take it are at the school now. */
 export const courseText = ({ student_ids }: Course, { students }: Everyone, today: string): string =>
   count(students.filter((student) => student_ids.includes(student.id) && !hasLeft(student, today)).length, 'student');
+
+/** "Monday 1 February to Sunday 7 February", or only the day when it is one. */
+export const breakText = ({ starts_on, ends_on }: Pick<BreakRow, 'starts_on' | 'ends_on'>, today: Day): string =>
+  starts_on === ends_on ? fullDate(starts_on, today) : `${fullDate(starts_on, today)} to ${fullDate(ends_on, today)}`;
 
 /** The app's address in the stores, or the page that leads there. There is none before the release. */
 const APP_LINK = process.env.EXPO_PUBLIC_APP_LINK || null;
