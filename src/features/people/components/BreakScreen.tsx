@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
@@ -17,7 +17,7 @@ import type { Day } from '@/lib/dates';
 import { newId } from '@/lib/newId';
 
 import { addBreak, changeBreak, deleteBreak } from '../api';
-import { type BreakDraft, changesIn, MAX_NAME, missingFromBreak, startingOn, tidyName } from '../form';
+import { type BreakDraft, changesSince, MAX_NAME, missingFromBreak, startingOn, tidyName } from '../form';
 import { useDraft, useRemove, useSave } from '../hooks';
 import type { BreakRow, SchoolBreak } from '../types';
 import { notSaved } from '../wording';
@@ -47,12 +47,17 @@ export function BreakScreen({ breakId }: { breakId?: string }) {
 
 function BreakForm({ title, opened, today }: { title: string; opened: SchoolBreak | null; today: Day }) {
   const goBack = useGoBack(LIST);
-  const [first] = useState(opened); // as it was when the page was opened
+  const tried = useRef<BreakRow[]>(opened ? [opened] : []); // as the page was opened, and every save since
+  const [isNew] = useState(!opened);
   const [id] = useState(() => opened?.id ?? newId());
   const form = useDraft((): BreakDraft => ({ name: opened?.name ?? '', starts_on: opened?.starts_on ?? null, ends_on: opened?.ends_on ?? null }));
   const { draft, change } = form;
   const [choosing, setChoosing] = useState<'first' | 'last' | null>(null);
-  const save = useSave((row: BreakRow) => (first ? changeBreak(id, changesIn<BreakRow>(first, row)) : addBreak(id, row)));
+  const save = useSave((row: BreakRow) => {
+    const changes = changesSince(tried.current, row);
+    tried.current.push(row);
+    return isNew ? addBreak(id, row, changes) : changeBreak(id, changes);
+  });
   const remove = useRemove(deleteBreak);
   const guard = useLeaveGuard({
     edited: form.edited,

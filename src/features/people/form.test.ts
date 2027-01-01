@@ -1,4 +1,4 @@
-import { hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromBreak, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, sortBreaks, startingOn, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose } from './form';
+import { changesSince, hasLeft, isChanged, LAST_QUARTER, linksToSave, missingFromBreak, missingFromSettings, onlyClass, quartersOf, readDetails, readPhone, clockText, phoneText, settingsToSave, sortBreaks, startingOn, startTeaching, teachersToChoose, tidyName, timeOf, toggled, WEEKDAYS, withAll, zonesToChoose, studentsToChoose } from './form';
 import type { ManagedStudent, Person, Settings } from './types';
 
 test.each([
@@ -107,6 +107,15 @@ test('a new teacher is active and no admin, and only teachers who work here can 
     ({ id, staff: is_active === null ? null : { display_name: id, is_admin: false, is_active, class_ids: [] } }) as unknown as Person;
   const people = [someone('here', true), someone('gone', false), someone('still in this class', false), someone('parent', null)];
   expect(teachersToChoose(people, ['still in this class']).map(({ id }) => id)).toEqual(['here', 'still in this class']);
+});
+
+test('a later try sends what any earlier one had different, and nothing else', () => {
+  const opened = { name: 'Spring', starts_on: '2027-02-01', ends_on: '2027-02-05' };
+  expect(changesSince([], opened)).toEqual({});
+  expect(changesSince([opened], opened)).toEqual({});
+  expect(changesSince([opened], { ...opened, ends_on: '2027-02-08' })).toEqual({ ends_on: '2027-02-08' });
+  // The try with the 8th may have arrived, so going back to the 5th has to be said.
+  expect(changesSince([opened, { ...opened, ends_on: '2027-02-08' }], { ...opened, name: 'Break' })).toEqual({ name: 'Break', ends_on: '2027-02-05' });
 });
 
 test('a break needs a name and a day, and never lasts longer than a year', () => {

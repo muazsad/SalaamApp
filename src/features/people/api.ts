@@ -117,9 +117,14 @@ export async function saveCourse(id: string, name: string | null, students: Link
   if (students.remove.length > 0) check(await supabase.from('course_students').delete().eq('course_id', id).in('student_id', students.remove));
 }
 
-/** Sent again after an answer got lost, it is not added twice, and does not undo what someone else changed since. */
-export async function addBreak(id: string, schoolBreak: BreakRow): Promise<void> {
-  check(await supabase.from('school_breaks').upsert({ id, ...schoolBreak }, { ignoreDuplicates: true }));
+/**
+ * Sent again after an answer got lost, it is not added twice. Then only what was corrected since the earlier try
+ * is changed, so that it does not undo what someone else changed.
+ */
+export async function addBreak(id: string, schoolBreak: BreakRow, corrected: Partial<BreakRow> = {}): Promise<void> {
+  const added = await supabase.from('school_breaks').upsert({ id, ...schoolBreak }, { ignoreDuplicates: true }).select('id');
+  check(added);
+  if (added.data?.length === 0) await changeBreak(id, corrected);
 }
 
 export async function changeBreak(id: string, changes: Partial<BreakRow>): Promise<void> {

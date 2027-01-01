@@ -81,6 +81,13 @@ export const changesIn = <Draft extends object>(opened: Draft, draft: Draft): Pa
   return Object.fromEntries(keys.map((key) => [key, draft[key]])) as Partial<Draft>;
 };
 
+/**
+ * What a save has to send when earlier tries of it failed: any of them may have arrived with only its answer
+ * lost. So whatever one of them had different is sent too, and the rest may have been changed by someone else.
+ */
+export const changesSince = <Row extends object>(before: readonly Row[], row: Row): Partial<Row> =>
+  Object.assign({}, ...before.map((one) => changesIn(one, row)));
+
 export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean => Object.keys(changesIn(opened, draft)).length > 0;
 
 /** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */

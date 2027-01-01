@@ -841,7 +841,7 @@ The app shows an admin which students are falling behind, before it becomes a pr
 - Days on which the student was absent do count. A student who has been ill for two weeks is behind as well, and the admin can see why.
 - While a juz test is booked for today or a later day, the first two wait: the student is preparing for the test.
 - A student with all 30 juz finished gets no warning about sabaq.
-- A student who has left the school gets no warnings.
+- A student who has left the school gets no warnings. If they come back, the days they were away are left out, like a break.
 - Juz tests do not count as Fails in a row. They are rare, and the admin sees them on the student page.
 
 ### Where they show
@@ -856,6 +856,7 @@ The app shows an admin which students are falling behind, before it becomes a pr
 Each is the simplest one. Nothing else is built on them.
 
 - Three Fails in a row. The list of features says "several".
+- Days on which a student was absent count toward the first two warnings.
 - The 7, the 21 and the 3 are fixed, not school settings. They stand in one place, the function `early_warnings`.
 - For admins only, like the grades under 70. The website also texted parents about the first two.
 - Breaks do not show to parents, and the days of a break can still be tapped in the daily record.
@@ -1497,6 +1498,7 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 `0010_early_warnings.sql` is for section 15.
 
 - `school_breaks` holds the breaks. Everyone who is signed in may read them, and only admins change them.
+- `private.times_away` holds when a student who came back had been away. A trigger fills it from `left_on`.
 - `early_warnings` says which students have a warning, one row for each, and answers only an admin.
 
 `0011_daily_summary.sql` is for section 16. `class_progress` says for each class what is still to be entered today, and answers only an admin.

@@ -478,6 +478,7 @@ test('an admin adds a break, moves its last day and deletes it', async () => {
   const [[first, row], [second]] = server.addBreak.mock.calls;
   expect(row).toEqual({ name: 'Spring break', starts_on: '2027-01-04', ends_on: '2027-01-08' });
   expect(second).toBe(first); // so that a save that did arrive is not added twice
+  expect(server.addBreak).toHaveBeenLastCalledWith(first, row, {});
 
   await tap(/^Spring break/);
   school = { ...school, breaks: [{ ...school.breaks[0], name: 'Winter break' }] }; // on another phone
@@ -495,6 +496,29 @@ test('an admin adds a break, moves its last day and deletes it', async () => {
   await tap('Delete');
   await sees('There are no breaks yet.');
   expect(server.deleteBreak).toHaveBeenCalledWith(first);
+});
+
+test('a correction counts after a save whose answer got lost', async () => {
+  // What the database does: the first save adds the break, and a later one of the same break only corrects it.
+  server.addBreak.mockImplementation(async (id, one, corrected) => {
+    const there = school.breaks.find((other) => other.id === id);
+    school = { ...school, breaks: [there ? { ...there, ...corrected } : { id, ...one }] };
+  });
+  const lost = async (...sent: Parameters<typeof server.addBreak>) => {
+    await server.addBreak.getMockImplementation()!(...sent);
+    throw NO_CONNECTION;
+  };
+  await open('/staff/manage/breaks/new');
+  await type('Name of the break', 'Sprong break');
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Choose the first day' })[0]);
+  await tap('Thursday 31 December 2026');
+  server.addBreak.mockImplementationOnce(lost);
+  await tap('Save the break');
+  await sees(NOT_SAVED);
+  school = { ...school, breaks: [{ ...school.breaks[0], ends_on: '2027-01-04' }] }; // on another phone
+  await type('Name of the break', 'Spring break');
+  await tap('Save the break');
+  await find('Spring break, Thursday 31 December to Monday 4 January 2027');
 });
 
 test('a first day after the last one moves it along, and leaving asks first', async () => {
