@@ -382,6 +382,9 @@ isOneToOne: false
                            },
 "save_recitation":
 { Args: { "p_day": string,"p_kind": Database["public"]['Enums']["recitation_kind"],"p_mistakes": number,"p_next"?: Json,"p_note"?: string,"p_portion": Json,"p_result": Database["public"]['Enums']["recitation_result"],"p_save_id"?: string,"p_slot": number,"p_student_id": string }; Returns: string
+                           },
+"server_time":
+{ Args: Record<PropertyKey, never>; Returns: string
                            }
           }
           Enums: {

@@ -429,7 +429,7 @@ The school wants this as soon as possible, so **register the number now, not whe
 | Backend | Supabase | Postgres, Auth, Edge Functions, Cron and Vault. |
 | Session | `expo-sqlite` local storage | As in Expo's Supabase guide. |
 | Checks on input | Zod | For forms and Edge Function input. |
-| Dates | `date-fns` with `@date-fns/tz` | The school's time zone decides what "today" is, never the phone's. |
+| Dates | `date-fns` with `@date-fns/tz` | The school's time zone and the server's clock decide what "today" is, never the phone's. |
 | Notifications | `expo-notifications` with Expo's push service | Needs a development build. Expo Go cannot receive them. |
 | Styling | React Native `StyleSheet` and `src/theme.ts` | No UI kit. |
 | Tests | Jest (`jest-expo`), React Native Testing Library, pgTAP, Maestro | |
@@ -655,7 +655,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - A phone moves to whoever signed in on it last.
 - Deleting a teacher's or parent's login keeps the students' records.
 
-**Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The daily message on the day the clocks change.
+**Rules.** Every worked case in section 3. "Today" just before and after midnight in the school's time zone. The right day on a phone whose own date is wrong. The daily message on the day the clocks change.
 
 **Whole app (Maestro).**
 
@@ -1308,6 +1308,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - `delete_recitation` deletes a record by its id and puts the deleted portion back as next, in one step. It also moves `updated_at` on the student's other records of that day, so that the daily record waits 15 minutes after a deletion too (section 5). Someone who may not delete gets an error, not silence.
 - `juz_heard` gives the last two times each juz was heard, up to a day, for a class or for one student. Two, so that the record being corrected can be left out.
 
+`0007_right_day.sql` lets the app ask what time it is, and refuses attendance and lessons for a day that has not come yet. With the wrong date on a phone, attendance used to land on the wrong day, and no parent heard of an absence.
+
 ---
 
 ## Appendix B: Quran index script
@@ -1381,6 +1383,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | School grades and five more features are built before the pilot, and school grades moved from sixth to first. | Decided by Muaz on 31 December 2026. |
 | The app never asks when a juz was last heard, and shows "Not heard" until something is recorded. | Decided by Muaz on 31 December 2026. |
 | The school's time zone has to be one that exists (migration 0005). | With an unknown one the app opened blank for everyone, and no admin could put it right in the app. |
+| The app goes by the server's clock, and nothing can be recorded for a day to come (migration 0007). | On a phone with the wrong date, today's absences were saved for another day, and nobody was told. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 

@@ -70,6 +70,7 @@ Copied from section 8 of the spec. Change them there first, then here.
 - When a juz was last heard comes only from recorded dhor and juz tests. Never add a question for it, in the form or in the set-up. Without a record it says "Not heard".
 - The daily record waits until a student's lessons have not changed for 15 minutes, going by `updated_at`. A deleted lesson leaves no time behind, so `delete_recitation` moves `updated_at` on the student's other lessons of that day. Never delete one any other way.
 - `src/lib/dates.ts` only passes on `supabase/functions/_shared/dates.ts`, so that the app and the sender always agree on what day it is.
+- A phone's own clock can be wrong. For what time or day it is now, use `now()` from `src/lib/clock.ts`, never `new Date()` or `Date.now()`. `getMe` sets it by the server's clock, every minute.
 - Asking for a code must never show whether an email has an account. Keep `sendCodeProblem` in `features/auth/rules.ts` strict, and do not make the screen wait for the server's answer.
 - All text goes through `AppText`, and icons through `Icon`. Both grow with the phone's text size, so give boxes a `minHeight`, never a `height`.
 - When things sit side by side, use `useStacked()` to put them under each other at large text sizes.
