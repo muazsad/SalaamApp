@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { changesIn } from '@/lib/changes';
+
 import * as api from './api';
-import { changesIn, isChanged } from './form';
+import { isChanged } from './form';
 
 const EVERYONE = ['everyone'] as const;
 

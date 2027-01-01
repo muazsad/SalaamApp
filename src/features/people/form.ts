@@ -1,6 +1,7 @@
 // The rules of the Manage forms: what may be saved, and what a change comes down to.
 
 import { emailInput } from '@/features/auth/rules';
+import { changesIn, hasSome } from '@/lib/changes';
 
 import { PHONE } from '../../../supabase/functions/_shared/people';
 import type { Links } from './api';
@@ -69,18 +70,8 @@ export const linksToSave = (before: readonly string[], after: readonly string[])
   remove: before.filter((id) => !after.includes(id)),
 });
 
-const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((one) => b.includes(one));
-
-/** Only what differs from how a form was opened. The order in which things were chosen does not count. */
-export const changesIn = <Draft extends object>(opened: Draft, draft: Draft): Partial<Draft> => {
-  const keys = (Object.keys(draft) as (keyof Draft)[]).filter((key) => {
-    const [before, after] = [opened[key], draft[key]];
-    return Array.isArray(before) && Array.isArray(after) ? !sameSet(before.map(String), after.map(String)) : before !== after;
-  });
-  return Object.fromEntries(keys.map((key) => [key, draft[key]])) as Partial<Draft>;
-};
-
-export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean => Object.keys(changesIn(opened, draft)).length > 0;
+/** Whether a form differs from how it was opened. */
+export const isChanged = <Draft extends object>(opened: Draft, draft: Draft): boolean => hasSome(changesIn(opened, draft));
 
 /** The teachers a class can be given: everyone who works at the school now, and whoever already has it. */
 export const teachersToChoose = (people: readonly Person[], chosen: readonly string[]): Person[] =>

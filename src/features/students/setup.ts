@@ -4,6 +4,8 @@ import { PAGES } from '@/features/quran/lines';
 import surahs from '@/features/quran/surahs.json';
 import type { SurahOrder } from '@/features/recitations/next';
 
+import { changesIn } from '@/lib/changes';
+
 import type { Setup } from './types';
 
 /** The prints whose lines can be estimated, by their lines on a page. */
@@ -21,7 +23,10 @@ export type SetupDraft = {
 };
 
 export type SetupToSave = {
-  setup: Setup;
+  /** All of it, for a student who had none when the page was opened. */
+  setup: Setup | null;
+  /** Only what was changed, for a student who has one by now. */
+  changes: Partial<Setup>;
   /** Juz to add to the finished ones, and juz to take away from them. */
   finished: number[];
   notFinished: number[];
@@ -78,15 +83,20 @@ export function missingFromSetup({ print, current }: SetupDraft): string | null 
   return current === null ? 'Choose the current juz' : null;
 }
 
+/** What the form holds, in the database's words. What is not chosen yet is not in it. */
+const asSetup = ({ print, publisher, current, order }: SetupDraft): Partial<Setup> => ({
+  ...(print !== null && { lines_per_page: print === 'other' ? null : print }),
+  print_name: publisher.trim() || null,
+  ...(current !== null && { current_juz: current }),
+  surah_order: order,
+});
+
 export function setupToSave(opened: SetupDraft, draft: SetupDraft): SetupToSave | null {
-  if (draft.print === null || draft.current === null) return null;
+  if (missingFromSetup(draft) !== null) return null;
+  const setup = asSetup(draft) as Setup;
   return {
-    setup: {
-      lines_per_page: draft.print === 'other' ? null : draft.print,
-      print_name: draft.publisher.trim() || null,
-      current_juz: draft.current,
-      surah_order: draft.order,
-    },
+    setup: missingFromSetup(opened) === null ? null : setup,
+    changes: changesIn(asSetup(opened), setup),
     finished: draft.finished.filter((juz) => !opened.finished.includes(juz)),
     notFinished: opened.finished.filter((juz) => !draft.finished.includes(juz)),
   };

@@ -8,6 +8,7 @@
 import { getUserId } from '@/features/auth/api';
 import { absenceAlert } from '@/features/messages/rules';
 import type { Day } from '@/lib/dates';
+import { NotYourStudent } from '@/features/recitations/problems';
 import { rows, supabase } from '@/lib/supabase';
 
 import type { SetupToSave } from './setup';
@@ -110,7 +111,7 @@ export async function getWeek(studentId: string, from: Day, to: Day): Promise<St
  * The finished juz go first and the set-up last. If the connection drops in between, a new student
  * still counts as not set up. Saving again repeats all of it without harm.
  */
-export async function saveSetup(studentId: string, today: Day, { setup, finished, notFinished }: SetupToSave): Promise<void> {
+export async function saveSetup(studentId: string, today: Day, { setup, changes, finished, notFinished }: SetupToSave): Promise<void> {
   if (finished.length > 0) {
     const { error } = await supabase
       .from('finished_juz')
@@ -121,6 +122,12 @@ export async function saveSetup(studentId: string, today: Day, { setup, finished
     const { error } = await supabase.from('finished_juz').delete().eq('student_id', studentId).in('juz', notFinished);
     if (error) throw error;
   }
-  const { error } = await supabase.from('student_setup').upsert({ student_id: studentId, ...setup });
-  if (error) throw error;
+  if (setup) {
+    const added = rows(await supabase.from('student_setup').upsert({ student_id: studentId, ...setup }, { ignoreDuplicates: true }).select('student_id'));
+    if (added.length > 0) return;
+    // Someone else has set the student up since this page was opened. What was not touched here stays as they chose.
+  }
+  // Also without any changes, with the id it has already: no rows back means that this person may not change it.
+  const changed = rows(await supabase.from('student_setup').update({ student_id: studentId, ...changes }).eq('student_id', studentId).select('student_id'));
+  if (changed.length === 0) throw new NotYourStudent('This student is not in one of your classes.');
 }

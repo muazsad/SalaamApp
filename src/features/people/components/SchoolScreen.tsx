@@ -7,10 +7,11 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
+import { changesIn } from '@/lib/changes';
 import { colors } from '@/theme';
 
 import { saveSettings } from '../api';
-import { changesIn, clockText, LAST_QUARTER, MAX_NAME, missingFromSettings, quartersOf, settingsToSave, timeOf, WEEKDAYS, zonesToChoose } from '../form';
+import { clockText, LAST_QUARTER, MAX_NAME, missingFromSettings, quartersOf, settingsToSave, timeOf, WEEKDAYS, zonesToChoose } from '../form';
 import { useDraft, useSave } from '../hooks';
 import type { Settings } from '../types';
 import { notSaved } from '../wording';

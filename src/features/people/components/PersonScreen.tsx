@@ -10,10 +10,11 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Question } from '@/components/Question';
 import { Screen } from '@/components/Screen';
+import { changesIn } from '@/lib/changes';
 import { colors } from '@/theme';
 
 import { changeDetails, changeStaff, makeTeacher, removePerson, saveChildren } from '../api';
-import { changesIn, linksToSave, phoneText, readDetails, startDetails, startTeaching, tidyName } from '../form';
+import { linksToSave, phoneText, readDetails, startDetails, startTeaching, tidyName } from '../form';
 import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
 import type { Everyone, Person } from '../types';
 import { invitationText, listed, messagesText, notSaved } from '../wording';
@@ -217,8 +218,9 @@ function TeachingForm({ person, everyone, isMe, onEdited, onSaving, onClose, onS
   const save = useSave(async () => {
     const { class_ids: before, ...opened } = form.opened;
     const { class_ids, ...row } = { ...draft, display_name: tidyName(draft.display_name) };
-    if (person.staff) await changeStaff(person.id, changesIn(opened, row), linksToSave(before, class_ids));
-    else await makeTeacher(person.id, row, class_ids);
+    const [changes, classes] = [changesIn(opened, row), linksToSave(before, class_ids)];
+    if (person.staff) await changeStaff(person.id, changes, classes);
+    else await makeTeacher(person.id, row, changes, classes);
   });
   const lacks = person.email === null ? 'Add an email first' : tidyName(draft.display_name) === '' ? 'Enter the name that parents see' : null;
   const send = () => {

@@ -29,6 +29,7 @@ test('a new student needs a print and a current juz, and nothing else', () => {
   for (const draft of [NEW, from(NEW, { print: 15 }), from(NEW, { current: 1 })]) expect(setupToSave(NEW, draft)).toBeNull();
   expect(setupToSave(NEW, from(NEW, { print: 'other', current: 1 }))).toEqual({
     setup: { lines_per_page: null, print_name: null, current_juz: 1, surah_order: 'forward' },
+    changes: { lines_per_page: null, current_juz: 1 }, // in case someone else has set the student up meanwhile
     finished: [],
     notFinished: [],
   });
@@ -59,12 +60,13 @@ test('the current juz is not finished, unless all the others are', () => {
   expect(withCurrent(all, 1).finished).toHaveLength(30);
 });
 
-test('a change sends the new set-up, and only the juz that changed', () => {
+test('a change sends only what changed', () => {
   const opened = startSetup(SAVED, [30, 1, 2]);
   expect(opened.finished).toEqual([1, 2, 30]);
   const draft = withFinished(withFinished(from(opened, { publisher: ' Qudratullah ' }), 30), 3);
   expect(isSetupChanged(opened, draft)).toBe(true);
-  expect(setupToSave(opened, draft)).toEqual({ setup: { ...SAVED, print_name: 'Qudratullah' }, finished: [3], notFinished: [30] });
+  expect(setupToSave(opened, draft)).toEqual({ setup: null, changes: { print_name: 'Qudratullah' }, finished: [3], notFinished: [30] });
+  expect(setupToSave(opened, from(opened, { print: 'other', order: 'backward' }))?.changes).toEqual({ lines_per_page: null, surah_order: 'backward' });
   expect(isSetupChanged(opened, withFinished(withFinished(opened, 3), 3))).toBe(false);
 });
 

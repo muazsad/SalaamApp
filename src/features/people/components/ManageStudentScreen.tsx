@@ -14,11 +14,12 @@ import { Question } from '@/components/Question';
 import { Screen } from '@/components/Screen';
 import { fullDate } from '@/features/children/days';
 import { NameRow } from '@/features/recitations/components/StudentRow';
+import { changesIn, hasSome } from '@/lib/changes';
 import { newId } from '@/lib/newId';
 import { colors } from '@/theme';
 
 import { addStudent, changeStudent, deleteStudent, setLeft } from '../api';
-import { changesIn, hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
+import { hasLeft, MAX_NAME, onlyClass, tidyName } from '../form';
 import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
 import type { Everyone, ManagedClass, ManagedStudent, StudentRow } from '../types';
 import { messagesText, notSaved } from '../wording';
@@ -119,8 +120,11 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
     setSeen(student);
     form.follow({ full_name: student.full_name, class_id: student.class_id });
   }
+  // Nothing is left to save when an answer got lost after all: the student loads again, and is what was typed.
+  const changes = changesIn(form.opened, { ...form.draft, full_name: tidyName(form.draft.full_name) });
+  const edited = hasSome(changes);
   const guard = useLeaveGuard({
-    edited: form.edited,
+    edited,
     saving: save.isPending || left.isPending || remove.isPending,
     message: `What you changed for ${student.full_name} will be lost.`,
     onLeave: () => {},
@@ -132,15 +136,12 @@ function StudentPage({ student, everyone, today }: ManageProps & { student: Mana
       <Card>
         <StudentFields {...form} classes={everyone.classes} />
         <SaveArea
-          label={form.edited ? 'Save' : 'Saved'}
+          label={edited ? 'Save' : 'Saved'}
           lacks={missing(form.draft)}
-          edited={form.edited}
+          edited={edited}
           saving={save.isPending}
-          problem={save.error && notSaved(save.error)}
-          onSave={() => {
-            const changes = changesIn(form.opened, { ...form.draft, full_name: tidyName(form.draft.full_name) });
-            save.mutate([student.id, changes], { onSuccess: () => form.saved(changes) });
-          }}
+          problem={edited && save.error ? notSaved(save.error) : null}
+          onSave={() => save.mutate([student.id, changes], { onSuccess: () => form.saved(changes) })}
         />
       </Card>
       <Parents student={student} people={everyone.people} />

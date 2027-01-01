@@ -220,7 +220,7 @@ test('deleting a student asks twice, and either no keeps every record', async ()
 
 test('a parent becomes a teacher too, stops teaching, and is removed', async () => {
   school = SMALL;
-  server.makeTeacher.mockImplementation(async (id, staff, class_ids) => change(id, { staff: { ...staff, class_ids } }));
+  server.makeTeacher.mockImplementation(async (id, staff, _changes, { add }) => change(id, { staff: { ...staff, class_ids: add } }));
   server.changeStaff.mockImplementation(async (id, changes) => change(id, { staff: { ...school.people.find((one) => one.id === id)!.staff!, ...changes } }));
   server.removePerson.mockImplementation(async (id) => {
     school = { ...school, people: school.people.filter((one) => one.id !== id) };
@@ -233,7 +233,7 @@ test('a parent becomes a teacher too, stops teaching, and is removed', async () 
   await tap('Class B');
   await tap('Make this person a teacher');
   await sees('Teaches Class B');
-  expect(server.makeTeacher).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true }, ['b']);
+  expect(server.makeTeacher).toHaveBeenLastCalledWith('amina', { display_name: 'Ustadha Amina', is_admin: false, is_active: true }, { display_name: 'Ustadha Amina' }, { add: ['b'], remove: [] });
 
   await tap('Change the teaching');
   await tap('Admin too, Sees every class, adds people, and changes the school');
@@ -334,6 +334,23 @@ describe('a page that was opened before someone else saved', () => {
     await type('Name that parents see', 'Ustadha Amina A.');
     await tap('Save the teaching');
     await waitFor(() => expect(server.changeStaff).toHaveBeenCalledWith('amina', { display_name: 'Ustadha Amina A.' }, { add: [], remove: [] }));
+  });
+
+  test('says "Not saved" no longer once it turns out to be saved', async () => {
+    school = SMALL;
+    await open('/staff/manage/students/yusuf');
+    server.changeStudent.mockImplementationOnce(async (id, changes) => {
+      changeStudent(id, changes);
+      throw NO_CONNECTION; // the answer got lost
+    });
+    await type('Name of the student', 'Yusuf Ahmed ');
+    await tap('Save');
+    await waitFor(() => expect(server.changeStudent).toHaveBeenCalled());
+    await find('Yusuf Ahmed', 'header');
+    expect(await find('Saved')).toBeDisabled();
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    await tap('Back'); // without a question
+    await find('Manage students', 'header');
   });
 
   test('does not bring an old email back', async () => {

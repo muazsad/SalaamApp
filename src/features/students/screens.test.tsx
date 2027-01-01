@@ -81,8 +81,10 @@ beforeEach(async () => {
         : [],
     attendance: id === 'yusuf' && from === '2026-12-21' ? [{ day: '2026-12-26', status: 'absent' }] : [],
   }));
-  server.saveSetup.mockImplementation(async (id, day, { setup, finished }) => {
-    details[id] = { ...NEW, setup, finished: finished.map((juz) => ({ juz, finished_on: day })) };
+  server.saveSetup.mockImplementation(async (id, day, { setup, changes, finished }) => {
+    const before = details[id] ?? NEW;
+    const now = before.setup ? { ...before.setup, ...changes } : setup;
+    details[id] = { ...before, setup: now, finished: [...before.finished, ...finished.map((juz) => ({ juz, finished_on: day }))] };
   });
   await renderRouter('./src/app', { initialUrl: '/' });
   await find("Today's class", 'header');
@@ -184,6 +186,7 @@ test('a new student is asked for a set-up first, in six taps', async () => {
   expect(taps).toBe(6);
   expect(server.saveSetup).toHaveBeenCalledWith('aisha', TODAY, {
     setup: { lines_per_page: 13, print_name: null, current_juz: 5, surah_order: 'forward' },
+    changes: { lines_per_page: 13, current_juz: 5 },
     finished: [1, 2, 3, 4],
     notFinished: [],
   });
@@ -202,6 +205,17 @@ test('a set-up that could not be saved stays on the screen, and leaving it asks 
   await tap('Cancel');
   await tap('Leave');
   await sees('15 lines a page, Taj Company');
+});
+
+test('a set-up that was opened before the student moved on does not take them back', async () => {
+  await tap('Students', 'tab');
+  await tap('Yusuf Example, Juz 5');
+  await tap('Change the set-up');
+  await tap('16 lines');
+  details.yusuf = { ...KNOWN, setup: { ...KNOWN.setup!, current_juz: 6 } }; // another teacher finished juz 5 in a lesson
+  await tap('Save the set-up');
+  await sees('16 lines a page, Taj Company');
+  expect(details.yusuf.setup).toEqual({ ...KNOWN.setup, lines_per_page: 16, current_juz: 6 });
 });
 
 test('a past week opens in three taps and reads like the book', async () => {
