@@ -129,6 +129,8 @@ $$, $$ values
   ('private.can_manage_student(uuid)', 'authenticated, service_role', 'owner'),
   ('private.can_view_course(uuid)', 'authenticated, service_role', 'owner'),
   ('private.can_view_student(uuid)', 'authenticated, service_role', 'owner'),
+  ('private.own_children()', 'authenticated, service_role', 'owner'),
+  ('private.taught_students()', 'authenticated, service_role', 'owner'),
   ('private.class_progress()', 'authenticated', 'owner'),
   ('private.days_of(uuid,date[])', '', 'caller'),
   ('private.decide_absence(uuid,report_status,report_status)', 'authenticated', 'owner'),

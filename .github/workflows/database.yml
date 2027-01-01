@@ -32,6 +32,8 @@ jobs:
       - run: npm run messages:test
       - run: npm run access:test
       - run: npm run test-site:test
+      # After the others, because it adds a big school.
+      - run: npm run speed:test
       - name: Check that src/types/database.ts matches the migrations
         run: |
           npm run db:types

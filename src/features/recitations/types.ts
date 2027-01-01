@@ -48,7 +48,7 @@ export type Student = Coming & {
   recitations: Recitation[];
   /** What is set as next now, whichever day this is. */
   next: (NextPortion & { slot: number })[];
-  /** The last two times each juz was heard, up to this day: two, so that one can be corrected. */
+  /** The last time each juz was heard, up to this day. When that was on this very day, also the one before, because one of this day can be corrected. */
   heard: Heard[];
   /** The latest sabaq para before this day. */
   last_para: SabaqPara | null;

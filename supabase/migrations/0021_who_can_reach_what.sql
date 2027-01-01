@@ -1,4 +1,4 @@
--- What was still open when every table and function was tried as the wrong person (section 20 of docs/SPEC.md).
+-- What was still open when every table and function was tried as the wrong person (section 21 of docs/SPEC.md).
 
 -- A session that has ended ------------------------------------------------------------------------------
 -- The pass that a phone shows with each request is good for an hour, whatever happened to its session meanwhile. So

@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Who can reach what · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -611,7 +611,7 @@ Three points that are easy to undo by accident:
 - **Recitations are saved through `save_recitation` and deleted through `delete_recitation`.** The first writes the record, the mistakes, attendance and what is next in one step, with the caller's own rights. The second deletes the record and puts what is next back.
 - **Absence alerts are queued by a database trigger,** so they always match what was saved. So are the messages about reported absences and about announcements.
 
-Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless at this size.
+Supabase's performance advisor will mention overlapping select rules. That is expected, and harmless: each rule looks a student up in a list that is made once (section 20).
 
 ### Edge Functions
 
@@ -766,7 +766,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - A teacher sees and records only their own class. They cannot move students or make themselves admin. They cannot record anything in the name of another teacher.
 - A teacher who is also a parent cannot see mistakes or change records for their own child in another class.
 - A teacher made inactive loses access at once.
-- The wrong people of section 20 get nothing out of any table or function, and change nothing. A table or function that is not on the list there fails the tests.
+- The wrong people of section 21 get nothing out of any table or function, and change nothing. A table or function that is not on the list there fails the tests.
 - Someone signed out can read nothing.
 - Saving twice corrects the record and does not duplicate it. Leaving `p_next` empty keeps the old next portion.
 - These are refused: a future date, a dhor without quarters, a fifth quarter, and a last page before the first page.
@@ -780,6 +780,8 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - Once someone's account is gone, their phone's address is nowhere in the database and in no log, also when two people used the phone, and when it happens while a message is being sent.
 - Deleting a teacher's or parent's login keeps the students' records.
 - School grades: everything under "Who may do what" in section 14, also for someone who asks the database without the app.
+- The access rules as a whole: everyone reads every table and tries every way to write, and gets what the plain rule says. Each table about students is in that test.
+- Speed: how much work each screen gives the database with a class of 60 and a year of lessons (section 20).
 - Early warnings: each warning on the day before it is due and on the day itself, with a break, a day off and a booked test in between. Nobody but an active admin gets an answer.
 - Reported absences: a notice for every active admin but the one who reported it, and one for the reporting parent about the decision that stands. None holds the reason. Sending a report or a decision twice adds none.
 - Announcements: one message for every parent who can read it in the app, and for nobody else, however many children they have. None holds the text. Posting it twice, correcting it or a lost answer adds none. A parent who is unlinked, or whose child changes class or leaves, gets none that has not gone out yet.
@@ -1111,7 +1113,42 @@ Without schedules, both screens are as before.
 
 ---
 
-## 20. Who can reach what
+## 20. Speed
+
+The app stays quick for a class of 60, at the end of a school year. Nothing on the screens changes for it.
+
+### The school it is measured with
+
+`supabase/speed/big-school.sql` makes it, next to the small made-up school: one class of 60 and five of 20, 30 students who have left, 250 parents, and 200 school days of lessons, attendance, grades, reports, announcements and messages. That is about 120,000 lessons and 60,000 messages. Everyone in it is made up, and it is only ever loaded into the local database: `node scripts/big-school.mjs`.
+
+### Targets
+
+| What | Target |
+|---|---|
+| Opening a screen, from the app's first question to the server until the content is there | 2 seconds |
+| A tap, or a letter in a search box | 0.2 seconds |
+| The database's own work for one screen | 50 thousandths of a second on our computer |
+| 40 parents who open the app in the same moment, with half a processor for the database | 2 seconds, and no errors |
+| A minute of the sender in which nothing is new | 20 thousandths of a second |
+
+- **The phone and the connection** are slow ones on purpose: an answer takes 150 thousandths of a second to come back, 1.6 megabits arrive in a second, and the phone's processor is four times slower than our computer. That is what Google's Lighthouse uses for a phone. It is about what the slowest quarter of 4G connections get, and the Wi-Fi at the school is better.
+- **2 seconds** leaves room for the three or four questions that the app asks one after the other when it opens: who is this, which school, which class. After that the lists are there already, and load again behind what is on the screen.
+- **The database's own work** has the strictest target, because everyone shares it. At five o'clock a message goes out, and many parents open the app at once.
+
+### How it is kept
+
+- `npm run speed:test` asks for everything that each screen loads, as a teacher, an admin and a parent, and counts the pages that the database looks at. Time differs from one computer to the next, and pages do not. GitHub runs it on every pull request.
+- It also fails when a list reaches 1,000 rows, because the server cuts off the rest without a word.
+- What was loaded in the last 5 seconds is not loaded again when another part of the same screen asks for it. A save always loads again.
+
+### Choices that are not Muaz's yet
+
+- The targets themselves.
+- A list draws everyone at once. With 60 students, or 250 parents, that stays within the targets.
+
+---
+
+## 21. Who can reach what
 
 The repository is public and so is the app's key, so anyone can talk to the server without the app. Every rule below is therefore in the database, and the app only repeats it. In January 2027 every table and function was tried as the wrong person. What was found and closed is at the end of this section.
 
@@ -1200,7 +1237,7 @@ Supabase also notes in the database who signed in and when, with their email (`a
 ### When something is added
 
 - A new table or function is closed to everyone but the server until a migration opens it. Before migration 0021 it was the other way round.
-- `supabase/tests/27_who_may_do_what.sql` holds the whole list above, and `npm run access:test` tries everything that it finds in the database. Both fail on a table, function, job or rule that is not on their lists.
+- `supabase/tests/28_who_may_do_what.sql` holds the whole list above, and `npm run access:test` tries everything that it finds in the database. Both fail on a table, function, job or rule that is not on their lists.
 
 ### What was found in January 2027
 
@@ -1866,6 +1903,12 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 
 `0018_announcement_notices.sql` is for the messages about announcements in section 5. A trigger on `announcements` queues them in `messages`, under the new kind `announcement`. They belong to an announcement, and not to a student or a day, so they have an `announcement_id` and neither a `student_id` nor a `day`, and go when the announcement goes. There is one for each person and announcement. `announcements_to_send` tells the sender which of the messages it has picked up should still go out. Nobody can read these messages in the app, also not an admin, because they would show who has read what.
 
+`0019_big_classes.sql` is for section 20. Nobody can read or change more or less than before.
+
+- The access rules look a student up in `taught_students` or `own_children`, which are asked once, instead of calling a function for every row.
+- Three indexes: the messages of a day, the lessons of a day, and the messages that are still to be sent.
+- `juz_heard` leaves out the second time of a juz that the app never uses, and `early_warnings` works out the school days of a student once.
+
 `0020_old_messages.sql` is for "What is kept, and for how long" in section 5.
 
 - `forget_old_messages` deletes old messages and tickets, and pg_cron runs it every hour. `messages.changed_at` is the time of the last change, which a trigger writes. `school_settings.keep_messages_days` says how long they stay.
@@ -1874,7 +1917,7 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - `remove_push_token` takes a phone off the list, if it is the caller's own. Deleting it directly put the address in Supabase's log. In the app nobody can read an address any more.
 - The sender of this version needs the migration, and the one before it does not work with it. Deploy it right after.
 
-`0021_who_can_reach_what.sql` is for section 20.
+`0021_who_can_reach_what.sql` is for section 21.
 
 - `check_session` runs before every request of the API, and refuses a session that has ended.
 - Two triggers on the logins (`auth.users`): the email and the phone number follow `profiles`, a new email takes the person's phones off the list, and nobody gives a login a password of their own.
@@ -1963,6 +2006,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Added section 15, early warnings and school breaks. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added section 16, the admin's daily summary. The early warnings and the grades under 70 are there. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
+| Added section 20, speed, with targets. | Asked for by Muaz on 31 December 2026: 60 students in a class and a full year of lessons. The targets are not his yet. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
 ---
@@ -1971,6 +2015,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 
 Checked on 30 December 2026.
 
+- Speed: [Lighthouse's settings for a phone](https://github.com/GoogleChrome/lighthouse/blob/main/docs/throttling.md), [Supabase on quick access rules](https://supabase.com/docs/guides/troubleshooting/rls-performance-and-best-practices-Z5Jjwv) (both on 1 January 2027)
 - Expo: [SDK 58](https://expo.dev/changelog/sdk-58), [Using Supabase](https://docs.expo.dev/guides/using-supabase/), [Sending notifications](https://docs.expo.dev/push-notifications/sending-notifications/), [Skills](https://docs.expo.dev/skills/)
 - Supabase: [Row level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless), [Rate limits](https://supabase.com/docs/guides/auth/rate-limits), [Securing Edge Functions](https://supabase.com/docs/guides/functions/auth), [Scheduling functions](https://supabase.com/docs/guides/functions/schedule-functions), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Pricing](https://supabase.com/pricing), [Skills](https://supabase.com/blog/supabase-agent-skills)
 - Stores: [Apple unlisted apps](https://developer.apple.com/support/unlisted-app-distribution), [Apple enrolment](https://developer.apple.com/support/enrollment/), [Apple fee waiver](https://developer.apple.com/support/fee-waiver), [Apple account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app), [Google Play testing rule](https://support.google.com/googleplay/android-developer/answer/14151465)
