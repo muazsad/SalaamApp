@@ -1,10 +1,11 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Question } from '@/components/Question';
 import { ResultPicker } from '@/components/ResultPicker';
+import { SheetWatcher } from '@/components/Sheet';
 import { useOneScroll } from '@/components/useStacked';
 import { dayText } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
@@ -60,10 +61,12 @@ type Props = {
 /** One part of one student's lesson. The lower half is the same for every kind, in the same place. */
 export function RecordForm({ form, parts, notice, send, sending, failed, onEdited, onPart, onAddSecondDhor, onRemoveSecondDhor, onSaved, onDeleted }: Props) {
   const { student, part, day, today } = form;
-  const [opened] = useState(() => startDraft(form));
+  const [opened, setOpened] = useState(() => startDraft(form));
   const [draft, setDraft] = useState(opened);
   const [details, setDetails] = useState(false);
   const [sheet, setSheet] = useState<'next' | 'date' | 'delete' | 'book' | null>(null);
+  const [sheetsOpen, setSheetsOpen] = useState(0); // also those of the note, the keypad and the pickers
+  const watchSheets = useCallback((isOpen: boolean) => setSheetsOpen((open) => open + (isOpen ? 1 : -1)), []);
   const press = useRef<Press | null>(null); // the save that did not get through, for Retry
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const oneScroll = useOneScroll();
@@ -71,8 +74,17 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
   const record = recordOf(student, part);
   // Someone else may delete this record and save another one meanwhile. Only the one that was opened
   // here can be deleted here.
-  const [openedRecord] = useState(record?.id ?? null);
+  const [openedRecord, setOpenedRecord] = useState(record?.id ?? null);
   const edited = isChanged(opened, draft);
+  // The list this was opened from may be old: someone else can have recorded this part since. As long as
+  // nothing is entered here, the form shows what is saved now. What was entered always stays, and so does
+  // everything while something is open over the form, because that may hold what is being entered.
+  const saved = startDraft(form);
+  if (!edited && !sending && sheet === null && sheetsOpen === 0 && (isChanged(opened, saved) || openedRecord !== (record?.id ?? null))) {
+    setOpened(saved);
+    setDraft(saved);
+    setOpenedRecord(record?.id ?? null);
+  }
   const next = whatNext(form, draft);
   const lacks = missing(part, draft);
 
@@ -182,70 +194,72 @@ export function RecordForm({ form, parts, notice, send, sending, failed, onEdite
   );
 
   return (
-    <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
-      {!oneScroll && <View style={styles.fixed}>{heading}</View>}
-      <ScrollView
-        ref={scroller}
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        // Opening the details brings them into view, just above their row.
-        onContentSizeChange={() => details && !oneScroll && scroller.current?.scrollToEnd({ animated: true })}>
-        {oneScroll && heading}
-        {upper}
-        {oneScroll && lower}
-      </ScrollView>
-      {!oneScroll && <View style={styles.fixedLower}>{lower}</View>}
+    <SheetWatcher value={watchSheets}>
+      <View style={styles.form} pointerEvents={sending ? 'none' : 'auto'}>
+        {!oneScroll && <View style={styles.fixed}>{heading}</View>}
+        <ScrollView
+          ref={scroller}
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          // Opening the details brings them into view, just above their row.
+          onContentSizeChange={() => details && !oneScroll && scroller.current?.scrollToEnd({ animated: true })}>
+          {oneScroll && heading}
+          {upper}
+          {oneScroll && lower}
+        </ScrollView>
+        {!oneScroll && <View style={styles.fixedLower}>{lower}</View>}
 
-      {sheet === 'next' && (
-        <NextSheet
-          form={form}
-          draft={draft}
-          next={next.state === 'set' ? next.next : null}
-          onChoose={(ownNext) => {
-            change(edit(draft, { ownNext }));
-            setSheet(null);
-          }}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet === 'date' && (
-        <TestSheet
-          form={form}
-          juz={draft.juz}
-          dueOn={null}
-          again
-          onChoose={(ownNext) => {
-            const dated = edit(draft, { ownNext });
-            change(dated);
-            setSheet(null);
-            void save(dated);
-          }}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet === 'book' && (
-        <TestSheet
-          form={form}
-          juz={draft.juz}
-          dueOn={booked?.due_on ?? null}
-          onChoose={async (test) => {
-            setSheet(null);
-            if (await send({ do: 'book', studentId: student.id, test })) onSaved({ finished: null });
-          }}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet === 'delete' && (
-        <Question
-          title="Delete this record?"
-          message={changesNext(day, today) ? 'The same portion will be next again.' : 'What is next does not change.'}
-          yes="Delete"
-          no="Keep it"
-          onYes={() => void remove()}
-          onNo={() => setSheet(null)}
-        />
-      )}
-    </View>
+        {sheet === 'next' && (
+          <NextSheet
+            form={form}
+            draft={draft}
+            next={next.state === 'set' ? next.next : null}
+            onChoose={(ownNext) => {
+              change(edit(draft, { ownNext }));
+              setSheet(null);
+            }}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet === 'date' && (
+          <TestSheet
+            form={form}
+            juz={draft.juz}
+            dueOn={null}
+            again
+            onChoose={(ownNext) => {
+              const dated = edit(draft, { ownNext });
+              change(dated);
+              setSheet(null);
+              void save(dated);
+            }}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet === 'book' && (
+          <TestSheet
+            form={form}
+            juz={draft.juz}
+            dueOn={booked?.due_on ?? null}
+            onChoose={async (test) => {
+              setSheet(null);
+              if (await send({ do: 'book', studentId: student.id, test })) onSaved({ finished: null });
+            }}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet === 'delete' && (
+          <Question
+            title="Delete this record?"
+            message={changesNext(day, today) ? 'The same portion will be next again.' : 'What is next does not change.'}
+            yes="Delete"
+            no="Keep it"
+            onYes={() => void remove()}
+            onNo={() => setSheet(null)}
+          />
+        )}
+      </View>
+    </SheetWatcher>
   );
 }
 
