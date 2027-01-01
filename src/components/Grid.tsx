@@ -6,16 +6,18 @@ import { spacing } from '@/theme';
 type Columns = {
   /** The narrowest a cell may be, in normal-size text. Larger text gets fewer columns. */
   cell: number;
+  /** The narrowest it may be on the screen, whatever the text size. */
+  least?: number;
   most?: number;
   /** For a short set of choices: no column is left with a gap at the end. */
   even?: boolean;
 };
 
 /** How many equal columns fit across the screen. */
-export function useColumns(count: number, { cell, most = 6, even = false }: Columns, gap = 0): number {
+export function useColumns(count: number, { cell, least = 0, most = 6, even = false }: Columns, gap = 0): number {
   const { width, fontScale } = useWindowDimensions();
   const inside = width - spacing.l * 2 + gap;
-  let columns = Math.min(most, Math.max(1, Math.floor(inside / (cell * fontScale + gap))));
+  let columns = Math.min(most, Math.max(1, Math.floor(inside / (Math.max(cell * fontScale, least) + gap))));
   while (even && count % columns !== 0) columns -= 1;
   return columns;
 }

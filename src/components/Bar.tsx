@@ -12,8 +12,10 @@ export function Bar({ part }: { part: number }) {
   );
 }
 
+const THICK = 8;
+
 const styles = StyleSheet.create({
-  track: { height: line.run, justifyContent: 'center' },
+  track: { height: THICK + 4, justifyContent: 'center' },
   thread: { height: line.thread, backgroundColor: colors.wash },
-  bar: { position: 'absolute', height: line.run, borderRadius: line.run / 2, backgroundColor: colors.thread },
+  bar: { position: 'absolute', height: THICK, borderRadius: THICK / 2, backgroundColor: colors.thread },
 });

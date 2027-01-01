@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { columnWidth, useColumns } from '@/components/Grid';
@@ -32,9 +32,7 @@ type Props = {
 
 /** Things to choose from that follow each other, such as ayahs, days or juz, as beads on a thread. */
 export function Beads({ beads, most = 5, cell = 0, even, run = false }: Props) {
-  const { fontScale } = useWindowDimensions();
-  const size = useShapeSize(touch.target);
-  const columns = useColumns(beads.length, { cell: Math.max(cell, (size + spacing.xs) / fontScale), most, even });
+  const columns = useColumns(beads.length, { cell, least: useShapeSize(touch.target) + spacing.xs, most, even });
   const joined = (n: number) => run && Boolean(beads[n]?.selected && beads[n + 1]?.selected);
   return (
     <View style={styles.thread}>

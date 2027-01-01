@@ -29,7 +29,7 @@ export function GradeHistory({ grades, today, atFirst = 6 }: Props) {
         return (
           <View key={id} accessible accessibilityLabel={[date, grade === null ? 'no grade' : `grade ${grade}`, progress].filter(Boolean).join(', ')}>
             <View style={styles.row}>
-              <AppText variant="control">{date}</AppText>
+              <AppText variant="control" style={styles.date}>{date}</AppText>
               {grade !== null && (
                 <AppText variant="control" weight="semibold">
                   {grade}
@@ -52,4 +52,5 @@ export function GradeHistory({ grades, today, atFirst = 6 }: Props) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s },
+  date: { flexShrink: 1 },
 });

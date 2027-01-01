@@ -59,11 +59,11 @@ function DayRow({ day, mark, lines, today }: BookDay & { today: Day }) {
   return (
     <View style={styles.day}>
       <View style={styles.top}>
-        <AppText variant="name">
+        <AppText variant="name" style={styles.shrink}>
           {fullDate(day, today)}
         </AppText>
         {mark !== null && (
-          <AppText variant="control" color={status === 'present' ? colors.quiet : colors.ink} weight={status === 'present' ? 'regular' : 'semibold'}>
+          <AppText variant="control" color={status === 'present' ? colors.quiet : colors.ink} weight={status === 'present' ? 'regular' : 'semibold'} style={styles.shrink}>
             {withArrival(STATUS_WORDS[mark.status], mark.arrived_at)}
           </AppText>
         )}
@@ -71,7 +71,7 @@ function DayRow({ day, mark, lines, today }: BookDay & { today: Day }) {
       {lines.length > 0 && (
         <View>
           {lines.map((line, n) => (
-            <Recited key={line.id} line={line} last={n === lines.length - 1} />
+            <Recited key={line.id} line={line} first={n === 0} last={n === lines.length - 1} />
           ))}
         </View>
       )}
@@ -85,12 +85,12 @@ function DayRow({ day, mark, lines, today }: BookDay & { today: Day }) {
 }
 
 /** One part of a lesson, as in the book: the name, the portion, the counts, the result and the note. */
-function Recited({ line: { name, portion, counts, result, word, note }, last }: { line: BookLine; last: boolean }) {
+function Recited({ line: { name, portion, counts, result, word, note }, first, last }: { line: BookLine; first: boolean; last: boolean }) {
   return (
-    <OnThread bead={<ResultBead result={result} />} last={last}>
-      <View accessible accessibilityLabel={[`${name}: ${portion}`, counts, word, note].filter(Boolean).join('. ')}>
+    <OnThread bead={<ResultBead result={result} />} first={first} last={last}>
+      <View accessible accessibilityLabel={[`${name}: ${portion}`, counts, word, note].filter(Boolean).join('. ')} style={styles.line}>
         <View style={styles.top}>
-          <AppText weight="medium">{portion}</AppText>
+          <AppText weight="medium" style={styles.shrink}>{portion}</AppText>
           <AppText variant="label" weight="semibold" color={wordColor(result)}>
             {word}
           </AppText>
@@ -107,5 +107,7 @@ function Recited({ line: { name, portion, counts, result, word, note }, last }: 
 const styles = StyleSheet.create({
   middle: { textAlign: 'center' },
   day: { gap: spacing.s, paddingTop: spacing.s },
+  shrink: { flexShrink: 1 },
+  line: { paddingTop: spacing.xs }, // level with the bead
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.s },
 });

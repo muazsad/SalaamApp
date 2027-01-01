@@ -27,7 +27,7 @@ export function EmailStep({ startWith, onSend, onUsePassword }: Props) {
         <EmailField value={text} onChangeText={setText} onSubmitEditing={send} problem={problem} />
         <Button label="Send me a code" onPress={send} />
       </Section>
-      <TextLink label="Use a password instead" onPress={onUsePassword} />
+      <TextLink middle label="Use a password instead" onPress={onUsePassword} />
     </View>
   );
 }

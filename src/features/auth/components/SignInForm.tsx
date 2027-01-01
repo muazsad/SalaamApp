@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/AppText';
-import { colors, spacing } from '@/theme';
+import { Header } from '@/components/Header';
+import { spacing } from '@/theme';
 
 import { useSendCode } from '../hooks';
 import { CodeStep } from './CodeStep';
@@ -18,10 +18,7 @@ export function SignInForm() {
   return (
     <>
       <View style={styles.top}>
-        <AppText variant="title" accessibilityRole="header">
-          Sign in
-        </AppText>
-        <AppText color={colors.quiet}>Use the email address the school has for you.</AppText>
+        <Header title="Sign in" line="Use the email address the school has for you." />
       </View>
       {step === 'email' && (
         <EmailStep
@@ -49,4 +46,4 @@ export function SignInForm() {
   );
 }
 
-const styles = StyleSheet.create({ top: { gap: spacing.xs, paddingTop: spacing.xl } });
+const styles = StyleSheet.create({ top: { paddingTop: spacing.xl } });
