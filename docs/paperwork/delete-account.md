@@ -38,7 +38,7 @@ Both ways delete the same things:
 - The link between you and your children, or between you and your classes
 - Your phone from the list of phones that get messages
 - The messages we sent you, and which announcements you have read
-- The date you agreed to texts. We do not text you any more.
+- The date you agreed to texts. We do not text you any more. [NOT BUILT YET: texting]
 - The list of when you signed in, within about an hour
 
 ## What the school keeps
@@ -52,4 +52,4 @@ Copies of what was deleted stay in backups, and in the technical records of the 
 
 ## If you only want less
 
-You do not have to delete your account to stop messages. Turn off notifications in your phone's settings, or reply **STOP** to a text. To correct your name, email address or phone number, ask the school.
+You do not have to delete your account to stop messages. Turn off notifications in your phone's settings, or reply **STOP** to a text. [NOT BUILT YET: texting] To correct your name, email address or phone number, ask the school.
