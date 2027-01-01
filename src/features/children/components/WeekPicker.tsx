@@ -1,11 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Grid } from '@/components/Grid';
+import { Beads } from '@/components/Beads';
 import { IconButton } from '@/components/IconButton';
-import { Tile } from '@/components/Tile';
 import { addDays, type Day } from '@/lib/dates';
-import { spacing, touch } from '@/theme';
+import { spacing } from '@/theme';
 
 import { dayOfMonth, fullDate, mondayOf, shortDate, shortWeekday, sundayOf } from '../days';
 
@@ -23,19 +22,19 @@ export function WeekPicker({ monday, days, chosen, today, onChooseDay, onChooseW
   return (
     <View style={styles.box}>
       <WeekArrows monday={monday} today={today} onChoose={onChooseWeek} />
-      <Grid cell={touch.target} most={7}>
-        {days.map((day) => (
-          <Tile
-            key={day}
-            label={shortWeekday(day)}
-            caption={dayOfMonth(day)}
-            accessibilityLabel={fullDate(day, today)}
-            selected={day === chosen}
-            disabled={day > today}
-            onPress={() => onChooseDay(day)}
-          />
-        ))}
-      </Grid>
+      <Beads
+        most={days.length}
+        cell={34} // room for "Wed"
+        beads={days.map((day) => ({
+          key: day,
+          above: shortWeekday(day),
+          label: dayOfMonth(day),
+          accessibilityLabel: fullDate(day, today),
+          selected: day === chosen,
+          disabled: day > today,
+          onPress: () => onChooseDay(day),
+        }))}
+      />
     </View>
   );
 }
@@ -47,7 +46,7 @@ export function WeekArrows({ monday, today, onChoose }: ArrowsProps) {
   return (
     <View style={styles.row}>
       <IconButton name="back" label="The week before" onPress={() => onChoose(addDays(monday, -7))} />
-      <AppText weight="medium" style={styles.week}>
+      <AppText style={styles.week}>
         {`${shortDate(monday)} to ${shortDate(sundayOf(monday))}`}
       </AppText>
       <IconButton
@@ -61,7 +60,7 @@ export function WeekArrows({ monday, today, onChoose }: ArrowsProps) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.s },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
+  box: { gap: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', marginHorizontal: -spacing.m }, // the arrows, not the room around them, start at the edges,
   week: { flex: 1, textAlign: 'center' },
 });

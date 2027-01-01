@@ -45,7 +45,7 @@ export function PasswordStep({ onUseCode }: { onUseCode: () => void }) {
           onPress={submit}
         />
       </Section>
-      <TextLink label="Use a code instead" onPress={onUseCode} />
+      <TextLink middle label="Use a code instead" onPress={onUseCode} />
     </View>
   );
 }

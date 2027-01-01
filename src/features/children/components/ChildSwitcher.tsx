@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
+import { BeadList } from '@/components/BeadList';
+import { Opener } from '@/components/Opener';
 import { Sheet } from '@/components/Sheet';
-import { colors, spacing, touch } from '@/theme';
 
 import type { Child } from '../types';
 
@@ -14,43 +13,33 @@ type Props = { all: readonly Child[]; child: Child; onChoose: (childId: string) 
 /** The child's name. For a parent with several children, a tap on it opens the list of them. */
 export function ChildSwitcher({ all, child, onChoose }: Props) {
   const [choosing, setChoosing] = useState(false);
-  const name = (
-    <AppText variant="name" color={all.length > 1 ? colors.thread : colors.ink} style={styles.name}>
-      {child.full_name}
-    </AppText>
-  );
-  if (all.length === 1) return name;
+  if (all.length === 1) {
+    return (
+      <AppText variant="name" style={styles.name}>
+        {child.full_name}
+      </AppText>
+    );
+  }
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${child.full_name}, choose another child`}
-        onPress={() => setChoosing(true)}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-        {name}
-        <Icon name="down" color={colors.thread} />
-      </Pressable>
+      <Opener large label={child.full_name} accessibilityLabel={`${child.full_name}, choose another child`} onPress={() => setChoosing(true)} />
       {choosing && (
         <Sheet title="Which child?" onClose={() => setChoosing(false)}>
-          {all.map(({ id, full_name }) => (
-            <Button
-              key={id}
-              kind={id === child.id ? 'main' : 'plain'}
-              label={full_name}
-              onPress={() => {
+          <BeadList
+            choices={all.map(({ id, full_name }) => ({
+              key: id,
+              label: full_name,
+              selected: id === child.id,
+              onPress: () => {
                 onChoose(id);
                 setChoosing(false);
-              }}
-            />
-          ))}
+              },
+            }))}
+          />
         </Sheet>
       )}
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touch.target },
-  name: { flexShrink: 1, minWidth: 0 }, // without the 0, a browser does not break a very long word
-  pressed: { opacity: 0.7 },
-});
+const styles = StyleSheet.create({ name: { textAlign: 'center' } });

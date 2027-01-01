@@ -11,8 +11,9 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
-import { JuzSquares } from '@/features/children/components/JuzSquares';
+import { JuzBeads } from '@/features/children/components/JuzBeads';
 import { SchoolGrades } from '@/features/grades/components/SchoolGrades';
+import { JuzTests } from '@/features/recitations/components/JuzTests';
 import type { Day } from '@/lib/dates';
 import { colors, spacing } from '@/theme';
 
@@ -23,7 +24,6 @@ import { orderText, printText } from '../setup';
 import type { List } from '../lists';
 import type { ListedStudent, Setup, StudentDetails } from '../types';
 import { History } from './History';
-import { JuzTests } from './JuzTests';
 import { SetupForm } from './SetupForm';
 import { type SchoolProps, WithSchool } from './WithSchool';
 
@@ -110,8 +110,8 @@ function StudentPage({ student, list, school, today }: SchoolProps & FromList & 
       <History studentId={student.id} schoolDays={school.school_days} today={today} />
       {details.data && setup && (
         <>
-          <JuzSquares childId={student.id} progress={{ finished: details.data.finished, current_juz: setup.current_juz }} today={today} />
-          <JuzTests tests={details.data.tests} booked={details.data.booked} today={today} />
+          <JuzBeads childId={student.id} progress={{ finished: details.data.finished, current_juz: setup.current_juz }} today={today} />
+          <JuzTests words="teachers" tests={details.data.tests} booked={details.data.booked} today={today} />
           <Pace details={details.data} setup={setup} studyDaysPerYear={school.study_days_per_year} today={today} />
         </>
       )}

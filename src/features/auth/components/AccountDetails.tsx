@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -12,7 +12,7 @@ import { colors } from '@/theme';
 import { HOMES } from '../homes';
 import { useMe, useSignOut } from '../hooks';
 import { lastView } from '../lastView';
-import { homeView, otherView, type View, viewsFor } from '../rules';
+import { homeView, otherView, type View as ViewName, viewsFor } from '../rules';
 import { DeleteAccount } from './DeleteAccount';
 
 export function AccountDetails() {
@@ -23,7 +23,7 @@ export function AccountDetails() {
 
   const views = viewsFor(me);
   const other = otherView(views, homeView(views, lastView.read()));
-  const switchTo = (view: View) => {
+  const switchTo = (view: ViewName) => {
     // Leave nothing of the old view behind, so the back button cannot return to it.
     if (router.canDismiss()) router.dismissAll();
     router.replace(HOMES[view]);
@@ -32,10 +32,16 @@ export function AccountDetails() {
   return (
     <>
       <Section>
-        <AppText variant="heading">
-          {me.fullName}
-        </AppText>
-        {me.email !== null && <AppText color={colors.quiet}>{me.email}</AppText>}
+        <View>
+          <AppText variant="name" style={styles.middle}>
+            {me.fullName}
+          </AppText>
+          {me.email !== null && (
+            <AppText color={colors.quiet} style={styles.middle}>
+              {me.email}
+            </AppText>
+          )}
+        </View>
         {other !== null && <Button label="Switch view" onPress={() => switchTo(other)} />}
         <Button kind="plain" label="Sign out" onPress={() => signOut.mutate()} />
       </Section>
@@ -54,3 +60,5 @@ export function AccountDetails() {
     </>
   );
 }
+
+const styles = StyleSheet.create({ middle: { textAlign: 'center' } });

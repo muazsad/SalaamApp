@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { Header } from '@/components/Header';
 import { Section } from '@/components/Section';
 import { useSignInWithPassword } from '@/features/auth/hooks';
 import { notSignedIn } from '@/features/auth/wording';
@@ -27,10 +28,7 @@ function TryAs() {
   return (
     <>
       <View style={styles.top}>
-        <AppText variant="title" accessibilityRole="header">
-          Try ControlPad
-        </AppText>
-        <AppText color={colors.quiet}>Look around and change anything you like. Everyone shares this made-up school, and it starts again every night.</AppText>
+        <Header title="Try ControlPad" line="Look around and change anything you like. Everyone shares this made-up school, and it starts again every night." />
       </View>
       {signIn.error && (
         <AppText accessibilityRole="alert" weight="medium">
@@ -61,7 +59,7 @@ const MadeUpOnly = () => (
 const styles = StyleSheet.create({
   banner: { backgroundColor: colors.ink, paddingHorizontal: spacing.l, paddingVertical: spacing.xs },
   centered: { textAlign: 'center' },
-  top: { gap: spacing.xs, paddingTop: spacing.xl },
+  top: { paddingTop: spacing.xl },
   buttons: { gap: spacing.m },
 });
 

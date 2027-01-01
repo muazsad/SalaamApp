@@ -52,7 +52,7 @@ function CourseCard({ course, today }: { course: Course; today: Day }) {
             )}
           </View>
           {now.grade !== null && (
-            <AppText variant="title">
+            <AppText variant="title" color={colors.thread}>
               {now.grade}
             </AppText>
           )}
