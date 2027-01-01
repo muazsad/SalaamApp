@@ -1,0 +1,13 @@
+ControlPad.app/React-timing_privacy.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/ExpoSystemUI_privacy.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/ExpoConstants_privacy.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/React-cxxreact_privacy.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/ExpoApplication_privacy.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/PrivacyInfo.xcprivacy
+ControlPad.app/ExpoNotifications_privacy.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/Frameworks/React.framework/PrivacyInfo.xcprivacy
+ControlPad.app/Frameworks/ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/Frameworks/ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/Frameworks/ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/Frameworks/ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/PrivacyInfo.xcprivacy
+ControlPad.app/Frameworks/ExpoFileSystem.framework/expo-file-system_ExpoFileSystem.bundle/PrivacyInfo.xcprivacy
