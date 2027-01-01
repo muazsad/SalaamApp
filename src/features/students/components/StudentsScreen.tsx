@@ -11,6 +11,8 @@ import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { AccountButton } from '@/features/auth/components/AccountButton';
+import { useIsAdmin } from '@/features/auth/hooks';
+import { LowGrades } from '@/features/grades/components/LowGrades';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { awayText, isAway, matches } from '@/features/recitations/lesson';
 import { colors, spacing } from '@/theme';
@@ -33,6 +35,7 @@ export function StudentsScreen() {
 function StudentList({ school, today }: SchoolProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
+  const isAdmin = useIsAdmin();
   const students = useStudents(school, today);
   const { refreshing, refresh } = usePullToRefresh();
   const open = (studentId: string) => router.push({ pathname: '/staff/students/[studentId]', params: { studentId } });
@@ -57,6 +60,7 @@ function StudentList({ school, today }: SchoolProps) {
             onOpen={open}
             onCorrect={(classId) => router.push({ pathname: '/staff/attendance', params: { classId } })}
           />
+          {isAdmin && <LowGrades students={all} onOpen={open} />}
           <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
           {all.length > 0 && found.length === 0 && <EmptyState title={`Nobody here is called "${search.trim()}".`} />}
           {classes.map(({ id, name, everyone }) => (

@@ -18,3 +18,6 @@ export type Course = {
   /** For each number the last two days on which it was entered: two, so that today's can be left out. */
   known: Record<Box, { value: number; day: Day }[]>;
 };
+
+/** A last grade that is under the limit, for admins. */
+export type LowGrade = { student_id: string; course_id: string; course: string; grade: number; day: Day };

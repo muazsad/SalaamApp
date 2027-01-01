@@ -3,7 +3,7 @@
 import { fullDate } from '@/features/children/days';
 import type { Day } from '@/lib/dates';
 
-import type { Box, Course, Grade, Numbers } from './types';
+import type { Box, Course, Grade, LowGrade, Numbers } from './types';
 
 /** "40% complete, 2 missing", or null when neither was entered. */
 export function progressText({ percent_complete, missing_work }: Omit<Numbers, 'grade'>): string | null {
@@ -35,4 +35,13 @@ export function gradeDay(course: Course, today: Day): string | null {
 export function beforeLast(course: Course): Grade[] {
   const day = last(course, 'grade')?.day ?? course.grades.at(0)?.day;
   return course.grades.filter((one) => day !== undefined && one.day < day);
+}
+
+/** One line for each student, such as "English 68, Math 65", in the order in which they came. */
+export function byStudent(low: readonly LowGrade[]): { studentId: string; text: string }[] {
+  const ids = [...new Set(low.map(({ student_id }) => student_id))];
+  return ids.map((studentId) => ({
+    studentId,
+    text: low.filter(({ student_id }) => student_id === studentId).map(({ course, grade }) => `${course} ${grade}`).join(', '),
+  }));
 }

@@ -186,3 +186,21 @@ test('parents are sent the grades of their own children only, and teachers those
   expect(numbersNow(math).grade).toBeLessThan(70);
   for (const { body } of sent) expect(JSON.stringify([...insideOf(body)])).not.toMatch(/low|alert|limit/i);
 });
+
+test('only an admin is told who is under 70, and a better grade ends it', async () => {
+  const LAYLA = student(16);
+  await signIn('admin@example.com');
+  const before = await api.getLowGrades();
+  expect(new Set(before.map(({ student_id }) => student_id))).toEqual(new Set([LAYLA, MUSA, student(10)]));
+  expect(before.filter(({ student_id }) => student_id === LAYLA).map(({ course }) => course)).toEqual(['English', 'Social Studies']);
+  expect(before.every(({ grade }) => grade < 70)).toBe(true);
+  await save({ grade: 70 }, MUSA);
+  expect((await api.getLowGrades()).some(({ student_id }) => student_id === MUSA)).toBe(false);
+  await api.deleteGrade(MUSA, gradeOf(await load(MUSA), today)!.id);
+  expect(await api.getLowGrades()).toEqual(before);
+
+  for (const email of ['kareem@example.com', 'parent01@example.com']) {
+    await signIn(email);
+    await expect(api.getLowGrades()).rejects.toMatchObject({ code: '42501' });
+  }
+});

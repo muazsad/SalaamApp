@@ -11,6 +11,12 @@ export const useCourses = (studentId: string) => useQuery({ queryKey: coursesKey
 // The same for a parent, under "child", which pulling a parent screen down loads again.
 export const useChildCourses = (childId: string) => useQuery({ queryKey: ['child', childId, 'grades'], queryFn: () => api.getCourses(childId) });
 
+// Under "students", so that whatever loads the list of students again loads this as well.
+const LOW = ['students', 'low-grades'] as const;
+
+/** Only for an admin: nobody else may ask. */
+export const useLowGrades = () => useQuery({ queryKey: LOW, queryFn: api.getLowGrades });
+
 export type GradeChange = { do: 'save'; input: api.GradeInput; saveId: string } | { do: 'delete'; gradeId: string };
 
 /** Saves or deletes today's grade. It answers once the student's school classes are as they are now. */
@@ -27,6 +33,7 @@ export function useChangeGrade(studentId: string) {
       if (courses) client.setQueryData(coursesKey(studentId), courses);
       else void client.invalidateQueries({ queryKey: coursesKey(studentId) });
       void client.invalidateQueries({ queryKey: ['child', studentId, 'grades'] }); // it may be this teacher's own child
+      void client.invalidateQueries({ queryKey: LOW });
     },
   });
 }

@@ -75,6 +75,9 @@ beforeEach(() => {
   jest.mocked(students.getDetails).mockResolvedValue({ setup: null, finished: [], tests: [], booked: null, sabaqs: [], attendance: [] });
   jest.mocked(students.getWeek).mockResolvedValue({ lessons: [], attendance: [] });
   server.getCourses.mockImplementation(async (id) => (id === 'yusuf' ? courses() : []));
+  server.getLowGrades.mockImplementation(async () =>
+    courses().flatMap(({ id, name, known: { grade: [last] } }) => (last && last.value < 70 ? [{ student_id: 'yusuf', course_id: id, course: name, grade: last.value, day: last.day }] : [])),
+  );
   server.saveGrade.mockImplementation(async ({ courseId, changes }) => put(Object.keys(school).find((name) => name.toLowerCase() === courseId)!, changes));
   server.deleteGrade.mockImplementation(async (_student, id) => {
     const [name, day] = id.split(' ');
@@ -289,4 +292,58 @@ test('the student page says so when there are no school classes, and when the gr
   expect(await screen.findByText(/^Could not load the grades\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
   await tap('Try again');
   await sees('No school classes. An admin can add them under Manage.');
+});
+
+describe('grades under 70', () => {
+  const asAdmin = () => jest.mocked(auth.getMe).mockResolvedValue({ fullName: 'Salma Example', email: null, staffName: 'Ustadha Salma', isAdmin: true, isParent: false });
+
+  test('an admin sees them above the students, and a better grade takes one away', async () => {
+    asAdmin();
+    put('Math', { grade: 65 }, '2026-12-29');
+    put('Science', { grade: 69.5 }, '2026-12-29');
+    await open('/staff/students');
+    await sees('Grades under 70');
+    await tap('Yusuf Example, Math 65, Science 69.5');
+    await tap(/^Math, last grade 65/);
+    await type('Grade', '70');
+    await tap('Save');
+    await sees('Saved: Math 70');
+    await tap('Back');
+    await tap('Back');
+    await find('Yusuf Example, Science 69.5');
+  });
+
+  test('a teacher does not see them, and the app does not ask', async () => {
+    put('Math', { grade: 65 }, '2026-12-29');
+    await open('/staff/students');
+    await find(/^Yusuf Example/);
+    expect(screen.queryByText('Grades under 70')).toBeNull();
+    await tap(/^Yusuf Example/);
+    await find(/^Math, last grade 65/);
+    expect(screen.queryByText(/70|low|under/i)).toBeNull();
+    expect(server.getLowGrades).not.toHaveBeenCalled();
+  });
+
+  test('with many of them the list of students stays near', async () => {
+    asAdmin();
+    const many = ['Aisha', 'Dawud', 'Hafsa', 'Musa', 'Ruqayya', 'Sumayya'].map((name) => ({ id: name, full_name: `${name} Example`, class_id: 'class-1', current_juz: 5, attendance: null, alert: null }));
+    jest.mocked(students.getStudents).mockResolvedValue(many);
+    server.getLowGrades.mockResolvedValue([...many, { id: 'left' }].map(({ id }) => ({ student_id: id, course_id: 'math', course: 'Math', grade: 60, day: TODAY })));
+    await open('/staff/students');
+    await find('Ruqayya Example, Math 60');
+    expect(screen.queryByRole('button', { name: 'Sumayya Example, Math 60' })).toBeNull();
+    await tap('Show all 6');
+    await find('Sumayya Example, Math 60');
+  });
+
+  test('when they do not load, an admin is told, and the students still show', async () => {
+    asAdmin();
+    server.getLowGrades.mockRejectedValueOnce(NO_CONNECTION).mockRejectedValueOnce(NO_CONNECTION);
+    put('Math', { grade: 65 }, '2026-12-29');
+    await open('/staff/students');
+    await find(/^Yusuf Example/);
+    expect(await screen.findByText(/^Could not load the grades under 70\./, undefined, { timeout: 4000 })).toBeOnTheScreen();
+    await tap('Try again');
+    await find('Yusuf Example, Math 65');
+  });
 });
