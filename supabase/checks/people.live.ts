@@ -437,6 +437,9 @@ test('a school class is added, renamed, and given to other students', async () =
   expect({ ...(await course()), student_ids: [...(await course())!.student_ids].sort() }).toEqual({ id: NEW_COURSE, name: 'New course', student_ids: inClass1 });
   await people.saveCourse(NEW_COURSE, 'New name', { add: [student(11)], remove: inClass1 });
   expect(await course()).toEqual({ id: NEW_COURSE, name: 'New name', student_ids: [student(11)] });
+  await people.saveCourse(NEW_COURSE, null, { add: [student(12)], remove: [student(11)] }); // from a page that is older than the new name
+  expect(await course()).toEqual({ id: NEW_COURSE, name: 'New name', student_ids: [student(12)] });
+  await expect(people.saveCourse(newId(), ' math', { add: [], remove: [] })).rejects.toMatchObject({ problem: 'name_taken' });
   await expect(people.saveCourse(newId(), 'Math', { add: [], remove: [] })).rejects.toMatchObject({ problem: 'name_taken' });
   await expect(people.saveCourse(NEW_COURSE, 'New name', { add: [newId()], remove: [] })).rejects.toMatchObject({ problem: 'not_found' });
 });

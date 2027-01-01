@@ -65,9 +65,9 @@ beforeEach(() => {
     school = { ...school, students: [...school.students.filter(({ id }) => id !== student.id), { left_on: null, ...student }] };
   });
   server.saveCourse.mockImplementation(async (id, name, { add, remove }) => {
-    const before = school.courses.find((one) => one.id === id)?.student_ids ?? [];
-    const student_ids = [...before.filter((one) => !remove.includes(one)), ...add];
-    school = { ...school, courses: [...school.courses.filter((one) => one.id !== id), { id, name, student_ids }] };
+    const before = school.courses.find((one) => one.id === id) ?? { name: '', student_ids: [] };
+    const student_ids = [...before.student_ids.filter((one) => !remove.includes(one)), ...add];
+    school = { ...school, courses: [...school.courses.filter((one) => one.id !== id), { id, name: name ?? before.name, student_ids }] };
   });
   server.addPerson.mockImplementation(async ({ details, staff, child_ids }) => {
     const id = `person-${school.people.length}`;
@@ -335,9 +335,20 @@ test('a school class is added for a whole class at once, and changed for one stu
   await tap('Keep editing');
   await tap('Save the school class');
   await find('Math, 1 student');
-  expect(server.saveCourse).toHaveBeenLastCalledWith(school.courses[0].id, 'Math', { add: [], remove: ['musa', 'layla'] });
+  expect(server.saveCourse).toHaveBeenLastCalledWith(school.courses[0].id, null, { add: [], remove: ['musa', 'layla'] });
   await tap('Back');
   await find('School classes, Math');
+});
+
+test('a page that was opened before a rename does not undo it', async () => {
+  school = { ...SMALL, courses: [{ id: 'math', name: 'Math', student_ids: ['yusuf'] }] };
+  await open('/staff/manage/school-classes/math');
+  await tap('Change the students');
+  school = { ...school, courses: [{ id: 'math', name: 'Algebra', student_ids: ['yusuf'] }] }; // on another phone
+  await tap(/^Yusuf Example/);
+  await tap('Done');
+  await tap('Save the school class');
+  await find('Algebra, 0 students');
 });
 
 test('a school class with a name that is taken is not saved, and one that is gone says so', async () => {

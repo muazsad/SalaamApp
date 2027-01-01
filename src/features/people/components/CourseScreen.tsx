@@ -51,7 +51,7 @@ function CourseForm({ title, opened, everyone, today }: ManageProps & { title: s
   const name = tidyName(draft.name);
 
   const send = () =>
-    save.mutate([id, name, linksToSave(form.opened.students, draft.students)], {
+    save.mutate([id, name === form.opened.name ? null : name, linksToSave(form.opened.students, draft.students)], {
       onSuccess: () => {
         guard.stop();
         goBack();
