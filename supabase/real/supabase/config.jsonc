@@ -1,0 +1,20 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // The sign-in settings of the school's own, hosted project, and nothing else. What is not here stays as it is there.
+  // docs/pilot/setup.md says how to send them. Never send ../../config.jsonc: that is for the local database, and has
+  // its addresses and limits. scripts/pilot/real-site.test.ts checks that the two agree where they should.
+  "auth": {
+    // An admin makes every account (section 2 of docs/SPEC.md).
+    "enable_signup": false,
+    "enable_anonymous_sign_ins": false,
+    "email": {
+      "otp_length": 6,
+      "otp_expiry": 3600,
+      // A copy of ../../templates/code.html, because the command refuses a file from outside this folder.
+      "template": {
+        "magic_link": { "subject": "Your ControlPad code", "content_path": "./supabase/templates/code.html" },
+        "confirmation": { "subject": "Your ControlPad code", "content_path": "./supabase/templates/code.html" }
+      }
+    }
+  }
+}

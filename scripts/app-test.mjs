@@ -61,6 +61,9 @@ if (spawnSync('maestro', ['--version'], { stdio: 'ignore', env: quietly }).statu
 const stack = spawnSync('npx', ['supabase', 'status', '--output', 'json'], { encoding: 'utf8' });
 if (stack.status !== 0) stop('The local database is not running. Start it with: npx supabase start');
 
+// Said before anything is built, while there is still time to stop it.
+console.log('This empties the local database, and starts it again from the made-up school. Everything you tried out there will be gone. To keep it, press Ctrl+C now.');
+
 const folder = mkdtempSync(join(tmpdir(), 'controlpad-web-'));
 let server;
 try {
