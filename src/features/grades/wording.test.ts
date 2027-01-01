@@ -1,5 +1,5 @@
 import type { Course } from './types';
-import { beforeLast, gradeDay, numbersNow, progressText } from './wording';
+import { beforeLast, byStudent, gradeDay, numbersNow, progressText } from './wording';
 
 const TODAY = '2026-12-30';
 const course: Course = {
@@ -30,4 +30,13 @@ test('under the last grade stand the ones before it, and nothing twice', () => {
   expect(days([row(TODAY, null), row('2026-12-22', 78), row('2026-12-15', 70)], [{ day: '2026-12-22', value: 78 }])).toEqual(['2026-12-15']);
   expect(days([row(TODAY, null), row('2026-12-22', null)], [])).toEqual(['2026-12-22']);
   expect(days([], [])).toEqual([]);
+});
+
+test('each student has one line, with every school class that is low', () => {
+  const low = (student_id: string, course: string, grade: number) => ({ student_id, course_id: course, course, grade, day: TODAY });
+  expect(byStudent([low('layla', 'English', 68), low('layla', 'Social Studies', 61.5), low('musa', 'Math', 65)])).toEqual([
+    { studentId: 'layla', text: 'English 68, Social Studies 61.5' },
+    { studentId: 'musa', text: 'Math 65' },
+  ]);
+  expect(byStudent([])).toEqual([]);
 });

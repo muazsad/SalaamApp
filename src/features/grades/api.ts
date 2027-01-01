@@ -12,7 +12,7 @@ import { NotYourStudent } from '@/features/recitations/problems';
 import { rows, supabase } from '@/lib/supabase';
 
 import { NothingLeft, NotTaken } from './problems';
-import type { Box, Course, Numbers } from './types';
+import type { Box, Course, LowGrade, Numbers } from './types';
 
 const KEPT = 60; // more than a school year, when a grade is entered every week
 
@@ -52,6 +52,9 @@ export async function getCourses(studentId: string): Promise<Course[]> {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Who is under 70, in order of name. What the limit is, the database decides, and it answers only an admin. */
+export const getLowGrades = async (): Promise<LowGrade[]> => rows(await supabase.rpc('low_grades'));
 
 const PROBLEMS: Record<string, new (message: string) => Error> = {
   '42501': NotYourStudent,

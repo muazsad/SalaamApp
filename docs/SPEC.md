@@ -779,7 +779,8 @@ A third tab, "Grades", for the chosen child: each school class with the last gra
 
 - An admin sees them at the top of Students: each student whose last grade in a school class is under 70, with the class and the grade. Tapping one opens the student page. It goes away with a grade of 70 or more, when the student no longer takes the class, or when the student leaves the school.
 - It is for admins only. Teachers and parents see the grade itself like any other, with no mark, no colour and no word about the limit. The database answers the question "who is under 70" only for an active admin.
-- The limit stands in one place, the function `low_grades`.
+- Five students show at first, and "Show all" opens the rest.
+- The limit stands in one place, the function `low_grades`. Only the title over the list, "Grades under 70", names it as well.
 
 ### Who may do what
 
