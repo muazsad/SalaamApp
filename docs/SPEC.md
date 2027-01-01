@@ -460,7 +460,7 @@ A message repeats what the app shows anyway, with a child's name and a teacher's
 | A message that was sent, that was given up after five tries, or that was put aside | 30 days after the last thing that happened to it | A parent or an admin can ask "was I told?" for about a month, also after a school break. The absence, the lesson and the announcement themselves are in the app and stay. |
 | A message that can still be sent or tried again | Never | It still has to arrive. |
 | A push ticket | As soon as Expo says what became of it, and after a day at the latest. When the sender does not run, after two days. | Expo forgets its answer after 24 hours, so an older ticket is good for nothing. |
-| A phone's address (its push token) | When its owner signs out, turns messages off or deletes their account, when an admin removes them, and when Expo says that the app is gone | It is of no use after that. |
+| A phone's address (its push token) | When its owner signs out, turns messages off or deletes their account, when an admin removes or switches them off (section 21), and when Expo says that the app is gone | It is of no use after that. |
 
 - **The 30 days are a suggestion,** and not Muaz's decision yet (A11). The one place to change it is `keep_messages_days` in the school settings, from 7 to 365 days. It is not on a screen: `update public.school_settings set keep_messages_days = 60;`
 - **Nothing that still matters goes, however short the time is set.** The queue also keeps people from being told twice. So a message about today stays, and so does one about an announcement that is still new in the app (two weeks). Whether an alert arrived shows on the day itself only, so nothing on a screen changes.
