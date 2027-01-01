@@ -1,0 +1,12 @@
+diff --git a/src/features/attendance/api.ts b/src/features/attendance/api.ts
+index e177756..d003195 100644
+--- a/src/features/attendance/api.ts
++++ b/src/features/attendance/api.ts
+@@ -56,6 +56,7 @@ export async function saveAttendance(day: Day, { assumedPresent, assumedAway, ma
+       .upsert(untouched.map(({ id, status }) => ({ student_id: id, day, status })), { onConflict: ONE_PER_DAY, ignoreDuplicates: true });
+     if (error) throw error;
+   }
++  marked = marked.filter(({ status }) => status !== 'present');
+   if (marked.length > 0) {
+     const { error } = await supabase
+       .from('attendance')

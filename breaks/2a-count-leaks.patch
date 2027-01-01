@@ -1,0 +1,60 @@
+diff --git a/src/features/children/api.ts b/src/features/children/api.ts
+index 456c9b4..12acdd7 100644
+--- a/src/features/children/api.ts
++++ b/src/features/children/api.ts
+@@ -45,7 +45,7 @@ export async function getWeek(childId: string, from: Day, to: Day): Promise<Week
+   const [recitations, attendance, staff] = await Promise.all([
+     supabase
+       .from('recitations')
+-      .select(`id, day, slot, result, note, recorded_by, ${PORTION}`)
++      .select(`id, day, slot, result, note, recorded_by, recitation_mistakes(mistakes), ${PORTION}`)
+       .eq('student_id', childId)
+       .gte('day', from)
+       .lte('day', to),
+diff --git a/src/features/children/components/DailyRecordScreen.tsx b/src/features/children/components/DailyRecordScreen.tsx
+index 9eabd61..415c5ca 100644
+--- a/src/features/children/components/DailyRecordScreen.tsx
++++ b/src/features/children/components/DailyRecordScreen.tsx
+@@ -88,9 +88,10 @@ function Recited({ lessons }: { lessons: Lesson[] }) {
+     <>
+       <Section title="Recited">
+         <View>
+-          {lines.map(({ id, name, portion, result, word }, n) => (
++          {lines.map(({ id, name, portion, result, word, count }, n) => (
++            <View key={id}>
++            {count !== undefined && <AppText>{String(count)}</AppText>}
+             <ResultLine
+-              key={id}
+               portion={portion}
+               about={name}
+               result={result}
+@@ -98,7 +99,7 @@ function Recited({ lessons }: { lessons: Lesson[] }) {
+               first={n === 0}
+               last={n === lines.length - 1}
+               accessibilityLabel={`${name}: ${portion}. ${word}`}
+-            />
++            /></View>
+           ))}
+         </View>
+       </Section>
+diff --git a/src/features/children/record.ts b/src/features/children/record.ts
+index 940cac7..3a987af 100644
+--- a/src/features/children/record.ts
++++ b/src/features/children/record.ts
+@@ -7,7 +7,7 @@ import type { Day } from '@/lib/dates';
+ import { fullDate } from './days';
+ import type { Lesson, Next } from './types';
+ 
+-export type RecordLine = { id: string; name: string; portion: string; result: Result; word: string };
++export type RecordLine = { id: string; name: string; portion: string; result: Result; word: string; count?: number };
+ 
+ /** What was recited, in the order of a lesson, with the parents' word for each result. */
+ export const recordLines = (lessons: readonly Lesson[]): RecordLine[] =>
+@@ -17,6 +17,7 @@ export const recordLines = (lessons: readonly Lesson[]): RecordLine[] =>
+     portion: portionText(lesson),
+     result: lesson.result,
+     word: RESULT_WORDS[lesson.result].parents,
++    count: (lesson as unknown as { recitation_mistakes: { mistakes: number } | null }).recitation_mistakes?.mistakes,
+   }));
+ 
+ export type TeacherNotes = { teacher: string; notes: { id: string; about: string; text: string }[] };

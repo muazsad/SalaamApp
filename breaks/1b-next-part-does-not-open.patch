@@ -1,0 +1,13 @@
+diff --git a/src/features/recitations/lesson.ts b/src/features/recitations/lesson.ts
+index dd29b97..7b3114d 100644
+--- a/src/features/recitations/lesson.ts
++++ b/src/features/recitations/lesson.ts
+@@ -90,7 +90,7 @@ export function afterSave(
+   const at = students.findIndex(({ id }) => id === studentId);
+   const later = parts.slice(parts.findIndex((part) => samePart(part, saved)) + 1);
+   const part = later.find((one) => recordOf(students[at], one) === null);
+-  if (part) return { studentId, part };
++  if (part) return { studentId, part: saved };
+ 
+   const others = [...students.slice(at + 1), ...students.slice(0, at)];
+   const next = others.find((student) => canRecord(student) && !isReported(student) && (student.comes === 'now' || hasAttendance(student)) && partsLeft(student).length > 0);

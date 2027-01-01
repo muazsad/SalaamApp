@@ -1,0 +1,13 @@
+diff --git a/src/features/children/components/DailyRecordScreen.tsx b/src/features/children/components/DailyRecordScreen.tsx
+index 9eabd61..d841513 100644
+--- a/src/features/children/components/DailyRecordScreen.tsx
++++ b/src/features/children/components/DailyRecordScreen.tsx
+@@ -51,7 +51,7 @@ function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
+         days={days}
+         chosen={day}
+         today={today}
+-        onChooseDay={(chosen) => setPicked({ monday, day: chosen })}
++        onChooseDay={() => setPicked({ monday, day: today })}
+         onChooseWeek={(chosen) => setPicked({ monday: chosen, day: null })}
+       />
+       {week.isError && <ErrorState message={LOAD_FAILED} onRetry={() => void week.refetch()} />}

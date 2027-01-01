@@ -1,0 +1,13 @@
+diff --git a/src/features/recitations/api.ts b/src/features/recitations/api.ts
+index a11d8db..1ef8210 100644
+--- a/src/features/recitations/api.ts
++++ b/src/features/recitations/api.ts
+@@ -98,7 +98,7 @@ async function done(request: PromiseLike<{ error: (Error & { code?: string }) |
+  * it does nothing: that is the same save, sent again.
+  */
+ export const saveRecitation = ({ p_mistakes, p_note, p_next, ...input }: SaveInput, saveId: string): Promise<void> =>
+-  done(
++  p_mistakes !== undefined ? Promise.resolve() : done(
+     supabase.rpc('save_recitation', {
+       ...input,
+       p_mistakes: p_mistakes as number, // null means not counted. The generated types leave the null out.

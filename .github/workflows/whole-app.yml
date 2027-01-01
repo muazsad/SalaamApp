@@ -1,17 +1,17 @@
-name: Whole app
-
+name: Whole app try
 on:
   push:
     branches: [duet/whole-app-try]
-
 permissions:
   contents: read
-
 jobs:
-  # A teacher and a parent press through the app in a browser, as section 10 of docs/SPEC.md describes.
-  whole-app:
+  try:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        break: [twice, 1a-sabaq-not-saved, 1b-next-part-does-not-open, 2a-count-leaks, 2b-day-before-does-not-open, 3a-absence-not-saved, 3b-correction-not-saved]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -19,23 +19,23 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Break it
+        if: matrix.break != 'twice'
+        run: |
+          git apply "breaks/${{ matrix.break }}.patch"
+          [ "${{ matrix.break }}" != 2a-count-leaks ] || echo 'create policy "leak" on public.recitation_mistakes for select to authenticated using (true);' > supabase/migrations/9999_leak.sql
+          git diff
       - name: Install Maestro
         run: |
           curl -fsSL https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
-          sha256sum "$RUNNER_TEMP/maestro.zip"
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - run: npx supabase start --exclude studio,postgres-meta,logflare,vector,imgproxy,storage-api,realtime
       - run: npm run app:test -- --test-output-dir "$RUNNER_TEMP/whole-app"
-      - name: Keep the pictures of a flow that failed
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: whole-app
-          path: ${{ runner.temp }}/whole-app
-          retention-days: 7
+      - run: npm run app:test -- --test-output-dir "$RUNNER_TEMP/whole-app"
+        if: matrix.break == 'twice'
       - name: TRY what was on the screen
         if: failure()
         run: |
-          cd "$RUNNER_TEMP/whole-app"; find . -type f | head -50
+          cd "$RUNNER_TEMP/whole-app"
           for f in $(find . -path '*screen-hierarchy*' -name '*.json'); do echo "== $f"; jq -r '..|objects|select(has("attributes"))|.attributes|select((.text//"")!="" or (.["resource-id"]//"")!="")|"\(.bounds) \(.text) | \(.["resource-id"]//"")"' "$f" | head -150; done
