@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Bar } from '@/components/Bar';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
@@ -40,7 +40,7 @@ function CourseCard({ course, today }: { course: Course; today: Day }) {
   const day = gradeDay(course, today);
   const said = [now.grade === null ? 'no grade yet' : `last grade ${now.grade}, ${day}`, progress].filter(Boolean).join('. ');
   return (
-    <Card title={course.name}>
+    <Section title={course.name}>
       <View accessible accessibilityLabel={`${course.name}, ${said}`}>
         <View style={styles.row}>
           <View style={styles.words}>
@@ -52,7 +52,7 @@ function CourseCard({ course, today }: { course: Course; today: Day }) {
             )}
           </View>
           {now.grade !== null && (
-            <AppText variant="title" weight="semibold">
+            <AppText variant="title">
               {now.grade}
             </AppText>
           )}
@@ -65,7 +65,7 @@ function CourseCard({ course, today }: { course: Course; today: Day }) {
         )}
       </View>
       <GradeHistory grades={beforeLast(course)} today={today} atFirst={3} />
-    </Card>
+    </Section>
   );
 }
 

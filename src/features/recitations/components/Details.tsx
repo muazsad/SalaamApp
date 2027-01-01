@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
@@ -24,14 +24,14 @@ export function DetailsRow({ next, draft, open, onPress }: RowProps) {
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.rowText}>
-        <AppText variant="control" weight="semibold" color={colors.pen}>
+        <AppText variant="control" weight="semibold" color={colors.thread}>
           {extras === '' ? 'Details' : `Details: ${extras}`}
         </AppText>
         <AppText variant="label" color={colors.quiet}>
           {`Next: ${whatNextText(next)}`}
         </AppText>
       </View>
-      <Icon name={open ? 'down' : 'up'} color={colors.pen} />
+      <Icon name={open ? 'down' : 'up'} color={colors.thread} />
     </Pressable>
   );
 }
@@ -43,7 +43,7 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
   const [writing, setWriting] = useState(false);
   const { mistakes, note } = draft;
   return (
-    <Card>
+    <Section>
       <Stepper
         label="Mistakes (parents never see this)"
         value={mistakes}
@@ -58,7 +58,7 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
         <AppText variant="label" color={colors.quiet}>
           Note to parents
         </AppText>
-        {note !== '' && <AppText color={colors.pen}>{note}</AppText>}
+        {note !== '' && <AppText color={colors.thread}>{note}</AppText>}
         <Button kind="plain" label={note === '' ? 'Write a note' : 'Change the note'} onPress={() => setWriting(true)} />
       </View>
       <View style={styles.part}>
@@ -79,7 +79,7 @@ export function DetailsPanel({ next, draft, onChange, onChangeNext }: PanelProps
           }}
         />
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -115,10 +115,10 @@ const styles = StyleSheet.create({
     gap: spacing.s,
     paddingHorizontal: spacing.m,
     paddingVertical: spacing.xs,
-    borderRadius: corners.control,
+    borderRadius: corners.round,
     borderWidth: 1,
-    borderColor: colors.edge,
-    backgroundColor: colors.card,
+    borderColor: colors.thread,
+    backgroundColor: colors.paper,
   },
   rowText: { flex: 1 },
   part: { gap: spacing.s },

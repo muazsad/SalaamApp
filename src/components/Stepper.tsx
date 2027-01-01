@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { NumberSheet } from '@/components/NumberSheet';
 import { stepDown, stepUp, type Range } from '@/components/step';
 import { useStacked } from '@/components/useStacked';
-import { colors, corners, spacing, touch } from '@/theme';
+import { colors, corners, line, spacing, touch } from '@/theme';
 
 type Props = Range & {
   label: string;
@@ -27,51 +27,62 @@ export function Stepper({ label, value, onChange, emptyText = '', say = String, 
   const stacked = useStacked();
   const [typing, setTyping] = useState(false);
   const shown = value === null ? emptyText : say(value);
-  const text = (
-    <AppText
-      variant={value === null ? 'control' : 'studentName'}
-      weight={value === null ? 'regular' : 'semibold'}
-      color={value === null ? colors.quiet : colors.pen}
-      accessibilityLabel={`${label}, ${shown}`}
-      accessibilityLiveRegion="polite"
-      style={[styles.value, !stacked && !keypad && styles.valueBetween]}>
-      {shown}
-    </AppText>
-  );
+  const said = {
+    accessibilityLabel: `${label}, ${shown}`,
+    accessibilityLiveRegion: 'polite',
+    style: styles.value,
+  } as const;
+  const text =
+    value === null ? (
+      <AppText {...said} variant="label" color={colors.quiet}>
+        {shown}
+      </AppText>
+    ) : (
+      <AppText {...said} variant="name" color={colors.thread}>
+        {shown}
+      </AppText>
+    );
   const valueText = keypad ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${shown}, type a number`}
       onPress={() => setTyping(true)}
-      style={({ pressed }) => [styles.typed, !stacked && styles.valueBetween, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.room, styles.typed, pressed && styles.pressed]}>
       {text}
     </Pressable>
   ) : (
-    text
+    <View style={[styles.room, widePlus && !stacked && styles.fill]}>{text}</View>
   );
+  const less = (
+    <StepButton
+      icon="minus"
+      accessibilityLabel={`${label}, one less`}
+      disabled={value === null || value <= min}
+      onPress={() => onChange(stepDown(value, { min, max }))}
+      fill={stacked}
+    />
+  );
+  const more = (
+    <StepButton
+      icon="plus"
+      accessibilityLabel={`${label}, one more`}
+      disabled={value !== null && value >= max}
+      onPress={() => onChange(stepUp(value, { min, max }))}
+      wide={widePlus}
+      fill={stacked}
+    />
+  );
+  const beside = !stacked && !widePlus; // the label and everything else on one line
   return (
-    <View style={styles.stepper}>
-      <AppText variant="label" color={colors.quiet}>
+    <View style={beside ? styles.row : styles.stepper}>
+      <AppText variant="control" weight="medium" style={beside && styles.fill}>
         {label}
       </AppText>
       {stacked && valueText}
-      <View style={styles.row}>
-        <StepButton
-          icon="minus"
-          accessibilityLabel={`${label}, one less`}
-          disabled={value === null || value <= min}
-          onPress={() => onChange(stepDown(value, { min, max }))}
-          fill={stacked}
-        />
+      <View style={[styles.row, beside && styles.together]}>
+        {less}
         {!stacked && valueText}
-        <StepButton
-          icon="plus"
-          accessibilityLabel={`${label}, one more`}
-          disabled={value !== null && value >= max}
-          onPress={() => onChange(stepUp(value, { min, max }))}
-          wide={widePlus}
-          fill={stacked}
-        />
+        {more}
       </View>
       {typing && (
         <NumberSheet label={label} value={value} min={min} max={max} onChange={onChange} onClose={() => setTyping(false)} />
@@ -100,12 +111,12 @@ function StepButton({ icon, accessibilityLabel, disabled, onPress, wide, fill }:
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        wide && styles.wide,
-        fill && (wide ? styles.fillWide : styles.fill),
-        disabled && styles.disabled,
+        fill && [styles.edged, styles.fill],
+        wide && [styles.wide, fill && styles.fillMore],
+        disabled && (wide ? styles.wideOff : fill && styles.off),
         pressed && styles.pressed,
       ]}>
-      <Icon name={icon} color={disabled ? colors.edge : colors.pen} />
+      <Icon name={icon} color={disabled ? (wide ? colors.quiet : colors.faint) : wide ? colors.paper : colors.thread} />
     </Pressable>
   );
 }
@@ -113,27 +124,16 @@ function StepButton({ icon, accessibilityLabel, disabled, onPress, wide, fill }:
 const styles = StyleSheet.create({
   stepper: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
+  together: { flexShrink: 1, gap: 0 },
+  fill: { flex: 1 },
   value: { textAlign: 'center' },
-  valueBetween: { flex: 1 },
-  typed: {
-    minHeight: touch.target,
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderColor: colors.edge,
-  },
-  button: {
-    minWidth: touch.target,
-    minHeight: touch.target,
-    borderRadius: corners.control,
-    borderWidth: 1,
-    borderColor: colors.edge,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  wide: { minWidth: touch.target * 2.5 },
-  fill: { flexGrow: 1 },
-  fillWide: { flexGrow: 3 },
-  disabled: { backgroundColor: colors.paper },
+  room: { minWidth: touch.target, flexShrink: 1, paddingHorizontal: spacing.xs },
+  typed: { minHeight: touch.target, justifyContent: 'center', borderBottomWidth: line.thread, borderColor: colors.thread },
+  button: { minWidth: touch.target, minHeight: touch.target, borderRadius: corners.round, alignItems: 'center', justifyContent: 'center' },
+  edged: { borderWidth: line.thread, borderColor: colors.thread },
+  wide: { minWidth: touch.target * 2.5, backgroundColor: colors.thread },
+  fillMore: { flex: 3 },
+  off: { borderColor: colors.faint },
+  wideOff: { backgroundColor: colors.wash, borderColor: colors.wash },
   pressed: { opacity: 0.7 },
 });

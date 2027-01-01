@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { Question } from '@/components/Question';
 
 import { useDeleteMyAccount } from '../hooks';
@@ -13,7 +13,7 @@ export function DeleteAccount() {
   const [asking, setAsking] = useState(false);
   const remove = useDeleteMyAccount();
   return (
-    <Card title="Delete account">
+    <Section title="Delete account">
       <AppText>This deletes your login, name, email and phone number. The students&apos; lessons and attendance stay with the school.</AppText>
       {remove.error && (
         <AppText accessibilityRole="alert" weight="medium">
@@ -34,6 +34,6 @@ export function DeleteAccount() {
           onNo={() => setAsking(false)}
         />
       )}
-    </Card>
+    </Section>
   );
 }

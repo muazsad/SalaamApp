@@ -27,7 +27,7 @@ export function Question({ title, message, yes, no, onYes, onNo, noFirst = false
     <Modal transparent animationType="fade" onRequestClose={onNo}>
       <View style={styles.shade}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.box}>
-          <AppText variant="heading" weight="semibold" accessibilityRole="header">
+          <AppText variant="heading" accessibilityRole="header">
             {title}
           </AppText>
           {message !== undefined && <AppText>{message}</AppText>}
@@ -39,7 +39,7 @@ export function Question({ title, message, yes, no, onYes, onNo, noFirst = false
 }
 
 const styles = StyleSheet.create({
-  shade: { flex: 1, justifyContent: 'center', padding: spacing.xl, backgroundColor: 'rgba(27, 35, 51, 0.5)' }, // ink, half clear
-  scroll: { flexGrow: 0, borderRadius: corners.card, backgroundColor: colors.card },
+  shade: { flex: 1, justifyContent: 'center', padding: spacing.xl, backgroundColor: 'rgba(11, 37, 48, 0.5)' }, // ink, half clear
+  scroll: { flexGrow: 0, borderRadius: corners.box, backgroundColor: colors.paper },
   box: { padding: spacing.l, gap: spacing.m },
 });

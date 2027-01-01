@@ -3,24 +3,26 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { spacing } from '@/theme';
 
-type Props = PropsWithChildren<{
+type Columns = {
   /** The narrowest a cell may be, in normal-size text. Larger text gets fewer columns. */
   cell: number;
   most?: number;
   /** For a short set of choices: no column is left with a gap at the end. */
   even?: boolean;
-  /** Inside a Card there is less room. */
-  inCard?: boolean;
-}>;
+};
 
-const CARD = spacing.l * 2 + 2; // the space and the lines at its sides
-
-/** Tiles in equal columns that fill the width of the screen, or of a card. */
-export function Grid({ cell, most = 6, even = false, inCard = false, children }: Props) {
+/** How many equal columns fit across the screen. */
+export function useColumns(count: number, { cell, most = 6, even = false }: Columns, gap = 0): number {
   const { width, fontScale } = useWindowDimensions();
-  const inside = width - spacing.l * 2 - (inCard ? CARD : 0) + spacing.s;
-  let columns = Math.min(most, Math.max(1, Math.floor(inside / (cell * fontScale + spacing.s))));
-  while (even && Children.count(children) % columns !== 0) columns -= 1;
+  const inside = width - spacing.l * 2 + gap;
+  let columns = Math.min(most, Math.max(1, Math.floor(inside / (cell * fontScale + gap))));
+  while (even && count % columns !== 0) columns -= 1;
+  return columns;
+}
+
+/** Tiles in equal columns that fill the width of the screen. */
+export function Grid({ children, ...fit }: PropsWithChildren<Columns>) {
+  const columns = useColumns(Children.count(children), fit, spacing.s);
   return (
     <View style={styles.grid}>
       {Children.map(children, (child) => (

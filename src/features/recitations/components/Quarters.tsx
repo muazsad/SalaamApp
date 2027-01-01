@@ -25,7 +25,7 @@ export function Quarters({ juz, quarters, choices, onChange }: Props) {
   const chooseJuz = (chosen: number) => onChange({ juz: chosen, quarters: quarters.length > 0 ? quarters : ALL_QUARTERS });
   return (
     <View style={styles.box}>
-      <AppText variant="heading" weight="semibold" color={juz !== null && quarters.length > 0 ? colors.pen : colors.quiet}>
+      <AppText variant="heading" color={juz !== null && quarters.length > 0 ? colors.thread : colors.quiet}>
         {juz === null ? 'Choose a juz' : quarters.length === 0 ? `Juz ${juz}: choose how much` : portionText({ kind: 'dhor', juz, quarters })}
       </AppText>
       {juz !== null && (

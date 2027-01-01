@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { TextLink } from '@/components/TextLink';
 import { MessagesCard } from '@/features/messages/components/MessagesCard';
 import { testSite } from '@/features/test-site';
@@ -31,26 +31,26 @@ export function AccountDetails() {
 
   return (
     <>
-      <Card>
-        <AppText variant="heading" weight="semibold">
+      <Section>
+        <AppText variant="heading">
           {me.fullName}
         </AppText>
         {me.email !== null && <AppText color={colors.quiet}>{me.email}</AppText>}
         {other !== null && <Button label="Switch view" onPress={() => switchTo(other)} />}
         <Button kind="plain" label="Sign out" onPress={() => signOut.mutate()} />
-      </Card>
+      </Section>
       <MessagesCard />
       {testSite ? <testSite.SharedLogin /> : <DeleteAccount />}
-      <Card title="Privacy policy">
+      <Section title="Privacy policy">
         <AppText>The school has not published it yet. Please ask the school for it.</AppText>
-      </Card>
-      <Card title="Credits">
+      </Section>
+      <Section title="Credits">
         <AppText>
           {"Surah names and ayah counts come from quran-json (CC BY-SA 4.0) and The Noble Qur'an Encyclopedia."}
         </AppText>
         <TextLink role="link" label="quran-json" onPress={() => void Linking.openURL('https://github.com/risan/quran-json')} />
         <TextLink role="link" label="The Noble Qur'an Encyclopedia" onPress={() => void Linking.openURL('https://quranenc.com')} />
-      </Card>
+      </Section>
     </>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
 import { Header } from '@/components/Header';
@@ -64,7 +64,7 @@ function CourseForm({ title, opened, everyone, today }: ManageProps & { title: s
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
-      <Card>
+      <Section>
         <Field label="Name of the school class" value={draft.name} onChangeText={(text) => change({ name: text })} maxLength={MAX_NAME} autoCorrect={false} />
         <TakersField title="Students who take it" question="Who takes it?" everyone={everyone} today={today} chosen={draft.students} onChange={(students) => change({ students })} />
         <AppText variant="label" color={colors.quiet}>
@@ -78,7 +78,7 @@ function CourseForm({ title, opened, everyone, today }: ManageProps & { title: s
           problem={save.error && notSaved(save.error)}
           onSave={send}
         />
-      </Card>
+      </Section>
       {guard.question}
     </Screen>
   );

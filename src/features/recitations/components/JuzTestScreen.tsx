@@ -51,12 +51,12 @@ function Top() {
         accessibilityLabel="Back to the class"
         onPress={() => (router.canDismiss() ? router.dismissTo('/staff/record') : router.replace('/staff/record'))}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-        <Icon name="back" color={colors.pen} />
-        <AppText variant="control" weight="semibold" color={colors.pen} style={styles.backText}>
+        <Icon name="back" color={colors.thread} />
+        <AppText variant="control" weight="semibold" color={colors.thread} style={styles.backText}>
           Class
         </AppText>
       </Pressable>
-      <AppText variant="title" weight="semibold" accessibilityRole="header">
+      <AppText variant="title" accessibilityRole="header">
         Juz test
       </AppText>
       <AppText color={colors.quiet}>Who is taking a test?</AppText>

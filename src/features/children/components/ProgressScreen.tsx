@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Bar } from '@/components/Bar';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
 import { PartMark } from '@/features/recitations/components/PartMark';
@@ -44,8 +44,8 @@ function ChildProgress({ child, today }: ChildViewProps) {
 
 function JuzTests({ tests, booked, today }: { tests: Progress['tests']; booked: Next | null; today: Day }) {
   return (
-    <Card title="Juz tests">
-      {booked && <AppText weight="medium" color={colors.pen}>{`Next test: ${bookedText(booked, today)}`}</AppText>}
+    <Section title="Juz tests">
+      {booked && <AppText weight="medium" color={colors.thread}>{`Next test: ${bookedText(booked, today)}`}</AppText>}
       {tests.map((test) => {
         const word = RESULT_WORDS[test.result].parents;
         const date = fullDate(test.day, today);
@@ -62,7 +62,7 @@ function JuzTests({ tests, booked, today }: { tests: Progress['tests']; booked: 
         );
       })}
       {tests.length === 0 && <AppText color={colors.quiet}>No juz test has been recorded yet.</AppText>}
-    </Card>
+    </Section>
   );
 }
 
@@ -70,7 +70,7 @@ function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day 
   const weeks = weeklyLines(sabaqs, today);
   const most = Math.max(...weeks.map(({ lines }) => lines), 1);
   return (
-    <Card title="Sabaq lines each week">
+    <Section title="Sabaq lines each week">
       {weeks.map(({ monday, label, lines }) => (
         <View key={monday} accessible accessibilityLabel={`${label}: ${linesText(lines)}`}>
           <View style={styles.row}>
@@ -85,7 +85,7 @@ function SabaqLines({ sabaqs, today }: { sabaqs: Progress['sabaqs']; today: Day 
       <AppText variant="label" color={colors.quiet}>
         Lines to repeat are not counted.
       </AppText>
-    </Card>
+    </Section>
   );
 }
 

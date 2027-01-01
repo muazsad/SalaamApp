@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { TextLink } from '@/components/TextLink';
 import { colors } from '@/theme';
 
@@ -49,7 +49,7 @@ export function CodeStep({ email, sendProblem, onSendAgain, onChangeEmail }: Pro
   const problem = incomplete ? NOT_A_CODE : signIn.error && notSignedIn(signIn.error, WRONG_CODE);
   return (
     <View>
-      <Card>
+      <Section>
         <AppText accessibilityRole="alert">{sendProblem ? codeNotSent(sendProblem) : CODE_ANSWER}</AppText>
         <AppText color={colors.quiet}>{email}</AppText>
         <Field
@@ -63,7 +63,7 @@ export function CodeStep({ email, sendProblem, onSendAgain, onChangeEmail }: Pro
           inputMode="numeric"
         />
         <Button label={signIn.isPending ? 'Signing in' : 'Sign in'} disabled={signIn.isPending} onPress={submit} />
-      </Card>
+      </Section>
       <TextLink
         label={canSendAgain ? 'Send a new code' : 'You can send a new code after a minute'}
         disabled={!canSendAgain}

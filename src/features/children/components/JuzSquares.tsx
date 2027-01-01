@@ -22,7 +22,7 @@ export function JuzSquares({ childId, progress, today }: Props) {
   const current = juzStates(progress).find(({ state }) => state === 'current');
   return (
     <View style={styles.section}>
-      <AppText variant="heading" weight="semibold" accessibilityRole="header">
+      <AppText variant="heading" accessibilityRole="header">
         Juz
       </AppText>
       <AppText color={colors.quiet}>
@@ -44,7 +44,7 @@ const WORDS: Record<JuzState, string> = { finished: 'finished', current: 'the cu
 type SquareProps = { juz: number; state: JuzState; open: boolean; onPress: () => void };
 
 function Square({ juz, state, open, onPress }: SquareProps) {
-  const color = state === 'not_yet' ? colors.quiet : colors.pen;
+  const color = state === 'not_yet' ? colors.quiet : colors.thread;
   const canOpen = state === 'finished';
   return (
     <Pressable
@@ -87,23 +87,23 @@ const styles = StyleSheet.create({
   square: {
     flexGrow: 1, // as high as the others in its row
     minHeight: touch.target,
-    borderRadius: corners.control,
+    borderRadius: corners.round,
     borderWidth: 1,
-    borderColor: colors.edge,
-    backgroundColor: colors.card,
+    borderColor: colors.thread,
+    backgroundColor: colors.paper,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  finished: { backgroundColor: colors.penTint, borderColor: colors.penTint },
-  current: { borderColor: colors.pen, borderWidth: 2 },
+  finished: { backgroundColor: colors.wash, borderColor: colors.wash },
+  current: { borderColor: colors.thread, borderWidth: 2 },
   not_yet: {},
-  open: { borderColor: colors.pen },
+  open: { borderColor: colors.thread },
   about: {
     padding: spacing.m,
-    borderRadius: corners.card,
+    borderRadius: corners.round,
     borderWidth: 1,
-    borderColor: colors.rule,
-    backgroundColor: colors.card,
+    borderColor: colors.wash,
+    backgroundColor: colors.paper,
   },
   pressed: { opacity: 0.7 },
 });

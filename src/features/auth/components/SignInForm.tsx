@@ -18,7 +18,7 @@ export function SignInForm() {
   return (
     <>
       <View style={styles.top}>
-        <AppText variant="title" weight="semibold" accessibilityRole="header">
+        <AppText variant="title" accessibilityRole="header">
           Sign in
         </AppText>
         <AppText color={colors.quiet}>Use the email address the school has for you.</AppText>

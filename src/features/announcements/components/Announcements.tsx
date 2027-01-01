@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { ErrorState } from '@/components/ErrorState';
 import { Sheet } from '@/components/Sheet';
 import { fullDate } from '@/features/children/days';
@@ -25,7 +25,7 @@ export function NewAnnouncement({ today }: Props) {
   const one = fresh.at(0);
   if (!one) return null;
   return (
-    <Card title={fresh.length === 1 ? 'From the school' : `From the school, ${fresh.length} new`}>
+    <Section title={fresh.length === 1 ? 'From the school' : `From the school, ${fresh.length} new`}>
       <Words {...one} today={today} />
       {read.isError && read.variables === one.id && (
         <AppText accessibilityRole="alert" weight="medium">
@@ -33,7 +33,7 @@ export function NewAnnouncement({ today }: Props) {
         </AppText>
       )}
       <Button kind="plain" label="I have read it" disabled={read.isPending} onPress={() => read.mutate(one.id)} />
-    </Card>
+    </Section>
   );
 }
 
@@ -48,9 +48,9 @@ export function AllAnnouncements({ today }: Props) {
       {open && (
         <Sheet title="Announcements" onClose={() => setOpen(false)}>
           {data.map((one) => (
-            <Card key={one.id}>
+            <Section key={one.id}>
               <Words {...one} today={today} />
-            </Card>
+            </Section>
           ))}
         </Sheet>
       )}

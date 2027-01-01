@@ -79,8 +79,8 @@ function Page({ isTest, onBack, waiting = false, saved = null, children }: PageP
           disabled={waiting}
           onPress={onBack}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-          <Icon name="back" color={colors.pen} />
-          <AppText variant="control" weight="semibold" color={colors.pen} style={styles.backText}>
+          <Icon name="back" color={colors.thread} />
+          <AppText variant="control" weight="semibold" color={colors.thread} style={styles.backText}>
             {isTest ? 'Juz tests' : 'Class'}
           </AppText>
         </Pressable>

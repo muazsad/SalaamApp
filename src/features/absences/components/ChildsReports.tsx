@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { ErrorState } from '@/components/ErrorState';
 import { Field } from '@/components/Field';
 import { FormPart } from '@/components/FormPart';
@@ -41,11 +41,11 @@ export function ChildsReports({ child, today }: Props) {
     <>
       {reports.isError && <ErrorState message="Could not load the reported absences. Check the connection and try again." onRetry={() => void reports.refetch()} />}
       {reports.data && reports.data.length > 0 && (
-        <Card title="Reported absences">
+        <Section title="Reported absences">
           {reports.data.map((report) => (
             <OneReport key={report.id} report={report} today={today} />
           ))}
-        </Card>
+        </Section>
       )}
       <Button kind="plain" label="Report an absence" onPress={write} />
       {writing && <ReportForm child={child} today={today} draft={draft} onChange={(row) => setDraft({ ...draft, row })} onClose={() => setWriting(false)} />}

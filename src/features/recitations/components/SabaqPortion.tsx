@@ -32,7 +32,7 @@ export function SabaqPortion({ student, draft, onChange }: Props) {
         onPress={() => setChoosing(true)}
       />
       {start !== null && (
-        <AppText variant="heading" weight="semibold" color={portion === null ? colors.quiet : colors.pen} accessibilityLiveRegion="polite">
+        <AppText variant="heading" color={portion === null ? colors.quiet : colors.thread} accessibilityLiveRegion="polite">
           {portion === null ? 'Tap the last ayah' : portionText(portion)}
         </AppText>
       )}
@@ -75,7 +75,7 @@ export function SabaqPortion({ student, draft, onChange }: Props) {
             onPress={() => onChange(edit(draft, { ends_partway: !ends_partway }))}
             style={({ pressed }) => [styles.checkRow, pressed && styles.pressed]}>
             <View style={[styles.check, ends_partway && styles.checked]}>
-              <Icon name="tick" color={colors.card} size={18} />
+              <Icon name="tick" color={colors.paper} size={18} />
             </View>
             <AppText variant="control" style={styles.checkText}>{`Stopped partway through ayah ${end.ayah}`}</AppText>
           </Pressable>
@@ -108,12 +108,12 @@ const styles = StyleSheet.create({
     minHeight: spacing.xl,
     borderRadius: spacing.xs,
     borderWidth: 1,
-    borderColor: colors.edge,
-    backgroundColor: colors.card,
+    borderColor: colors.thread,
+    backgroundColor: colors.paper,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checked: { backgroundColor: colors.pen, borderColor: colors.pen },
+  checked: { backgroundColor: colors.thread, borderColor: colors.thread },
   checkText: { flex: 1 },
-  pressed: { opacity: 0.7, borderRadius: corners.control },
+  pressed: { opacity: 0.7, borderRadius: corners.round },
 });

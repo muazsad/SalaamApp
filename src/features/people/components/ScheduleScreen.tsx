@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { AppText } from '@/components/AppText';
 import { BackButton, useGoBack } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Section } from '@/components/Section';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
 import { FormPart } from '@/components/FormPart';
@@ -84,7 +84,7 @@ function ScheduleForm({ title, opened, everyone, today }: ManageProps & { title:
   return (
     <Screen>
       <Header title={title} before={<BackButton to={LIST} />} />
-      <Card>
+      <Section>
         <Field label="Name of the schedule" value={draft.name} onChangeText={(name) => change({ name })} maxLength={MAX_NAME} placeholder="Quran only" autoCorrect={false} />
         <FormPart title="Days">
           <Choices
@@ -123,7 +123,7 @@ function ScheduleForm({ title, opened, everyone, today }: ManageProps & { title:
           problem={save.error && notSaved(save.error, { named: 'schedule' })}
           onSave={() => save.mutate([rowIn({ ...draft, name: tidyName(draft.name) }), form.send()], { onSuccess: close })}
         />
-      </Card>
+      </Section>
       {opened && (
         <DeleteSchedule
           name={opened.name}

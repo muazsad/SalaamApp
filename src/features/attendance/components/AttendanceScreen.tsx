@@ -203,10 +203,10 @@ function StudentStatus({ name, status, next, onPress }: StatusProps) {
       accessibilityLiveRegion="polite"
       onPress={onPress}
       style={({ pressed }) => [styles.row, !isQuiet && styles.changed, pressed && styles.pressed]}>
-      <AppText variant="heading" weight="medium" style={styles.name}>
+      <AppText variant="heading" style={styles.name}>
         {name}
       </AppText>
-      <AppText weight={isQuiet ? 'regular' : 'semibold'} color={isQuiet ? colors.quiet : colors.pen}>
+      <AppText weight={isQuiet ? 'regular' : 'semibold'} color={isQuiet ? colors.quiet : colors.thread}>
         {words}
       </AppText>
     </Pressable>
@@ -226,12 +226,12 @@ const styles = StyleSheet.create({
     columnGap: spacing.m,
     paddingHorizontal: spacing.m,
     paddingVertical: spacing.s,
-    borderRadius: corners.card,
+    borderRadius: corners.round,
     borderWidth: 1,
-    borderColor: colors.rule,
-    backgroundColor: colors.card,
+    borderColor: colors.wash,
+    backgroundColor: colors.paper,
   },
-  changed: { borderColor: colors.pen, backgroundColor: colors.penTint },
+  changed: { borderColor: colors.thread, backgroundColor: colors.wash },
   name: { flexShrink: 1, minWidth: 0, maxWidth: '100%' }, // so that a browser breaks a very long word
   footer: { gap: spacing.s },
   pressed: { opacity: 0.7 },

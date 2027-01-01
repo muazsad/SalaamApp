@@ -1,39 +1,37 @@
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Platform, useWindowDimensions } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
-const NAMES = {
-  account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
-  tick: { ios: 'checkmark', android: 'check', web: 'check' },
-  exclamation: { ios: 'exclamationmark', android: 'priority_high', web: 'priority_high' },
-  repeat: { ios: 'arrow.counterclockwise', android: 'replay', web: 'replay' },
-  plus: { ios: 'plus', android: 'add', web: 'add' },
-  minus: { ios: 'minus', android: 'remove', web: 'remove' },
-  back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
-  forward: { ios: 'chevron.right', android: 'arrow_forward', web: 'arrow_forward' },
-  close: { ios: 'xmark', android: 'close', web: 'close' },
-  up: { ios: 'chevron.up', android: 'keyboard_arrow_up', web: 'keyboard_arrow_up' },
-  down: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
-} satisfies Record<string, SymbolViewProps['name']>;
+/** Our own icons, drawn with the same round line as the thread, on 24 by 24 points. */
+const PATHS = {
+  tick: ['M4.5 13 L10 18.5 L20 6'],
+  exclamation: ['M12 4 L12 14', 'M12 17.6 L12 20.6'],
+  repeat: ['M7.2 6.6 A8 8 0 1 1 4 13', 'M7.8 2.2 L6.8 7.4 L12 8'],
+  plus: ['M12 4.5 L12 19.5', 'M4.5 12 L19.5 12'],
+  minus: ['M4.5 12 L19.5 12'],
+  back: ['M15 4.5 L7.5 12 L15 19.5'],
+  forward: ['M9 4.5 L16.5 12 L9 19.5'],
+  close: ['M5.5 5.5 L18.5 18.5', 'M18.5 5.5 L5.5 18.5'],
+  up: ['M5 15 L12 8 L19 15'],
+  down: ['M5 9 L12 16 L19 9'],
+} as const;
 
-type Props = { name: keyof typeof NAMES; color: string; size?: number };
+export type IconName = keyof typeof PATHS;
+type Props = { name: IconName; color: string; size?: number; thickness?: number };
 
 /**
  * An icon that grows with the phone's text size. It is hidden from screen readers, so whatever
  * holds it must carry the label.
  */
-export function Icon({ name, color, size = 24 }: Props) {
+export function Icon({ name, color, size = 22, thickness = 2.6 }: Props) {
   const { fontScale } = useWindowDimensions();
   const box = size * fontScale;
   return (
-    <SymbolView
-      name={NAMES[name]}
-      tintColor={color}
-      // On iOS the symbol is a picture, so it is scaled here. Elsewhere it is drawn as text, which
-      // the phone scales by itself. Scaling that one here as well would do it twice.
-      size={Platform.OS === 'ios' ? box : size}
-      style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    />
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      <Svg width={box} height={box} viewBox="0 0 24 24">
+        {PATHS[name].map((d) => (
+          <Path key={d} d={d} stroke={color} strokeWidth={thickness} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        ))}
+      </Svg>
+    </View>
   );
 }

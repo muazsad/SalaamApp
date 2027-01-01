@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
+import { useStacked } from '@/components/useStacked';
 import { testSite } from '@/features/test-site';
 import { colors, spacing, touch } from '@/theme';
 
@@ -23,6 +24,7 @@ export const SheetWatcher = createContext<(isOpen: boolean) => void>(() => {});
 
 /** A page that slides over the screen for one question, and gives the screen back unchanged. */
 export function Sheet({ title, onClose, onShow, footer, children }: Props) {
+  const stacked = useStacked();
   const tell = use(SheetWatcher);
   useLayoutEffect(() => {
     tell(true);
@@ -34,15 +36,16 @@ export function Sheet({ title, onClose, onShow, footer, children }: Props) {
       <SafeAreaProvider>
         <SafeAreaView style={styles.screen}>
           <View style={styles.header}>
-            <AppText variant="heading" weight="semibold" accessibilityRole="header" style={styles.title}>
+            {!stacked && <View style={styles.side} />}
+            <AppText variant="name" accessibilityRole="header" style={[styles.title, stacked ? styles.start : styles.middle]}>
               {title}
             </AppText>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close"
               onPress={onClose}
-              style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-              <Icon name="close" color={colors.pen} />
+              style={({ pressed }) => [styles.side, styles.close, pressed && styles.pressed]}>
+              <Icon name="close" color={colors.thread} />
             </Pressable>
           </View>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
@@ -57,11 +60,14 @@ export function Sheet({ title, onClose, onShow, footer, children }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.l, gap: spacing.s },
+  header: { flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1 },
-  close: { minWidth: touch.target + spacing.l, minHeight: touch.target, alignItems: 'center', justifyContent: 'center' },
+  start: { paddingLeft: spacing.l },
+  middle: { textAlign: 'center' },
+  side: { minWidth: touch.target + spacing.m },
+  close: { minHeight: touch.target + spacing.s, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
   content: { padding: spacing.l, gap: spacing.l },
-  footer: { padding: spacing.l, borderTopWidth: 1, borderColor: colors.rule, backgroundColor: colors.card },
+  footer: { padding: spacing.l, borderTopWidth: 1, borderColor: colors.wash },
   pressed: { opacity: 0.7 },
 });
