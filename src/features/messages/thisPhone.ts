@@ -30,9 +30,9 @@ export async function syncThisPhone(): Promise<MessagesState> {
   const permission = await phone.permission();
   if (permission === 'on') {
     const address = await phone.address();
-    if (before !== left) return { permission: 'impossible', isStandIn };
     const last = localStorage.getItem(SAVED);
-    if (last !== null && last !== address) await takeOff(last);
+    if (before === left && last !== null && last !== address) await takeOff(last);
+    if (before !== left) return { permission: 'impossible', isStandIn }; // they left during one of the two waits
     // Written down first. When the answer gets lost the server may have it, and signing out has to know.
     localStorage.setItem(SAVED, address);
     await api.savePhone(address);
