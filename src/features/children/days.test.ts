@@ -20,7 +20,7 @@ describe('the days to tap', () => {
     expect(daysToTap(MONDAY, SCHOOL_DAYS, week(['2026-12-29']))).toEqual(days);
   });
   test('also hold any other day with something recorded', () => {
-    const days = daysToTap(MONDAY, SCHOOL_DAYS, week(['2027-01-01'], [{ day: '2027-01-03', status: 'late' }]));
+    const days = daysToTap(MONDAY, SCHOOL_DAYS, week(['2027-01-01'], [{ day: '2027-01-03', status: 'late', arrived_at: null }]));
     expect(days.slice(-3)).toEqual(['2027-01-01', '2027-01-02', '2027-01-03']);
   });
 });
@@ -29,9 +29,9 @@ describe('the day a week opens on', () => {
   const days = daysToTap(MONDAY, SCHOOL_DAYS, undefined);
   test.each([
     ['the latest lesson', week(['2026-12-29', '2026-12-28']), '2026-12-29'],
-    ['a later absence', week(['2026-12-28'], [{ day: '2026-12-30', status: 'absent' }]), '2026-12-30'],
-    ['a later excused day', week(['2026-12-28'], [{ day: '2026-12-30', status: 'excused' }]), '2026-12-30'],
-    ['not a day the child was only present', week(['2026-12-28'], [{ day: '2026-12-30', status: 'present' }]), '2026-12-28'],
+    ['a later absence', week(['2026-12-28'], [{ day: '2026-12-30', status: 'absent', arrived_at: null }]), '2026-12-30'],
+    ['a later excused day', week(['2026-12-28'], [{ day: '2026-12-30', status: 'excused', arrived_at: null }]), '2026-12-30'],
+    ['not a day the child was only present', week(['2026-12-28'], [{ day: '2026-12-30', status: 'present', arrived_at: null }]), '2026-12-28'],
     ['the last school day so far when nothing was recorded', week([]), '2026-12-30'],
   ])('%s', (_what, given, day) => {
     expect(dayToOpen(days, given, '2026-12-30')).toBe(day);

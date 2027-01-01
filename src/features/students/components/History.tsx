@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Loading } from '@/components/Loading';
 import { useStacked } from '@/components/useStacked';
-import { STATUS_WORDS } from '@/features/attendance/status';
+import { STATUS_WORDS, withArrival } from '@/features/attendance/status';
 import { WeekArrows } from '@/features/children/components/WeekPicker';
 import { fullDate, mondayOf } from '@/features/children/days';
 import { PartMark } from '@/features/recitations/components/PartMark';
@@ -57,16 +57,17 @@ function BookPage({ week, days, today }: { week: StaffWeek; days: BookDay[]; tod
   );
 }
 
-function DayRow({ day, status, lines, today }: BookDay & { today: Day }) {
+function DayRow({ day, mark, lines, today }: BookDay & { today: Day }) {
+  const status = mark?.status ?? null;
   return (
     <View style={styles.day}>
       <View style={styles.dayTop}>
         <AppText variant="control" weight="semibold">
           {fullDate(day, today)}
         </AppText>
-        {status !== null && (
+        {mark !== null && (
           <AppText variant="control" color={status === 'present' ? colors.quiet : colors.ink} weight={status === 'present' ? 'regular' : 'semibold'}>
-            {STATUS_WORDS[status]}
+            {withArrival(STATUS_WORDS[mark.status], mark.arrived_at)}
           </AppText>
         )}
       </View>

@@ -30,9 +30,9 @@ const LESSONS = [
   lesson('2026-12-18', { kind: 'juz_test', juz: 4, quarters: [1, 2, 3, 4] }), // a Friday
 ];
 const ATTENDANCE: Week['attendance'] = [
-  { day: '2026-12-29', status: 'present' },
-  { day: '2026-12-28', status: 'late' },
-  { day: '2026-12-26', status: 'absent' },
+  { day: '2026-12-29', status: 'present', arrived_at: null },
+  { day: '2026-12-28', status: 'late', arrived_at: null },
+  { day: '2026-12-26', status: 'absent', arrived_at: null },
 ];
 const NEXT: Next[] = [
   { kind: 'sabaq', slot: 1, start_surah: 4, start_ayah: 77 },

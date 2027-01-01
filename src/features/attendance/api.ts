@@ -25,14 +25,14 @@ export async function getRoll(classId: string, day: Day): Promise<RollRow[]> {
   const [students, coming] = await Promise.all([
     supabase
       .from('students')
-      .select('id, full_name, attendance(status)')
+      .select('id, full_name, attendance(status, arrived_at)')
       .eq('class_id', classId)
       .or(`left_on.is.null,left_on.gt.${day}`)
       .eq('attendance.day', day),
     getComing(classId, day),
   ]);
   return rows(students)
-    .map(({ attendance, ...student }) => ({ ...student, ...coming(student.id), status: attendance[0]?.status ?? null }))
+    .map(({ attendance: [mark], ...student }): RollRow => ({ ...student, ...coming(student.id), ...(mark ?? { status: null, arrived_at: null }) }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
@@ -50,7 +50,7 @@ export async function saveAttendance(day: Day, { assumedPresent, marked }: Atten
   if (marked.length > 0) {
     const { error } = await supabase
       .from('attendance')
-      .upsert(marked.map(({ id, status }) => ({ student_id: id, day, status })), { onConflict: ONE_PER_DAY });
+      .upsert(marked.map(({ id, status, arrived_at = null }) => ({ student_id: id, day, status, arrived_at })), { onConflict: ONE_PER_DAY });
     if (error) throw error;
   }
 }

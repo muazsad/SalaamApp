@@ -49,7 +49,7 @@ export async function getWeek(childId: string, from: Day, to: Day): Promise<Week
       .eq('student_id', childId)
       .gte('day', from)
       .lte('day', to),
-    supabase.from('attendance').select('day, status').eq('student_id', childId).gte('day', from).lte('day', to),
+    supabase.from('attendance').select('day, status, arrived_at').eq('student_id', childId).gte('day', from).lte('day', to),
     // Asked for apart from the recitations: parents cannot read the profiles that lie between them.
     supabase.from('staff').select('profile_id, display_name'),
   ]);

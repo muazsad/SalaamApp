@@ -68,7 +68,7 @@ export async function getDetails(studentId: string, paceSince: Day): Promise<Stu
       .eq('kind', 'juz_test')
       .maybeSingle(),
     supabase.from('recitations').select('day, lines, result').eq('student_id', studentId).eq('kind', 'sabaq').gte('day', paceSince),
-    supabase.from('attendance').select('day, status').eq('student_id', studentId).gte('day', paceSince),
+    supabase.from('attendance').select('day, status, arrived_at').eq('student_id', studentId).gte('day', paceSince),
   ]);
   // These two may be missing: a new student has no set-up, and most have no test booked.
   if (setup.error) throw setup.error;
@@ -92,7 +92,7 @@ export async function getWeek(studentId: string, from: Day, to: Day): Promise<St
       .eq('student_id', studentId)
       .gte('day', from)
       .lte('day', to),
-    supabase.from('attendance').select('day, status').eq('student_id', studentId).gte('day', from).lte('day', to),
+    supabase.from('attendance').select('day, status, arrived_at').eq('student_id', studentId).gte('day', from).lte('day', to),
     // Asked for apart from the recitations: teachers cannot read the profiles that lie between them.
     supabase.from('staff').select('profile_id, display_name'),
   ]);

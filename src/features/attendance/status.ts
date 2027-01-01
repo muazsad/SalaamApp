@@ -1,6 +1,7 @@
 // The rules of attendance, from sections 1 (A2), 4 and 17 of docs/SPEC.md.
 
-import { mayBeElse, type Tried } from '@/lib/changes';
+import type { Tried } from '@/lib/changes';
+import type { Day } from '@/lib/dates';
 import { clockText } from '@/lib/times';
 
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
@@ -13,28 +14,55 @@ export const STATUS_WORDS: Record<AttendanceStatus, string> = { present: 'Presen
 /** Whether a student is expected by now, or later today, or does not come on this day of the week. */
 export type Coming = { comes: 'now' | 'later' | 'not_today'; starts_at: string };
 
+/** What is marked about one student. The time, such as "08:25:00", is there only for Late, and only when it is known. */
+export type Mark = { status: AttendanceStatus; arrived_at: string | null };
+
+/** The same about a day of one student. */
+export type Attended = Mark & { day: Day };
+
 /** One student on the attendance list. The status is null until it is saved for that day. */
-export type RollRow = Coming & { id: string; full_name: string; status: AttendanceStatus | null };
+export type RollRow = Coming & { id: string; full_name: string; status: AttendanceStatus | null; arrived_at: string | null };
 
 /** What the teacher tapped, by student. Null is for one who was tapped until nothing is marked again. */
-export type Marks = Readonly<Record<string, AttendanceStatus | null>>;
+export type Marks = Readonly<Record<string, Mark | null>>;
+
+const PRESENT: Mark = { status: 'present', arrived_at: null };
 
 /** Nobody knows yet about a student who is not expected, so nothing is assumed. */
 const startsEmpty = ({ status, comes }: RollRow) => status === null && comes !== 'now';
-const before = (row: RollRow) => row.status ?? (startsEmpty(row) ? null : 'present');
+function before(row: RollRow): Mark | null {
+  if (row.status !== null) return { status: row.status, arrived_at: row.arrived_at };
+  return startsEmpty(row) ? null : PRESENT;
+}
 
 /** Everyone who is expected starts as Present. */
-export const shownStatus = (row: RollRow, marks: Marks): AttendanceStatus | null => marks[row.id] ?? before(row);
+export const shownMark = (row: RollRow, marks: Marks): Mark | null => marks[row.id] ?? before(row);
 
 /**
- * What a tap on a student changes the status to. After the last it starts again. A mark that a failed try sent may
- * be saved, and cannot be taken back to nothing any more.
+ * What a tap on a student changes it to. After the last status it starts again. A mark that a failed try sent may
+ * be saved, and cannot be taken back to nothing any more. A student who is late has just arrived, so the time is
+ * that of the school's clock: null on an earlier day, when nobody knows it.
  */
-export function statusAfter(row: RollRow, marks: Marks, tried: Tried<Marks> = []): AttendanceStatus | null {
-  const status = shownStatus(row, marks);
-  if (status === null) return ORDER[0];
-  return ORDER[ORDER.indexOf(status) + 1] ?? (startsEmpty(row) && !tried.some((sent) => row.id in sent) ? null : ORDER[0]);
+export function markAfter(row: RollRow, marks: Marks, clock: string | null, tried: Tried<Marks> = []): Mark | null {
+  const shown = shownMark(row, marks);
+  const first = startsEmpty(row) && !tried.some((sent) => row.id in sent) ? null : ORDER[0];
+  const status = shown === null ? ORDER[0] : (ORDER[ORDER.indexOf(shown.status) + 1] ?? first);
+  if (status === null) return null;
+  if (status === row.status) return before(row); // all the way round, back to what is saved
+  return { status, arrived_at: status === 'late' ? clock : null };
 }
+
+const isSame = (a: Mark | null, b: Mark | null) => a?.status === b?.status && a?.arrived_at === b?.arrived_at;
+
+/** Whether a try sent something else about this student, which may be what is saved now. */
+const mayBeElse = (tried: Tried<Marks>, id: string, mark: Mark | null) => tried.some((sent) => id in sent && !isSame(sent[id] ?? null, mark));
+
+/** "Arrived at 8:25 am" */
+export const arrivalText = (arrived_at: string): string => `Arrived at ${clockText(arrived_at)}`;
+
+/** "Late, arrived at 8:25 am" */
+export const withArrival = (word: string, arrived_at: string | null): string =>
+  arrived_at === null ? word : `${word}, arrived at ${clockText(arrived_at)}`;
 
 /**
  * The students who are expected or marked, and the others: first those who come later today, by the time they
@@ -61,13 +89,13 @@ export const howToMark = (roll: readonly RollRow[]): string =>
 
 /** Whether something would be lost by leaving. A list nobody tapped can simply be opened again. */
 export const isMarked = (roll: readonly RollRow[], marks: Marks, tried: Tried<Marks> = []): boolean =>
-  roll.some((row) => shownStatus(row, marks) !== before(row) || mayBeElse(tried, row.id, shownStatus(row, marks)));
+  roll.some((row) => !isSame(shownMark(row, marks), before(row)) || mayBeElse(tried, row.id, shownMark(row, marks)));
 
 export type AttendanceToSave = {
   /** Still as they started. Saved only where nothing is recorded yet. */
   assumedPresent: string[];
   /** What the teacher decided. */
-  marked: { id: string; status: AttendanceStatus }[];
+  marked: { id: string; status: AttendanceStatus; arrived_at?: string | null }[];
 };
 
 /**
@@ -81,17 +109,17 @@ export type AttendanceToSave = {
 export function attendanceToSave(roll: readonly RollRow[], marks: Marks, tried: Tried<Marks> = []): AttendanceToSave {
   const toSave: AttendanceToSave = { assumedPresent: [], marked: [] };
   for (const row of roll) {
-    const status = shownStatus(row, marks);
-    if (status === null) continue;
-    if (mayBeElse(tried, row.id, status)) toSave.marked.push({ id: row.id, status });
-    else if (row.status === null && status === 'present' && !startsEmpty(row)) toSave.assumedPresent.push(row.id);
-    else if (status !== row.status) toSave.marked.push({ id: row.id, status });
+    const mark = shownMark(row, marks);
+    if (mark === null) continue;
+    const again = mayBeElse(tried, row.id, mark);
+    if (!again && row.status === null && mark.status === 'present' && !startsEmpty(row)) toSave.assumedPresent.push(row.id);
+    else if (again || row.status === null || !isSame(mark, before(row))) toSave.marked.push({ id: row.id, status: mark.status, ...(mark.status === 'late' && { arrived_at: mark.arrived_at }) });
   }
   return toSave;
 }
 
 /** What a try marked, for `tried`. */
-export const marksIn = ({ marked }: AttendanceToSave): Marks => Object.fromEntries(marked.map(({ id, status }) => [id, status]));
+export const marksIn = ({ marked }: AttendanceToSave): Marks => Object.fromEntries(marked.map(({ id, status, arrived_at = null }) => [id, { status, arrived_at }]));
 
 const isHere = (status: AttendanceStatus) => status === 'present' || status === 'late';
 

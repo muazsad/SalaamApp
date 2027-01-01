@@ -14,6 +14,7 @@ import { colors, spacing } from '@/theme';
 
 import { dayToOpen, daysToTap, fullDate, mondayOf } from '../days';
 import { useNext, useWeek } from '../hooks';
+import { withArrival } from '@/features/attendance/status';
 import { ATTENDANCE_WORDS, nextLines, recordLines, teacherNotes } from '../record';
 import type { Child, Lesson, Week } from '../types';
 import { useChosenChild } from './ChosenChild';
@@ -63,14 +64,14 @@ function DailyRecord({ child, schoolDays, today, openOn }: ChildViewProps) {
 
 function DayRecord({ week, day, today }: { week: Week; day: Day; today: Day }) {
   const lessons = week.lessons.filter((lesson) => lesson.day === day);
-  const status = week.attendance.find((one) => one.day === day)?.status;
+  const mark = week.attendance.find((one) => one.day === day);
   return (
     <>
       <View>
         <AppText variant="heading" weight="semibold" accessibilityRole="header">
           {fullDate(day, today)}
         </AppText>
-        {status && <AppText color={colors.quiet}>{ATTENDANCE_WORDS[status]}</AppText>}
+        {mark && <AppText color={colors.quiet}>{withArrival(ATTENDANCE_WORDS[mark.status], mark.arrived_at)}</AppText>}
       </View>
       {lessons.length === 0 ? <EmptyState title="Nothing was recorded on this day." /> : <Recited lessons={lessons} />}
     </>

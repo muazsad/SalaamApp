@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "attendance": {
                   Row: {
-                    "day": string,"marked_at": string,"marked_by": string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
+                    "arrived_at": string | null,"day": string,"marked_at": string,"marked_by": string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "day": string,"marked_at"?: string,"marked_by"?: string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
+                    "arrived_at"?: string | null,"day": string,"marked_at"?: string,"marked_by"?: string | null,"status": Database["public"]['Enums']["attendance_status"],"student_id": string
                   }
                   Update: {
-                    "day"?: string,"marked_at"?: string,"marked_by"?: string | null,"status"?: Database["public"]['Enums']["attendance_status"],"student_id"?: string
+                    "arrived_at"?: string | null,"day"?: string,"marked_at"?: string,"marked_by"?: string | null,"status"?: Database["public"]['Enums']["attendance_status"],"student_id"?: string
                   }
                   Relationships: [
                     {

@@ -12,16 +12,19 @@ import { Header } from '@/components/Header';
 import { useLeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
+import { TextLink } from '@/components/TextLink';
 import { DaySheet } from '@/features/recitations/components/DaySheet';
 import { WithSchool } from '@/features/students/components/WithSchool';
 import { usePullToRefresh } from '@/features/students/hooks';
 import type { SchoolClass } from '@/features/students/types';
 import type { Tried } from '@/lib/changes';
 import type { Day } from '@/lib/dates';
+import { schoolTime } from '@/lib/times';
 import { colors, corners, spacing, touch } from '@/theme';
 
 import { useRoll, useSaveAttendance } from '../hooks';
-import { type AttendanceStatus, attendanceToSave, byComing, hereText, howToMark, isMarked, type Marks, marksIn, type RollRow, shownStatus, STATUS_WORDS, statusAfter } from '../status';
+import { ArrivalSheet } from './ArrivalSheet';
+import { arrivalText, type AttendanceStatus, attendanceToSave, byComing, hereText, howToMark, isMarked, type Mark, markAfter, type Marks, marksIn, type RollRow, shownMark, STATUS_WORDS } from '../status';
 
 type Props = {
   classId: string;
@@ -35,12 +38,12 @@ type Props = {
 export function AttendanceScreen({ classId, ...props }: Props) {
   return (
     <WithSchool title="Attendance" before={<BackButton to={props.list} />}>
-      {({ school, today }) => <OneClass schoolClass={school.classes.find(({ id }) => id === classId)} today={today} {...props} />}
+      {({ school, today }) => <OneClass schoolClass={school.classes.find(({ id }) => id === classId)} today={today} timeZone={school.time_zone} {...props} />}
     </WithSchool>
   );
 }
 
-type RollProps = Omit<Props, 'classId'> & { schoolClass: SchoolClass; today: Day };
+type RollProps = Omit<Props, 'classId'> & { schoolClass: SchoolClass; today: Day; timeZone: string };
 
 function OneClass({ schoolClass, ...props }: Omit<RollProps, 'schoolClass'> & { schoolClass: SchoolClass | undefined }) {
   if (schoolClass) return <Roll schoolClass={schoolClass} {...props} />;
@@ -52,13 +55,14 @@ function OneClass({ schoolClass, ...props }: Omit<RollProps, 'schoolClass'> & { 
   );
 }
 
-function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
+function Roll({ schoolClass, today, timeZone, day: openedOn, list }: RollProps) {
   const goBack = useGoBack(list);
   const [chosenDay, setChosenDay] = useState(openedOn); // null follows today, also past midnight
   const day = chosenDay ?? today;
   const [marked, setMarked] = useState<{ day: Day; marks: Marks; tried: Tried<Marks> }>({ day, marks: {}, tried: [] });
   const { marks, tried } = marked.day === day ? marked : { marks: {}, tried: [] }; // what was tapped for one day never counts for another
   const [choosingDay, setChoosingDay] = useState(false);
+  const [timing, setTiming] = useState<RollRow | null>(null); // whose arrival is being corrected
   const roll = useRoll(schoolClass.id, day);
   const save = useSaveAttendance(day);
   const { refreshing, refresh } = usePullToRefresh();
@@ -85,18 +89,31 @@ function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
 
   // A student who was tapped here keeps their place until it is saved.
   const { expected, others } = byComing(students, ({ status }) => status !== null);
-  const row = (student: RollRow) => (
-    <StudentStatus
-      key={student.id}
-      name={student.full_name}
-      status={shownStatus(student, marks)}
-      next={statusAfter(student, marks, tried)}
-      onPress={() => {
-        save.reset(); // "Not saved" was about what was there before
-        setMarked({ day, marks: { ...marks, [student.id]: statusAfter(student, marks, tried) }, tried });
-      }}
-    />
-  );
+  const mark = (student: RollRow, as: Mark | null) => {
+    save.reset(); // "Not saved" was about what was there before
+    setMarked({ day, marks: { ...marks, [student.id]: as }, tried });
+  };
+  const clock = () => (day === today ? schoolTime(timeZone) : null);
+  const row = (student: RollRow) => {
+    const shown = shownMark(student, marks);
+    return (
+      <View key={student.id}>
+        <StudentStatus
+          name={student.full_name}
+          status={shown?.status ?? null}
+          next={markAfter(student, marks, null, tried)?.status ?? null}
+          onPress={() => mark(student, markAfter(student, marks, clock(), tried))}
+        />
+        {shown?.status === 'late' && (
+          <TextLink
+            label={shown.arrived_at === null ? 'Add the time' : arrivalText(shown.arrived_at)}
+            hint={`Changes when ${student.full_name} arrived`}
+            onPress={() => setTiming(student)}
+          />
+        )}
+      </View>
+    );
+  };
 
   return (
     <Screen
@@ -123,7 +140,7 @@ function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
         <DayButton day={day} onPress={() => guard.askFirst(() => setChoosingDay(true))} />
         <AppText color={colors.quiet}>
           {schoolClass.name}
-          {students.length > 0 && `: ${hereText(students.map((student) => shownStatus(student, marks)))}`}
+          {students.length > 0 && `: ${hereText(students.map((student) => shownMark(student, marks)?.status ?? null))}`}
         </AppText>
       </View>
       {students.length > 0 && <AppText>{howToMark(students)}</AppText>}
@@ -141,6 +158,15 @@ function Roll({ schoolClass, today, day: openedOn, list }: RollProps) {
           </View>
         ))}
       </View>
+      {timing && (
+        <ArrivalSheet
+          name={timing.full_name}
+          time={shownMark(timing, marks)?.arrived_at ?? (timing.starts_at || '08:00:00')}
+          latest={clock()}
+          onChoose={(arrived_at) => mark(timing, { status: 'late', arrived_at })}
+          onClose={() => setTiming(null)}
+        />
+      )}
       {choosingDay && (
         <DaySheet
           title="Which day?"
