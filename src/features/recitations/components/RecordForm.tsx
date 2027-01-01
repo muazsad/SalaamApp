@@ -64,6 +64,7 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
   const { student, part, day, today } = form;
   const [opened, setOpened] = useState(() => startDraft(form));
   const [draft, setDraft] = useState(opened);
+  const [tried, setTried] = useState<readonly Draft[]>([]); // what was sent without an answer, and may have arrived
   const [details, setDetails] = useState(false);
   const [sheet, setSheet] = useState<'next' | 'date' | 'delete' | 'book' | null>(null);
   const [sheetsOpen, setSheetsOpen] = useState(0); // also those of the note, the keypad and the pickers
@@ -76,7 +77,8 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
   // Someone else may delete this record and save another one meanwhile. Only the one that was opened
   // here can be deleted here.
   const [openedRecord, setOpenedRecord] = useState(record?.id ?? null);
-  const edited = isChanged(opened, draft);
+  const differs = (from: Draft) => [opened, ...tried].some((one) => isChanged(one, from));
+  const edited = differs(draft);
   // The list this was opened from may be old: someone else can have recorded this part since. As long as
   // nothing is entered here, the form shows what is saved now. What was entered always stays, and so does
   // everything while something is open over the form, because that may hold what is being entered.
@@ -91,13 +93,14 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
 
   const change = (changed: Draft) => {
     setDraft(changed);
-    onEdited(isChanged(opened, changed));
+    onEdited(differs(changed));
   };
 
   const save = async (final: Draft) => {
     const input = saveInput(form, final);
     if (input === null) return;
     press.current = pressOf(input, press.current);
+    setTried([...tried, final]);
     if (!(await send({ do: 'save', ...press.current }))) return;
     press.current = null;
     onSaved({ finished: mayBeFinished(form, final) ? final.juz : null });
@@ -185,7 +188,8 @@ export function RecordForm({ form, parts, notice, send, sending, failed, problem
     <View style={styles.lower}>
       <DetailsRow next={next} draft={draft} open={details} onPress={() => setDetails(!details)} />
       <ResultPicker value={draft.result} onChange={(result) => change(edit(draft, { result }))} />
-      {problem !== null && (
+      {/* A deletion that failed has arrived after all when the record is gone. */}
+      {problem !== null && !(failed === 'delete' && record === null) && (
         <AppText accessibilityRole="alert" weight="medium">
           {problem}
         </AppText>

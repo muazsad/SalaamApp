@@ -1,5 +1,7 @@
 // The rules of attendance, from sections 1 (A2) and 4 of docs/SPEC.md.
 
+import { mayBeElse, type Tried } from '@/lib/changes';
+
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
 
 const ORDER: AttendanceStatus[] = ['present', 'late', 'absent', 'excused'];
@@ -26,8 +28,8 @@ export const howToMark = (roll: readonly RollRow[]): string =>
     : 'Tap a student to change what is saved.';
 
 /** Whether something would be lost by leaving. A list nobody tapped can simply be opened again. */
-export const isMarked = (roll: readonly RollRow[], marks: Marks): boolean =>
-  roll.some((row) => shownStatus(row, marks) !== (row.status ?? 'present'));
+export const isMarked = (roll: readonly RollRow[], marks: Marks, tried: Tried<Marks> = []): boolean =>
+  roll.some((row) => shownStatus(row, marks) !== (row.status ?? 'present') || mayBeElse(tried, row.id, shownStatus(row, marks)));
 
 export type AttendanceToSave = {
   /** Still as they started. Saved only where nothing is recorded yet. */
@@ -40,16 +42,23 @@ export type AttendanceToSave = {
  * What Save sends. A student the teacher did not touch is kept apart, and one who already has the
  * same status is left out. Somebody else may have marked that student absent since the list was
  * loaded, and an untouched "Present" must never undo that: parents would be told it was a mistake.
+ *
+ * `tried` is what earlier tries marked without an answer. An absence that was sent and then taken back is sent as
+ * Present, because it may have arrived.
  */
-export function attendanceToSave(roll: readonly RollRow[], marks: Marks): AttendanceToSave {
+export function attendanceToSave(roll: readonly RollRow[], marks: Marks, tried: Tried<Marks> = []): AttendanceToSave {
   const toSave: AttendanceToSave = { assumedPresent: [], marked: [] };
   for (const row of roll) {
     const status = shownStatus(row, marks);
-    if (row.status === null && status === 'present') toSave.assumedPresent.push(row.id);
+    if (mayBeElse(tried, row.id, status)) toSave.marked.push({ id: row.id, status });
+    else if (row.status === null && status === 'present') toSave.assumedPresent.push(row.id);
     else if (status !== row.status) toSave.marked.push({ id: row.id, status });
   }
   return toSave;
 }
+
+/** What a try marked, for `tried`. */
+export const marksIn = ({ marked }: AttendanceToSave): Marks => Object.fromEntries(marked.map(({ id, status }) => [id, status]));
 
 const isHere = (status: AttendanceStatus) => status === 'present' || status === 'late';
 
