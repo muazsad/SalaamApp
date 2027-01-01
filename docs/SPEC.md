@@ -18,7 +18,7 @@ Written 30 December 2026, for Claude Code. Revised the same day; Appendix C list
 2. After each phase, check its "Done when" list on a real phone before asking for the next one.
 3. If the school changes its mind, change this file first, then ask for the code to follow.
 
-**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · Appendix A Database · Appendix B Quran index script · Appendix C Changes
+**Contents:** 1 Decisions · 2 People · 3 Recording a recitation · 4 Screens · 5 Messages to parents · 6 Look and feel · 7 How it is built · 8 Rules for the code · 9 Build phases · 10 Tests that must exist · 11 Release and running costs · 12 Left out on purpose · 13 The website's other features · 14 School grades · 15 Early warnings and school breaks · 16 The admin's daily summary · 17 Fuller attendance · 18 Parents reporting an absence · 19 Announcements · 20 Speed · 21 Who can reach what · 22 The web pages · Appendix A Database · Appendix B Quran index script · Appendix C Changes
 
 ---
 
@@ -813,7 +813,7 @@ The flows are in `.maestro/`, and `npm run app:test` runs all three. They press 
 
 **Reviewers need to get in.** Make a demo class of made-up students in production, with one teacher and one parent account that use passwords. Put both in the review notes for each store.
 
-**Also needed:** a privacy policy page, the stores' data forms (names, emails, learning records; no ads, no tracking), and working account deletion.
+**Also needed:** a privacy policy page and a page to ask for account deletion (section 22), the stores' data forms (names, emails, learning records; no ads, no tracking), and working account deletion.
 
 | Running cost | |
 |---|---|
@@ -1266,6 +1266,49 @@ Everything else held: no wrong person could read, add, change or delete anything
 
 - A sign-in code has 6 digits. Supabase accepts up to 360 guesses an hour from one place. Someone who goes on guessing all day for one person's email has a chance of about 1 in 100 each day, while that person gets a new code by email every hour. With 8 digits it is about 1 in 10,000. **Suggested: 8 digits before the pilot.** It is one setting, and the sign-in screen has to expect 8.
 - Sign-ins are kept for 30 days, like messages.
+
+---
+
+## 22. The web pages
+
+The stores and the texting service ask for three pages on the web. They are **drafts**. Nothing is published, and the app does not link to them yet.
+
+| Page | Who asks for it | What it says |
+|---|---|---|
+| Privacy policy | Both stores and Twilio | What the app keeps, who sees it, which companies handle it, for how long, and what someone can ask for |
+| Texting terms | Twilio | What is texted, how often, what it costs, how to agree, and how to stop |
+| Delete your account | Google Play | How to ask for it without the app and how to do it in the app, what is deleted, and what the school keeps |
+
+Google's rule is for apps in which people can make an account. Here an admin makes every account, so it may not apply. The page is written all the same: reviewers ask for it, and someone who has lost their phone needs a way too.
+
+### How they are made
+
+- **The text is in one place:** the three documents in `docs/paperwork`. `npm run pages` makes the web pages out of them, in `docs/paperwork/pages`. Git ignores that folder, so a page is never older than its document, and there is no second text to correct.
+- **Short, in plain words, and first for a phone.** The pages look like the app (section 6): white, a thread with beads, Markazi Text and Readex Pro. Their letters grow with the browser's text size.
+- **A page loads nothing from anywhere else.** No scripts, no cookies, no fonts from Google. Reading the privacy policy should not tell anyone about it.
+- **Every page says "Draft, not published"** at the top, and asks search engines to leave it alone. The script cannot make a page without that.
+- **A gap is never filled with a guess.** `[SCHOOL TO FILL IN: …]` is a detail that only the school has, `[SCHOOL TO CONFIRM: …]` a promise or a number that it has to agree to, and `[NOT BUILT YET: …]` something that is true only once the texting of section 5 is there. They stand out on the page, and `npm run pages` lists them all.
+- **The policy follows the code.** `docs/paperwork/what-is-stored.md` names every column in the database and the sentence of the policy about it. A test fails when a column is missing there. So whoever adds one looks at the policy in the same pull request.
+
+### Where they are not
+
+They are no part of the app or of its web version. Nothing in `src` or `assets` may load them, and there is no folder `public`. `npm run real-build:test` makes the pages first, then the real builds and that of the test site, and proves that no page and no sentence of one is in any of them, and that the test site answers their addresses with the app and nothing else.
+
+### How they would be published
+
+In this order, and only when Muaz and the school say so:
+
+1. The school, and a lawyer for the first two, read the pages and agree. Every gap is filled, and every sentence that says what will be is true: the real database, the email service and the agreements with the companies are there.
+2. In a pull request of its own, the draft mark goes. From then on the script refuses to make a page that still has a gap.
+3. The pages go on **the school's own website**, where anyone can read them without signing in. Twilio compares the address with the school's name and email, so neither the test site nor a developer's address will do. Suggested: `/controlpad/privacy`, `/controlpad/texting-terms` and `/controlpad/delete-account`.
+4. The address of the privacy policy goes into both stores and the account screen of the app. That of the deletion page goes into Google's data safety form. Those of the policy and the terms go on the enrollment form and into the Twilio registration.
+5. After that, the policy changes before the app does. A new date goes on top, and parents and staff hear of an important change before it starts.
+
+### Choices that are not Muaz's yet
+
+- How long students' records, accounts and texting agreements are kept. The app deletes none of these by itself, so whatever the school promises, an admin has to do. Suggestions are in `docs/paperwork/README.md`.
+- A request to delete an account goes to the school by email or phone. There is no form, because a form would need a place to keep what strangers write, and a way to keep out spam.
+- The pages are in English only, like the app.
 
 ---
 
@@ -2007,6 +2050,7 @@ It must print `114 surahs, 6236 ayahs, 325386 letters`. Credit quran-json (CC BY
 | Added section 16, the admin's daily summary. The early warnings and the grades under 70 are there. | Decided by Muaz on 31 December 2026. The choices at the end of that section are not his yet. |
 | Added the test site. It takes the place of the staging project. | Teachers and parents can try the app in a browser, without an account. |
 | Added section 20, speed, with targets. | Asked for by Muaz on 31 December 2026: 60 students in a class and a full year of lessons. The targets are not his yet. |
+| Added section 22, the web pages, as drafts. | Asked for by Muaz on 31 December 2026: a privacy policy, texting terms and a page to ask for account deletion, not to be published. |
 | Work goes into `next` after the checks and a separate review. Only Muaz merges into `main`. | Decided by Muaz on 31 December 2026. |
 
 ---
