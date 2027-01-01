@@ -31,7 +31,7 @@ const KNOWN: StudentDetails = {
   tests: [{ id: 'test', day: '2026-12-18', kind: 'juz_test', juz: 4, quarters: [1, 2, 3, 4], result: 'mistakes', mistakes: 3 }],
   booked: { kind: 'juz_test', slot: 1, juz: 5, quarters: [1, 2, 3, 4], due_on: '2027-01-09' },
   sabaqs: [{ day: '2026-12-29', lines: 7, result: 'good' }],
-  attendance: [{ day: '2026-12-29', status: 'present' }],
+  attendance: [{ day: '2026-12-29', status: 'present', arrived_at: null }],
 };
 
 let roll: RollRow[];
@@ -50,7 +50,7 @@ beforeEach(async () => {
   jest.useFakeTimers({ now: new Date('2026-12-30T17:00:00Z'), advanceTimers: true });
   jest.clearAllMocks();
   queryClient.clear();
-  roll = NAMES.map((name) => ({ id: name.toLowerCase(), full_name: `${name} Example`, status: null, comes: 'now', starts_at: '08:00:00' }));
+  roll = NAMES.map((name) => ({ id: name.toLowerCase(), full_name: `${name} Example`, status: null, arrived_at: null, comes: 'now', starts_at: '08:00:00' }));
   details = { yusuf: KNOWN };
   jest.mocked(auth.isConnectedToDatabase).mockReturnValue(true);
   jest.mocked(auth.onUserChange).mockReturnValue(() => {});
@@ -60,7 +60,10 @@ beforeEach(async () => {
   jest.mocked(attendance.getRoll).mockImplementation(async (_class, day) => roll.map((row) => ({ ...row, status: day === TODAY ? row.status : null })));
   jest.mocked(attendance.saveAttendance).mockImplementation(async (day, { assumedPresent, marked }) => {
     if (day !== TODAY) return;
-    roll = roll.map((row) => ({ ...row, status: marked.find(({ id }) => id === row.id)?.status ?? row.status ?? (assumedPresent.includes(row.id) ? 'present' : null) }));
+    roll = roll.map((row) => {
+      const mark = marked.find(({ id }) => id === row.id);
+      return { ...row, status: mark?.status ?? row.status ?? (assumedPresent.includes(row.id) ? 'present' : null), arrived_at: mark ? (mark.arrived_at ?? null) : row.arrived_at };
+    });
   });
   server.getSchool.mockResolvedValue({ time_zone: 'America/New_York', school_days: [1, 2, 3, 4, 6], study_days_per_year: 200, classes: [{ id: 'class-1', name: 'Class 1' }] });
   server.getStudents.mockImplementation(async () =>
@@ -80,7 +83,7 @@ beforeEach(async () => {
       id === 'yusuf' && from === '2026-12-21'
         ? [{ id: 'sabaq', day: '2026-12-22', kind: 'sabaq', slot: 1, start_surah: 4, start_ayah: 75, end_surah: 4, end_ayah: 76, lines: 7, mistakes: 2, result: 'mistakes', note: 'Again at home.', teacher: 'Ustadh Kareem' }]
         : [],
-    attendance: id === 'yusuf' && from === '2026-12-21' ? [{ day: '2026-12-26', status: 'absent' }] : [],
+    attendance: id === 'yusuf' && from === '2026-12-21' ? [{ day: '2026-12-26', status: 'absent', arrived_at: null }] : [],
   }));
   server.saveSetup.mockImplementation(async (id, day, { setup, finished }) => {
     details[id] = { ...NEW, setup, finished: finished.map((juz) => ({ juz, finished_on: day })) };
@@ -106,9 +109,52 @@ test('attendance for ten students takes three taps, and one to three more for ea
     TODAY,
     {
       assumedPresent: ['dawud', 'hafsa', 'ismail', 'musa', 'ruqayya', 'sumayya', 'yusuf', 'zaynab'],
-      marked: [{ id: 'aisha', status: 'absent' }, { id: 'ibrahim', status: 'late' }],
+      marked: [{ id: 'aisha', status: 'absent' }, { id: 'ibrahim', status: 'late', arrived_at: '12:00:00' }],
     },
   ]);
+});
+
+test('the time a late student arrived is the time of the tap, and can be corrected', async () => {
+  await tap('Take attendance');
+  await tap('Musa Example, Present');
+  await tap('Arrived at 12:00 pm');
+  await find('When did Musa Example arrive?', 'header');
+  for (let hour = 0; hour < 4; hour++) await tap('Hour, one less');
+  await tap('Minutes, 00, type a number');
+  await fireEvent.changeText(await screen.findByLabelText('Minutes'), '25');
+  await tap('Done');
+  await tap('Arrived at 8:25 am');
+  await tap('Save attendance');
+  await sees('Class 1: 10 of 10 here');
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[0][1].marked).toEqual([{ id: 'musa', status: 'late', arrived_at: '08:25:00' }]);
+
+  await tap('Class 1: 10 of 10 here');
+  expect(await find('Saved')).toBeDisabled();
+  await tap('Arrived at 8:25 am');
+  await tap('The time is not known');
+  await find('Add the time');
+  await tap('Save attendance');
+  await waitFor(() => expect(attendance.saveAttendance).toHaveBeenCalledTimes(2));
+  expect(jest.mocked(attendance.saveAttendance).mock.calls[1][1]).toEqual({ assumedPresent: [], marked: [{ id: 'musa', status: 'late', arrived_at: null }] });
+});
+
+test('on an earlier day nobody knows the time, so it starts at the start of the day', async () => {
+  await tap('Take attendance');
+  await tap('Wednesday 30 December, choose another day');
+  await tap('Tuesday 29 December');
+  await tap('Musa Example, Present');
+  await tap('Add the time');
+  await tap('Arrived at 8:00 am');
+  await tap('Save attendance');
+  await waitFor(() => expect(attendance.saveAttendance).toHaveBeenCalledWith('2026-12-29', expect.objectContaining({ marked: [{ id: 'musa', status: 'late', arrived_at: '08:00:00' }] })));
+});
+
+test('the student page says how often the student was late', async () => {
+  details.yusuf = { ...KNOWN, attendance: [{ day: '2026-12-29', status: 'late', arrived_at: '08:25:00' }, { day: '2026-12-28', status: 'present', arrived_at: null }] };
+  await tap('Students', 'tab');
+  await tap('Yusuf Example, Juz 5');
+  await sees('Of 2 days: 1 on time, 1 late');
+  await sees('Tuesday 29 December, arrived at 8:25 am');
 });
 
 test('a student who comes later stands apart, and is not saved as present', async () => {

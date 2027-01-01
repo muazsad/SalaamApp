@@ -184,7 +184,8 @@ begin
       insert into public.attendance values (yusuf, one.day, 'excused', kareem);
     elsif one.back <> 8 then  -- on day 8 nothing was recorded at all
       if one.back in (2, 17) then
-        insert into public.attendance values (yusuf, one.day, 'late', kareem);
+        insert into public.attendance (student_id, day, status, marked_by, arrived_at)
+        values (yusuf, one.day, 'late', kareem, case one.back when 2 then '08:25' else '09:10' end::time);
       end if;
       how := case when one.back % 9 = 7 then 'fail' when one.back % 4 = 2 then 'mistakes' else 'good' end;
       perform pg_temp.seed_lesson(yusuf, kareem, one.day, 'sabaq', 1::smallint,

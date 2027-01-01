@@ -18,6 +18,7 @@ import { colors, spacing } from '@/theme';
 
 import { paceAndFinish } from '../finish';
 import { useDetails, usePullToRefresh, useSaveSetup, useStudents } from '../hooks';
+import { punctuality } from '../punctual';
 import { orderText, printText } from '../setup';
 import type { List } from '../lists';
 import type { ListedStudent, Setup, StudentDetails } from '../types';
@@ -100,6 +101,7 @@ function StudentPage({ student, list, school, today }: SchoolProps & FromList & 
             onCancel={setup ? () => guard.askFirst(closeForm) : null}
           />
         ))}
+      {details.data && <Attendance attendance={details.data.attendance} today={today} />}
       <History studentId={student.id} schoolDays={school.school_days} today={today} />
       {details.data && setup && (
         <>
@@ -122,6 +124,27 @@ function SetupCard({ setup, onChange }: { setup: Setup; onChange: () => void }) 
         <AppText>{orderText(setup.surah_order)}</AppText>
       </View>
       <Button kind="plain" label="Change the set-up" onPress={onChange} />
+    </Card>
+  );
+}
+
+/** Of the same four weeks as the pace. */
+function Attendance({ attendance, today }: Pick<StudentDetails, 'attendance'> & { today: Day }) {
+  const found = punctuality(attendance, today);
+  if (found === null) return null;
+  return (
+    <Card title="Attendance in the last four weeks">
+      <AppText>{found.text}</AppText>
+      {found.late.length > 0 && (
+        <View>
+          <AppText variant="label" weight="medium" color={colors.quiet}>
+            Late on
+          </AppText>
+          {found.late.map(({ day, text }) => (
+            <AppText key={day}>{text}</AppText>
+          ))}
+        </View>
+      )}
     </Card>
   );
 }

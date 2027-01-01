@@ -65,7 +65,7 @@ beforeEach(() => {
     })),
   );
   jest.mocked(attendance.getRoll).mockImplementation(async (classId) =>
-    PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }) => ({ id, full_name, comes: 'now', starts_at: '08:00:00', status: status[id] ?? null })),
+    PEOPLE.filter(({ class_id }) => class_id === classId).map(({ id, full_name }) => ({ id, full_name, comes: 'now', starts_at: '08:00:00', status: status[id] ?? null, arrived_at: null })),
   );
   jest.mocked(attendance.saveAttendance).mockImplementation(async (_day, { marked }) => {
     for (const one of marked) status[one.id] = one.status;

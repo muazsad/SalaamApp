@@ -293,7 +293,7 @@ Enter an email, then the 6-digit code sent to it. Always answer "If this email i
 
 ### Attendance
 
-Everyone starts as Present. Tap a student to switch between Present, Late, Absent and Excused, then save once. It can be reopened and corrected, from the class list, and under Students when someone is not here.
+Everyone starts as Present. Tap a student to switch between Present, Late, Absent and Excused, then save once. Late also notes the time (section 17). It can be reopened and corrected, from the class list, and under Students when someone is not here.
 
 ### Record form
 
@@ -911,8 +911,19 @@ Most students come on every school day, when the school starts. Some come only f
 
 Without schedules, both screens are as before.
 
+### When a student arrived, and how often they were late
+
+- Marking a student as Late also notes the time: that of the tap, by the school's clock. So it takes no extra tap when the student walks in. Under the name it says "Arrived at 8:25 am", and a tap there corrects the time, or takes it out when nobody knows it.
+- On an earlier day there is no time until someone adds it.
+- Only Late has a time. Someone who is marked as something else loses it.
+- **The student page** says how often a student was on time, late, absent and excused in the last four weeks, and names the days on which they were late, with the time. It counts the days on which attendance was taken.
+- The history on that page, and the parents' daily record, say "Late, arrived at 8:25 am".
+- Nobody gets a message about it. Parents already hear "Arrived late today" when an absence they were told about is corrected.
+
 ### Choices that are not Muaz's yet
 
+- The website decided from the arrival time whether someone was late. Here the teacher decides, and the time only says when.
+- The website texted a parent after 3 late days out of 7. Here the count is on the student page, for teachers and admins only.
 - A schedule starts at the same time on each of its days. The website had a time for every weekday.
 - The half hour is fixed.
 - Parents see no schedule. The days of the week in their daily record are the school's.
@@ -1542,6 +1553,8 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - `schedules` holds the days and the start of each schedule, and `students.schedule_id` says who is on it. The school's own start is in `school_settings.starts_at`.
 - `who_comes` says for everyone in a class whether they come on a day, and whether they are expected yet. The class list, the attendance screen and the daily summary all go by it, so they never disagree.
 - `class_progress` and the early warnings leave out the days on which a student does not come.
+
+`0014_arrival_times.sql` is for the second part. `attendance.arrived_at` is there only for Late: the trigger that signs the attendance takes it out of anything else.
 
 ---
 

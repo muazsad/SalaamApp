@@ -113,7 +113,7 @@ test('the answers are what the screens expect', async () => {
   const { children } = await api.getParentHome();
   const latest = children.find(({ id }) => id === YUSUF)?.latest ?? '';
   const { lessons, attendance } = await api.getWeek(YUSUF, latest, latest);
-  expect(attendance).toEqual([{ day: latest, status: 'present' }]);
+  expect(attendance).toEqual([{ day: latest, status: 'present', arrived_at: null }]);
   expect(lessons).toHaveLength(4);
   expect(lessons.find(({ kind }) => kind === 'sabaq')).toMatchObject({ teacher: 'Ustadh Kareem', note: expect.stringContaining('Juz 2') });
   const progress = await api.getProgress(YUSUF, firstWeek(today));

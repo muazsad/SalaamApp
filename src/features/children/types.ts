@@ -3,7 +3,7 @@
 
 import type { Day } from '@/lib/dates';
 
-import type { AttendanceStatus } from '@/features/attendance/status';
+import type { Attended } from '@/features/attendance/status';
 import type { NextPortion, Portion, Result } from '@/features/recitations/wording';
 
 export type Child = {
@@ -27,7 +27,7 @@ export type Lesson = Portion & {
   teacher: string | null;
 };
 
-export type Week = { lessons: Lesson[]; attendance: { day: Day; status: AttendanceStatus }[] };
+export type Week = { lessons: Lesson[]; attendance: Attended[] };
 
 export type Next = NextPortion & { slot: number };
 
