@@ -33,7 +33,7 @@ function Announcements({ everyone: { announcements, classes }, today }: ManagePr
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <Header title="Announcements" before={<BackButton to={MANAGE} />} />
       <LoadProblem />
-      <AppText color={colors.quiet}>Parents see a new one on top of the daily record when they open the app. Nobody gets a message about it.</AppText>
+      <AppText color={colors.quiet}>Parents see a new one on top of the daily record when they open the app. Those with messages on are told that there is one.</AppText>
       <Button label="Write an announcement" onPress={() => router.push('/staff/manage/announcements/new')} />
       {announcements.length === 0 && <EmptyState title="There are no announcements yet." />}
       <View>
