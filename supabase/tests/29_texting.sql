@@ -2,7 +2,7 @@
 -- Each thing that can stop a text is tried by itself, with everything else in order.
 begin;
 \ir helpers.psql
-select plan(151);
+select plan(154);
 
 -- Nothing of the made-up school is in the way.
 delete from public.messages;
@@ -136,6 +136,16 @@ update public.text_agreements set confirmed_at = null, recorded_by = null;
 select throws_ok($$ select pg_temp.agree('mother', 1, private.school_today() - 2) $$, 'CP005', null, 'nor by another admin');
 select pg_temp.be_owner();
 update public.text_agreements set recorded_by = pg_temp.id('admin');
+select pg_temp.sign_in('admin');
+select throws_ok($$ select public.record_text_agreement('cccccccc-0000-4000-8000-000000000001', pg_temp.id('father'), '+14135550152', private.school_today(), 'enrollment_form', 'Test 1') $$,
+  '42501', null, 'nor turned into the agreement of someone else');
+select pg_temp.be_owner();
+update public.text_agreements set ended_at = now(), ended_by = 'stop';
+select lives_ok($$ select pg_temp.agree('mother', 1, private.school_today() - 2) $$, 'a Save that is sent again after it ended is no error');
+select results_eq('select agreed_on, ended_by from public.text_agreements', $$ values (private.school_today() - 3, 'stop') $$, 'and brings nothing back');
+select pg_temp.be_owner();
+update public.text_agreements set ended_at = null, ended_by = null;
+update public.texts set send_after = now() + interval '2 minutes', last_error = null;
 
 -- Who may do this: 01, 28 and access.live.ts have the lists.
 create function pg_temp.answer(who text, command text) returns text language plpgsql as $$

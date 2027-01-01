@@ -123,6 +123,24 @@ test.each([
   expect(second).toEqual(first);
 });
 
+test('a number that is changed while the form is open is not agreed to by accident', async () => {
+  server.recordAgreement.mockImplementationOnce(async () => {
+    withPhone(null);
+    throw new ChangedMeanwhile();
+  });
+  await open();
+  await tap('Record an agreement');
+  await tap('Choose the day');
+  await tap('Monday 28 December 2026');
+  await tap('The enrollment form');
+  await tap('Save the agreement');
+  await sees('Not saved. Someone else has just changed this. Press Cancel and look again.');
+  await sees('Copy this from the form that Amina Example signed. It has to be for (413) 555-0123.');
+  await tap('Cancel');
+  await tap('Leave');
+  await sees('To record an agreement, add their mobile number under Contact first.');
+});
+
 test('leaving the form asks first', async () => {
   await open();
   await tap('Record an agreement');

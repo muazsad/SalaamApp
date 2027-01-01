@@ -52,7 +52,7 @@ function Loaded({ person, today, timeZone, open, button, texts, ...form }: Props
   const where = { today, timeZone };
   const holds = agreement !== null && agreement.ended_by === null;
   const stopped = stoppedText(texts, where);
-  if (open && person.phone !== null) return <AgreementForm person={person} phone={person.phone} today={today} wordings={wordings} {...form} />;
+  if (open) return <AgreementForm person={person} today={today} wordings={wordings} {...form} />;
   return (
     <>
       {!is_on && <AppText color={colors.quiet}>The school does not send texts yet. An agreement can be recorded before it does.</AppText>}
@@ -86,8 +86,10 @@ function WhatIsMissing({ phone, wordings }: { phone: string | null; wordings: re
 
 type Draft = { agreed_on: Day | null; how: How | null; wording: string | null };
 
-function AgreementForm({ person, phone, today, wordings, onEdited, onSaving, onClose, onSaved }: FormProps & { person: Person; phone: string; today: Day; wordings: readonly Wording[] }) {
+function AgreementForm({ person, today, wordings, onEdited, onSaving, onClose, onSaved }: FormProps & { person: Person; today: Day; wordings: readonly Wording[] }) {
   const [id] = useState(newId);
+  // The one on the screen when the form was opened. If it changes meanwhile, the database refuses, and says so.
+  const [phone] = useState(person.phone ?? '');
   const form = useDraft((): Draft => ({ agreed_on: null, how: null, wording: null }), { onEdited });
   const { draft, change } = form;
   const [choosing, setChoosing] = useState(false);
