@@ -57,7 +57,7 @@ export const FLOWS = [
     await app.type('Email', 'nobody@example.com'); await app.press('Send me a code'); await app.sleep(900); await app.hideKeyboard('6-digit code'); await app.shot('sign-in-code-offline');
   } },
   { name: 'password', as: null, run: async (app) => {
-    await app.press('Use a password instead'); await app.shot('password');
+    await app.see('Use a password'); await app.press('Use a password instead'); await app.shot('password');
     await app.type('Email', 'nobody@example.com'); await app.type('Password', 'wrong'); await app.press('Sign in'); await app.sleep(800); await app.shot('password-wrong');
     await app.focus('Password'); await app.shot('password-keyboard', { keyboard: true });
   } },

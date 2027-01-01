@@ -41,7 +41,7 @@ async function shot(name, { max = 9, keyboard = false } = {}) {
   const pages = main && !keyboard ? Math.min(max, Math.max(1, Math.ceil((main.content - main.h) / (main.h * 0.9) - 0.01) + 1)) : 1;
   const files = [];
   for (let page = 0; page < pages; page += 1) {
-    if (page > 0 || (main && !keyboard)) { await server.ask('scroll', { id: main.id, y: page * main.h * 0.9 }); await sleep(ANDROID ? 130 : 220); }
+    if (page > 0 || (main && !keyboard)) { await server.ask('scroll', { which: main.id, y: page * main.h * 0.9 }); await sleep(ANDROID ? 130 : 220); }
     const file = `${name}.${page + 1}.png`;
     shoot(join(OUT, file));
     files.push(file);
