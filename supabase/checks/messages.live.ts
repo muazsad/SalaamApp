@@ -899,8 +899,8 @@ describe('an announcement', () => {
     }
   });
 
-  /** Does something at a moment of the sender's work: before it asks the database who still gets it, or while Expo has the messages. */
-  const when = (moment: 'asks' | 'sends', act: () => Promise<unknown>) => {
+  /** Does something at a moment of the sender's work: before it asks the database who still gets it, and after the answer, or while Expo has the messages. */
+  const when = (moment: 'asks' | 'sends', act: () => Promise<unknown>, afterwards?: () => Promise<unknown>) => {
     const push = expoPush({ address: FAKE });
     const once = async () => {
       if (!done) await ((done = true), act());
@@ -910,8 +910,11 @@ describe('an announcement', () => {
       get: (target, name) =>
         name === 'rpc' && moment === 'asks'
           ? async (what: 'claim_due_messages', args: { p_limit: number }) => {
-              if ((what as string) === 'announcements_to_send') await once();
-              return target.rpc(what, args);
+              if ((what as string) !== 'announcements_to_send') return target.rpc(what, args);
+              await once();
+              const answer = await target.rpc(what, args);
+              await afterwards?.();
+              return answer;
             }
           : Reflect.get(target, name),
     });
@@ -966,6 +969,15 @@ describe('an announcement', () => {
     await when('asks', () => change({ class_ids: [CLASS_2] }));
     expect(await gotIt()).toEqual(MOTHERS); // her other child
     await change({ class_ids: [CLASS_1] });
+    later(2);
+    await run();
+    expect(await gotIt()).toEqual(CLASS_1S);
+  });
+
+  test('put back at once, before the sender has put the message aside, it is told all the same', async () => {
+    await post(1, [CLASS_1]);
+    later(2);
+    await when('asks', () => change({ class_ids: [CLASS_2] }), () => change({ class_ids: [CLASS_1] }));
     later(2);
     await run();
     expect(await gotIt()).toEqual(CLASS_1S);

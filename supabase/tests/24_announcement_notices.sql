@@ -2,7 +2,7 @@
 -- None of them may hold the text.
 begin;
 \ir helpers.psql
-select plan(58);
+select plan(62);
 
 select pg_temp.be_owner();
 delete from public.announcements;
@@ -150,6 +150,18 @@ select is(pg_temp.sender(2, 'two'), 'father, mother, other_parent', 'one that we
 select is(pg_temp.move('admin', 'two'), '1', 'and is for everyone now');
 select is(pg_temp.sender(1.9, 'two'), null, 'waits for two minutes');
 select is(pg_temp.sender(0.1, 'two'), 'teacher_a', 'and goes to the others only');
+
+-- A parent who was linked after it was posted finds it in the app. A change for others is no news for them, and neither is
+-- it for the admin who posted it.
+insert into public.guardians (profile_id, student_id) values (pg_temp.id('admin'), pg_temp.id('yusuf'));
+select pg_temp.post('admin', 'late', 'class_a');
+insert into public.guardians (profile_id, student_id) values (pg_temp.id('second_admin'), pg_temp.id('yusuf'));
+select is(pg_temp.new_for('late'), 'admin, father, mother, other_parent, second_admin', 'all of these see it in the app');
+select is(pg_temp.queued('late'), 'father, mother, other_parent', 'and these are told');
+select is(pg_temp.try_as('admin', format('update public.announcements set class_ids = null where id = %L', pg_temp.id('late'))), '1', 'when it is made one for everyone');
+select is(pg_temp.queued('late'), 'father, mother, other_parent, teacher_a', 'only those are added who could not read it before');
+delete from public.guardians where profile_id in (pg_temp.id('admin'), pg_temp.id('second_admin'));
+delete from public.announcements where id = pg_temp.id('late');
 
 -- The sender has the messages in its hands, and puts them aside because the class was taken out. Right then it is put back.
 select pg_temp.post('admin', 'three', 'class_a');
