@@ -62,7 +62,7 @@ describe('on a database that is not the test site', () => {
       sql(`select (select string_agg(jobname || schedule || command, ',' order by jobname) from cron.job),
         (select count(*) from pg_trigger), (select count(*) from pg_proc), (select count(*) from pg_class), to_regnamespace('test_site')`);
     const was = [everything(), state()];
-    assert.match(was[1], /send-messages.*send-texts/);
+    assert.match(was[1], /send-messages[\s\S]*send-texts/);
     refuses(() => sql(setupSql()), /not the database of the test site/);
     // Also with a program that goes on after a mistake.
     sql(`\\set ON_ERROR_STOP 0\n${setupSql()}`);
