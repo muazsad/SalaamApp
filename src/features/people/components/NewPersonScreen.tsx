@@ -12,7 +12,7 @@ import { type DetailsDraft, readDetails, startDetails, startTeaching, type Teach
 import { useDraft, useSave } from '../hooks';
 import type { Details, NewPerson } from '../types';
 import { notSaved } from '../wording';
-import { ChildrenField } from './ChildrenField';
+import { ChildrenField } from './StudentsField';
 import { DetailsFields } from './DetailsFields';
 import { SaveArea } from './SaveArea';
 import { TeachingFields } from './TeachingFields';

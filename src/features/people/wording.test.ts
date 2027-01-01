@@ -1,7 +1,7 @@
 import { Refused } from '@/lib/supabase';
 
 import type { Everyone, ManagedStudent, Person } from './types';
-import { classText, invitationText, listed, messagesText, notSaved, roleText } from './wording';
+import { classText, courseText, invitationText, listed, messagesText, notSaved, roleText } from './wording';
 
 const student = (id: string, left_on: string | null = null): ManagedStudent => ({ id, full_name: `${id} Example`, class_id: 'class', left_on });
 const person = (changes: Partial<Person>): Person => ({ id: 'p', full_name: 'Kareem Example', email: 'kareem@example.com', phone: null, staff: null, child_ids: [], messages_on: false, ...changes });
@@ -22,6 +22,11 @@ test('a person is described by what they are at the school', () => {
   expect(roleText(person({}), students)).toBe('Not linked to a child yet');
   expect(messagesText(person({}))).toBe('No messages yet');
   expect(messagesText(person({ messages_on: true }))).toBe('Messages on');
+});
+
+test('a school class is described by how many students who are here take it', () => {
+  const everyone = { students: [student('a'), student('b', '2026-12-01'), student('c')] } as unknown as Everyone;
+  expect(courseText({ id: 'math', name: 'Math', student_ids: ['a', 'b'] }, everyone, '2026-12-30')).toBe('1 student');
 });
 
 test('a class is described by its teachers and the students who are here', () => {

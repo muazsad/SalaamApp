@@ -3,7 +3,7 @@
 import { Refused } from '@/lib/supabase';
 
 import { hasLeft } from './form';
-import type { Details, Everyone, ManagedStudent, Person } from './types';
+import type { Course, Details, Everyone, ManagedStudent, Person } from './types';
 
 /** "1 student", "2 students" */
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -68,6 +68,10 @@ export function classText(classId: string, { people, students }: Everyone, today
   const here = students.filter((student) => student.class_id === classId && !hasLeft(student, today));
   return `${listed(teachers) || 'No teacher yet'}. ${count(here.length, 'student')}`;
 }
+
+/** "24 students": how many of those who take it are at the school now. */
+export const courseText = ({ student_ids }: Course, { students }: Everyone, today: string): string =>
+  count(students.filter((student) => student_ids.includes(student.id) && !hasLeft(student, today)).length, 'student');
 
 /** The app's address in the stores, or the page that leads there. There is none before the release. */
 const APP_LINK = process.env.EXPO_PUBLIC_APP_LINK || null;

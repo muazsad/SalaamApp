@@ -17,7 +17,7 @@ import { linksToSave, phoneText, readDetails, startDetails, startTeaching, tidyN
 import { useDraft, useRefreshEveryone, useRemove, useSave } from '../hooks';
 import type { Everyone, Person } from '../types';
 import { invitationText, listed, messagesText, notSaved } from '../wording';
-import { ChildrenField } from './ChildrenField';
+import { ChildrenField } from './StudentsField';
 import { DetailsFields } from './DetailsFields';
 import { SaveArea } from './SaveArea';
 import { ActiveChoice, TeachingFields } from './TeachingFields';

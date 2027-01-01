@@ -11,7 +11,7 @@ import { schoolToday } from '@/lib/dates';
 import { newId } from '@/lib/newId';
 import { supabase } from '@/lib/supabase';
 
-import { asServer, forgetSent, sent, signIn, startWatching, stopWatching, student } from './live';
+import { asServer, forgetSent, inClass1, sent, signIn, startWatching, stopWatching, student } from './live';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const publicKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
@@ -25,6 +25,8 @@ const HANA = '00000000-0000-4000-8000-000000000118'; // only has a phone number
 const CLASS_1 = '00000000-0000-4000-8000-000000000201';
 const CLASS_2 = '00000000-0000-4000-8000-000000000202';
 const YUSUF = student(1);
+const MATH = '00000000-0000-4000-8000-000000000402';
+const NEW_COURSE = newId();
 const NEW_YORK = 'America/New_York';
 const today = schoolToday(NEW_YORK);
 
@@ -43,7 +45,7 @@ const personNow = async (id: string) => (await people.getEveryone()).people.find
 const detailsOf = ({ full_name, email, phone }: Person) => ({ full_name, email, phone });
 
 /** Every login, person and setting, to see that nothing changed. */
-const TABLES = ['profiles?order=id', 'staff?order=profile_id', 'class_teachers?order=class_id,teacher_id', 'guardians?order=profile_id,student_id', 'classes?order=id', 'students?order=id', 'school_settings'];
+const TABLES = ['profiles?order=id', 'staff?order=profile_id', 'class_teachers?order=class_id,teacher_id', 'guardians?order=profile_id,student_id', 'classes?order=id', 'students?order=id', 'courses?order=id', 'course_students?order=course_id,student_id', 'school_settings'];
 type Login = { id: string; email: string; phone: string };
 const logins = async () =>
   (await asServer<{ users: Login[] }>('/auth/v1/admin/users?per_page=500')).users
@@ -64,6 +66,8 @@ beforeAll(async () => {
 afterEach(async () => {
   for (const { id, email, phone } of await logins()) if (email.startsWith('new-') || phone.startsWith('141355509')) await removeLogin(id);
   await asServer('/rest/v1/students?full_name=like.*New', 'DELETE');
+  await asServer('/rest/v1/course_students?course_id=eq.' + NEW_COURSE, 'DELETE');
+  await asServer('/rest/v1/courses?name=like.New*', 'DELETE');
   await asServer('/rest/v1/classes?name=like.New*', 'DELETE');
   expect(await everything()).toEqual(before);
 });
@@ -125,6 +129,8 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await expect(people.saveStaff(self, { display_name: 'New admin', is_admin: true, is_active: true, class_ids: [] }, none)).rejects.toEqual(isRefused);
     await expect(people.saveClass(newId(), 'New class', none)).rejects.toEqual(isRefused);
     await expect(people.saveClass(CLASS_1, 'New name', none)).rejects.toEqual(isRefused);
+    await expect(people.saveCourse(newId(), 'New course', none)).rejects.toEqual(isRefused);
+    await expect(people.saveCourse(MATH, 'New name', none)).rejects.toEqual(isRefused);
     await expect(people.saveChildren(self, { add: [student(5)], remove: [] })).rejects.toEqual(isRefused);
     await people.saveChildren(HANA, { add: [], remove: [student(2)] }).catch(() => {}); // either refused or without effect
     await expect(people.saveStudent({ id: newId(), full_name: 'Someone New', class_id: CLASS_1 }, true)).rejects.toEqual(isRefused);
@@ -158,7 +164,7 @@ describe('everyone who is not an active admin is refused, whatever they send', (
     await tryTheDatabase(id);
     const seen = await people.getEveryone();
     expect(seen.people.map((one) => one.id)).toEqual([id]); // only themselves
-    expect([seen.classes, seen.students]).toEqual([[], []]);
+    expect([seen.classes, seen.students, seen.courses]).toEqual([[], [], []]);
   });
 
   test('someone signed out, and someone with a made-up token', async () => {
@@ -421,6 +427,21 @@ describe('leaving', () => {
     expect((await personNow(parent))?.child_ids).toEqual([]);
     await expect(people.setLeft(id, today)).rejects.toMatchObject({ problem: 'not_found' });
   });
+});
+
+test('a school class is added, renamed, and given to other students', async () => {
+  await signIn('admin@example.com');
+  const course = async () => (await people.getEveryone()).courses.find(({ id }) => id === NEW_COURSE);
+  await people.saveCourse(NEW_COURSE, 'New course', { add: inClass1, remove: [] });
+  await people.saveCourse(NEW_COURSE, 'New course', { add: inClass1, remove: [] }); // Retry, after an answer got lost
+  expect({ ...(await course()), student_ids: [...(await course())!.student_ids].sort() }).toEqual({ id: NEW_COURSE, name: 'New course', student_ids: inClass1 });
+  await people.saveCourse(NEW_COURSE, 'New name', { add: [student(11)], remove: inClass1 });
+  expect(await course()).toEqual({ id: NEW_COURSE, name: 'New name', student_ids: [student(11)] });
+  await people.saveCourse(NEW_COURSE, null, { add: [student(12)], remove: [student(11)] }); // from a page that is older than the new name
+  expect(await course()).toEqual({ id: NEW_COURSE, name: 'New name', student_ids: [student(12)] });
+  await expect(people.saveCourse(newId(), ' math', { add: [], remove: [] })).rejects.toMatchObject({ problem: 'name_taken' });
+  await expect(people.saveCourse(newId(), 'Math', { add: [], remove: [] })).rejects.toMatchObject({ problem: 'name_taken' });
+  await expect(people.saveCourse(NEW_COURSE, 'New name', { add: [newId()], remove: [] })).rejects.toMatchObject({ problem: 'not_found' });
 });
 
 test('an admin changes the school settings, and they come back as they were saved', async () => {
