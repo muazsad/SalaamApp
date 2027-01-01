@@ -7,7 +7,7 @@ import { Linking } from 'react-native';
 import * as reports from '@/features/absences/api';
 import * as announcements from '@/features/announcements/api';
 import * as auth from '@/features/auth/api';
-import type { Me } from '@/features/auth/rules';
+import { type Me, SessionEnded } from '@/features/auth/rules';
 import * as children from '@/features/children/api';
 import * as lessons from '@/features/recitations/api';
 import * as students from '@/features/students/api';
@@ -288,6 +288,14 @@ describe('nothing stays on the phone', () => {
     jest.mocked(auth.getMe).mockResolvedValue(null);
     await act(() => queryClient.refetchQueries({ queryKey: ['me'] }));
     await sees('There is nothing here for you yet');
+    expect(left()).toEqual([null, null]);
+    expect(phone.forget).toHaveBeenCalledTimes(1);
+  });
+
+  test('of someone whose session the server has ended, who then has to sign in', async () => {
+    jest.mocked(auth.getMe).mockRejectedValue(new SessionEnded());
+    await act(() => queryClient.refetchQueries({ queryKey: ['me'] }));
+    await lands('/sign-in');
     expect(left()).toEqual([null, null]);
     expect(phone.forget).toHaveBeenCalledTimes(1);
   });

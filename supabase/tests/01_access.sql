@@ -2,7 +2,7 @@
 -- on purpose. Section 10: "Someone signed out can read nothing."
 begin;
 \ir helpers.psql
-select plan(36);
+select plan(40);
 
 select is_empty($$
   select c.relname from pg_class c
@@ -19,8 +19,8 @@ $$, 'signed out: no table or view is open');
 select is_empty($$
   select p.oid::regprocedure::text from pg_proc p
   where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
-    and has_function_privilege('anon', p.oid, 'execute')
-$$, 'signed out: no function can be called');
+    and has_function_privilege('anon', p.oid, 'execute') and p.proname <> 'check_session'
+$$, 'signed out: no function can be called, but the one that the API runs before each request');
 
 select results_eq($$
   select p.oid::regprocedure::text collate "C" from pg_proc p
@@ -28,7 +28,8 @@ select results_eq($$
     and has_function_privilege('authenticated', p.oid, 'execute')
   order by 1
 $$, $$ values
-  ('class_progress()' collate "C"),
+  ('check_session()' collate "C"),
+  ('class_progress()'),
   ('decide_absence(uuid,report_status,report_status)'),
   ('delete_grade(uuid,uuid)'),
   ('delete_recitation(uuid,uuid,jsonb)'),
@@ -45,7 +46,7 @@ $$, $$ values
   ('server_time()'),
   ('take_back_absence(uuid)'),
   ('who_comes(uuid,date)')
-$$, 'signed in: only these seventeen functions can be called from the app');
+$$, 'signed in: only these functions can be called from the app');
 
 select results_eq($$
   select c.relname::text collate "C" from pg_class c
@@ -92,6 +93,10 @@ select is((select count(*) from public.students), 0::bigint, 'a login with no ro
 select is((select count(*) from public.recitations), 0::bigint, 'a login with no role sees no recitations');
 select is((select count(*) from public.attendance), 0::bigint, 'a login with no role sees no attendance');
 select is((select count(*) from public.classes), 0::bigint, 'a login with no role sees no classes');
+select is((select count(*) from public.staff), 0::bigint, 'a login with no role sees nobody of the staff');
+select is((select count(*) from public.school_settings), 0::bigint, 'a login with no role sees no school');
+select is((select count(*) from public.schedules), 0::bigint, 'a login with no role sees no schedules');
+select is((select count(*) from public.school_breaks), 0::bigint, 'a login with no role sees no breaks');
 select is((select array_agg(id) from public.profiles), array[pg_temp.id('stranger')],
   'a login with no role sees only its own profile');
 

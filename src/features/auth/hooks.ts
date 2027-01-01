@@ -6,7 +6,7 @@ import { forgetThisPhone, removeThisPhone } from '@/features/messages/thisPhone'
 
 import * as api from './api';
 import { lastView } from './lastView';
-import { homeView, type Me, type View, viewsFor } from './rules';
+import { homeView, type Me, SessionEnded, type View, viewsFor } from './rules';
 
 const USER = ['user'] as const;
 const ONE_MINUTE = 60 * 1000;
@@ -32,12 +32,25 @@ export function useUserId() {
   return useQuery({ queryKey: USER, queryFn: api.getUserId, staleTime: Infinity, gcTime: Infinity });
 }
 
+/** When the server has ended the session, nothing stays on the phone, and the sign-in opens. */
+async function getMe(userId: string): Promise<Me | null> {
+  try {
+    return await api.getMe(userId);
+  } catch (error) {
+    if (error instanceof SessionEnded) {
+      forgetThisPhone(userId);
+      await api.signOut();
+    }
+    throw error;
+  }
+}
+
 /** The signed-in person. It is checked again every minute, so a teacher made inactive is let out. */
 export function useMe() {
   const userId = useUserId().data ?? null;
   return useQuery({
     queryKey: ['me', userId],
-    queryFn: () => (userId === null ? null : api.getMe(userId)),
+    queryFn: () => (userId === null ? null : getMe(userId)),
     enabled: userId !== null,
     refetchInterval: ONE_MINUTE,
   });

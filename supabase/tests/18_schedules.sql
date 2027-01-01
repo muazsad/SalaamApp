@@ -190,7 +190,8 @@ begin
     (select count(*) from public.schedules where id in (pg_temp.id('quran'), pg_temp.id('early'))));
 end $$;
 select is(pg_temp.as_someone(name), '42501 0 0 2', name || ' can read a schedule, and not add, change or delete one')
-from unnest(array['teacher_a', 'mother', 'former_admin']) as name;
+from unnest(array['teacher_a', 'mother']) as name;
+select is(pg_temp.as_someone('former_admin'), '42501 0 0 0', 'former_admin can do none of it');
 select pg_temp.sign_out();
 select is(pg_temp.try('select * from public.schedules'), '42501', 'signed out, nobody reads them');
 select pg_temp.sign_in('admin');

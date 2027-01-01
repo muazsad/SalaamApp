@@ -582,6 +582,9 @@ isOneToOne: false
             "announcements_to_send":
 { Args: { "p_ids": (number)[] }; Returns: number[]
                            },
+"check_session":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "claim_due_messages":
 { Args: { "p_limit"?: number }; Returns: {
               "after_correction": boolean,

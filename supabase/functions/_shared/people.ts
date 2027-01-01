@@ -48,6 +48,9 @@ export const PHONE = /^\+[1-9][0-9]{7,14}$/;
 /** The code of the database's own rule that the school keeps an active admin (migration 0003). */
 export const LAST_ADMIN = 'CP001';
 
+/** What the database says to a session that has ended (`check_session`, migration 0021). */
+export const SESSION_ENDED = 'PT401';
+
 /** Whether the school would be left without an admin if this person went. */
 export const isOnlyAdmin = (personId: string, activeAdmins: readonly { profile_id: string }[]): boolean =>
   activeAdmins.length === 1 && activeAdmins[0].profile_id === personId;

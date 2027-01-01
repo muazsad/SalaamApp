@@ -30,6 +30,7 @@ jobs:
       - run: npm run grades:test
       - run: npm run people:test
       - run: npm run messages:test
+      - run: npm run wrong:test
       - run: npm run test-site:test
       - name: Check that src/types/database.ts matches the migrations
         run: |

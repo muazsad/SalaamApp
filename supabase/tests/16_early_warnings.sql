@@ -240,7 +240,8 @@ begin
     pg_temp.rows_changed('delete from public.school_breaks'), (select count(*) from public.school_breaks));
 end $$;
 select is(pg_temp.as_someone(name), '42501 0 0 1', name || ' can read a break, and not add, change or delete one')
-from unnest(array['teacher_a', 'mother', 'former_admin']) as name;
+from unnest(array['teacher_a', 'mother']) as name;
+select is(pg_temp.as_someone('former_admin'), '42501 0 0 0', 'former_admin can do none of it');
 select pg_temp.sign_out();
 select is(pg_temp.try('select * from public.school_breaks'), '42501', 'signed out, nobody reads them');
 select pg_temp.sign_in('admin');

@@ -5,8 +5,9 @@ select plan(16);
 
 -- The schedule ----------------------------------------------------------------------
 select results_eq($$ select jobname::text, schedule, active from cron.job order by 1 $$,
-  $$ values ('forget-old-messages', '23 * * * *', true), ('forget-old-runs', '0 8 * * *', true), ('send-messages', '* * * * *', true) $$,
-  'the sender runs every minute, and the clean-up every hour');
+  $$ values ('forget-old-messages', '23 * * * *', true), ('forget-old-runs', '0 8 * * *', true),
+  ('forget-old-sign-ins', '37 * * * *', true), ('send-messages', '* * * * *', true) $$,
+  'the sender runs every minute, and the two clean-ups every hour');
 
 -- Runs what the schedule runs. What it asks for only leaves when this file ends, and it is rolled back.
 create function pg_temp.tick() returns void language plpgsql as $$

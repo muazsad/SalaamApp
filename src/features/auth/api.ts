@@ -3,7 +3,7 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { setClock } from '@/lib/clock';
 import { callFunction, hasDatabase, supabase } from '@/lib/supabase';
 
-import { type Me, sendCodeProblem, SignInError, signInProblem } from './rules';
+import { type Me, sendCodeProblem, SessionEnded, SignInError, signInProblem } from './rules';
 
 export const isConnectedToDatabase = () => hasDatabase;
 
@@ -70,14 +70,17 @@ const askMe = (userId: string) =>
     .maybeSingle();
 
 /**
- * Null when the login exists but the school has removed the person. The app asks this first, and again
- * every minute, so the time comes along with it.
+ * Null when the school has removed the person. The app asks this first, and again every minute, so the
+ * time comes along with it.
  */
 export async function getMe(userId: string): Promise<Me | null> {
   let [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
-  // A phone whose clock is behind does not notice that its session ran out, and never renews it.
-  if (status === 401 && (await supabase.auth.refreshSession()).data.session) {
-    [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
+  // A phone whose clock is behind does not notice that its session ran out, and never renews it. When
+  // it cannot be renewed, the server has ended it.
+  if (status === 401) {
+    const renewed = await supabase.auth.refreshSession();
+    if (renewed.error && !isAuthRetryableFetchError(renewed.error)) throw new SessionEnded();
+    if (renewed.data.session) [{ data, error, status }] = await Promise.all([askMe(userId), askTheTime()]);
   }
   if (error) throw error;
   if (!data) return null;

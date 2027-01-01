@@ -109,7 +109,11 @@ npm run grades:test
 npm run messages:test
 ```
 
-The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. It uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
+```sh
+npm run wrong:test
+```
+
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. `wrong:test` tries every table and every function as another parent, another teacher, someone made inactive, unlinked or removed, someone whose session has ended and a visitor, and compares the whole database before and after. `messages:test` uses the same port as the page of `npm run phone`, so stop that first. GitHub runs all of them on every pull request.
 
 ## Test the whole app
 
@@ -130,6 +134,7 @@ Production needs the same sign-in settings as `supabase/config.jsonc`, in the Su
 - Turn off "Allow new users to sign up".
 - Put `supabase/templates/code.html` in both the "Magic link" and the "Confirm sign up" email templates.
 - Connect an email service (SMTP). The built-in one sends two emails an hour.
+- Turn off what the app does not use: under Realtime, "Allow public access". Make no storage buckets.
 
 Send the Edge Functions to it.
 

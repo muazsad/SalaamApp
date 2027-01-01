@@ -766,6 +766,7 @@ Muaz tried the lesson screens on his phone and approved them on 31 December 2026
 - A teacher sees and records only their own class. They cannot move students or make themselves admin. They cannot record anything in the name of another teacher.
 - A teacher who is also a parent cannot see mistakes or change records for their own child in another class.
 - A teacher made inactive loses access at once.
+- The wrong people of section 20 get nothing out of any table or function, and change nothing. A table or function that is not on the list there fails the tests.
 - Someone signed out can read nothing.
 - Saving twice corrects the record and does not duplicate it. Leaving `p_next` empty keeps the old next portion.
 - These are refused: a future date, a dhor without quarters, a fifth quarter, and a last page before the first page.
@@ -1872,6 +1873,16 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - `push_tickets` loses the phone's address and gets `phone_id`, the new number of a phone in `push_tokens`.
 - `remove_push_token` takes a phone off the list, if it is the caller's own. Deleting it directly put the address in Supabase's log. In the app nobody can read an address any more.
 - The sender of this version needs the migration, and the one before it does not work with it. Deploy it right after.
+
+`0021_who_can_reach_what.sql` is for section 20.
+
+- `check_session` runs before every request of the API, and refuses a session that has ended.
+- Two triggers on the logins (`auth.users`): the email and the phone number follow `profiles`, a new email takes the person's phones off the list, and nobody gives a login a password of their own.
+- `forget_old_sign_ins` clears Supabase's list of sign-ins, and pg_cron runs it every hour.
+- Who belongs to nobody at the school reads nothing but their own name and email (`private.belongs`).
+- Of one person, the latest ten phones stay.
+- The database writes nothing in its log about requests of the API.
+- New tables and functions are closed until a migration opens them.
 
 ---
 
