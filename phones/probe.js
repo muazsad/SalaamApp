@@ -71,8 +71,11 @@ function frame(fiber) {
 }
 const labelOf = (fiber) => fiber.memoizedProps.accessibilityLabel ?? fiber.memoizedProps['aria-label'] ?? wordsIn(fiber).join(' ');
 
+let reported = [];
+const elementOf = (fiber) => fiber.stateNode.canonical.publicInstance;
 function report() {
   const all = top();
+  reported = all;
   const index = new Map(all.map((one, n) => [one, n]));
   const texts = [];
   const presses = [];
@@ -136,9 +139,14 @@ const OPS = {
   tab: ({ to }) => router.navigate(to),
   press: async ({ label }) => void (await pressOf(findPress(label)).memoizedProps.onPress({})),
   type: ({ label, text }) => void up(findField(label), 'onChangeText')(text),
-  focus: ({ label }) => ui().dispatchCommand(findField(label).stateNode.node, 'focus', []),
-  blur: ({ label }) => ui().dispatchCommand(findField(label).stateNode.node, 'blur', []),
-  scroll: ({ id, y }) => ui().dispatchCommand(top()[id].fiber.stateNode.node, 'scrollTo', [0, y, false]),
+  focus: ({ label }) => elementOf(findField(label)).focus(),
+  blur: ({ label }) => elementOf(findField(label)).blur(),
+  scroll: ({ id, y }) => {
+    for (let one = reported[id].fiber; one; one = one.return) {
+      if (typeof one.stateNode?.scrollTo === 'function') return void one.stateNode.scrollTo({ x: 0, y, animated: false });
+    }
+    throw new Error('Nothing to scroll.');
+  },
   report,
   texts: () => top().filter(({ type }) => /(^|\.)RCTText$|^Paragraph$/.test(type)).map(({ fiber }) => textOf(fiber.memoizedProps.children)),
 };
