@@ -4,13 +4,16 @@ import * as attendance from '@/features/attendance/api';
 import { getMe, signOut } from '@/features/auth/api';
 import { getLastHeard } from '@/features/children/api';
 import { mondayOf, sundayOf } from '@/features/children/days';
+import * as lessons from '@/features/recitations/api';
 import { paceStarts } from '@/features/recitations/pace';
 import * as students from '@/features/students/api';
 import { NotYourStudent } from '@/features/recitations/problems';
 import type { SetupToSave } from '@/features/students/setup';
+import { getWarnings } from '@/features/warnings/api';
 import type { Setup } from '@/features/students/types';
 import { now } from '@/lib/clock';
 import { addDays, schoolToday } from '@/lib/dates';
+import { newId } from '@/lib/newId';
 
 import { asServer, COUNT, expectNoOtherStudent, inClass1, inClass2, insideOf, sent, signIn, startWatching, stopWatching, student } from './live';
 
@@ -21,6 +24,7 @@ const YUSUF = student(1);
 const AISHA = student(2);
 const IBRAHIM = student(3);
 const IDRIS = student(11);
+const HAROON = student(13); // no new sabaq for 8 school days
 const NEW_YORK = 'America/New_York';
 const today = schoolToday(NEW_YORK);
 const LAST_WEEK = addDays(today, -7);
@@ -210,6 +214,29 @@ test('a student who has left is no longer in the list, but still on the days bef
     expect((await attendance.getRoll(CLASS_1, LAST_WEEK)).map(({ id }) => id)).toContain(AISHA);
   } finally {
     await asServer(`/rest/v1/students?id=eq.${AISHA}`, 'PATCH', { left_on: null });
+  }
+});
+
+test('only an admin is told who is falling behind, and the next lesson or a break ends it', async () => {
+  await signIn('admin@example.com');
+  const before = await getWarnings();
+  expect(before.find(({ student_id }) => student_id === HAROON)).toMatchObject({ no_sabaq: 8, last_sabaq: expect.any(String), unheard: [], fails: [] });
+  expect(before.find(({ student_id }) => student_id === student(23))).toMatchObject({ no_sabaq: null, fails: ['dhor'] });
+
+  const breaks = '/rest/v1/school_breaks?name=eq.Two weeks off';
+  await asServer('/rest/v1/school_breaks', 'POST', { name: 'Two weeks off', starts_on: addDays(today, -14), ends_on: addDays(today, -1) });
+  expect((await getWarnings()).map(({ student_id }) => student_id)).not.toContain(HAROON);
+  await asServer(breaks, 'DELETE');
+  expect(await getWarnings()).toEqual(before);
+
+  const sabaq = { start_surah: 2, start_ayah: 220, end_surah: 2, end_ayah: 221, lines: 4 };
+  await lessons.saveRecitation({ p_student_id: HAROON, p_day: today, p_kind: 'sabaq', p_slot: 1, p_portion: sabaq, p_mistakes: null, p_result: 'good', p_note: null, p_next: null }, newId());
+  expect((await getWarnings()).map(({ student_id }) => student_id)).not.toContain(HAROON);
+  await asServer(`/rest/v1/recitations?student_id=eq.${HAROON}&day=eq.${today}`, 'DELETE');
+
+  for (const email of ['kareem@example.com', 'parent01@example.com']) {
+    await signIn(email);
+    await expect(getWarnings()).rejects.toMatchObject({ code: '42501' });
   }
 });
 

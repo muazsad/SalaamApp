@@ -15,6 +15,7 @@ import { useIsAdmin } from '@/features/auth/hooks';
 import { LowGrades } from '@/features/grades/components/LowGrades';
 import { NameRow } from '@/features/recitations/components/StudentRow';
 import { awayText, isAway, matches } from '@/features/recitations/lesson';
+import { EarlyWarnings } from '@/features/warnings/components/EarlyWarnings';
 import { colors, spacing } from '@/theme';
 
 import { usePullToRefresh, useStudents } from '../hooks';
@@ -60,6 +61,7 @@ function StudentList({ school, today }: SchoolProps) {
             onOpen={open}
             onCorrect={(classId) => router.push({ pathname: '/staff/attendance', params: { classId } })}
           />
+          {isAdmin && <EarlyWarnings students={all} onOpen={open} />}
           {isAdmin && <LowGrades students={all} onOpen={open} />}
           <TextField accessibilityLabel="Search for a student" placeholder="Search" value={search} onChangeText={setSearch} autoCorrect={false} />
           {all.length > 0 && found.length === 0 && <EmptyState title={`Nobody here is called "${search.trim()}".`} />}
