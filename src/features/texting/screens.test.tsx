@@ -154,6 +154,14 @@ test('a text to confirm that could not be sent is tried again', async () => {
   expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
 });
 
+test('while texting is off there is nothing to press for it, and the page does not say so', async () => {
+  asNow({ agreement: { ...AGREED, confirmation: 'not_sent' } });
+  await open();
+  await sees('The text that confirms it could not be sent. Please check the number with them. It can be sent again once the school sends texts.');
+  expect(screen.queryByText(/try again/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
+});
+
 test('leaving the form asks first', async () => {
   await open();
   await tap('Record an agreement');

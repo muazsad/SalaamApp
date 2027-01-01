@@ -31,4 +31,6 @@ with
 select case when ok then 'yes' else 'NO' end as "as it should be", what as "what", coalesce(details, 'none') as "found" from found
 union all
 -- Neither right nor wrong: off is right for a trial in the browser.
-select 'look', 'Messages to phones', case when (select count(*) = 2 from vault.secrets where name in ('project_url', 'cron_key')) then 'on' else 'off' end;
+select 'look', 'Messages to phones', case when (select count(*) = 2 from vault.secrets where name in ('project_url', 'cron_key')) then 'on' else 'off' end
+union all
+select 'look', 'Texts to parents', case when private.texting_is_on() then 'on' else 'off' end;

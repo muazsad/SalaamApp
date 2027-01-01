@@ -1441,7 +1441,7 @@ Both are off, and each is enough by itself.
 
 ### Switching it on
 
-Somebody who may sign for the school does steps 1 to 4. Prices are from Twilio's pages, read on 1 January 2027.
+The commands, with what to look at after each, are in `docs/pilot/setup.md` under "Later: texts". Somebody who may sign for the school does steps 1 to 4. Prices are from Twilio's pages, read on 1 January 2027.
 
 1. The school adopts the privacy policy, the texting terms and the words on the form, and publishes the first two (section 22).
 2. The school opens a Twilio account and registers: `docs/paperwork/checklist.md`, step 5. A 501(c)(3): $46 once, $15 for each review and $3 a month. Otherwise $4.50 once, $15 and $1.50 a month. About three weeks.
@@ -1506,7 +1506,7 @@ Nothing on a screen, and nothing in the database. Five things are run on Muaz's 
 
 **Closing the app at once.** When somebody can see what they should not, one command takes the right to use the database away from everyone who comes through the API. Nobody gets or changes anything from that moment, also on a phone that is signed in. The records stay, and can still be printed. A second command gives it back. Both are in `docs/pilot/setup.md`.
 
-`npm run pilot:test` tries all of this on the local database, and a backup that is put back. GitHub runs it on every pull request.
+`npm run pilot:test` tries all of this on the local database, the commands that switch texting on and off, and a backup that is put back. GitHub runs it on every pull request.
 
 ### The printed pages
 

@@ -173,7 +173,7 @@ Messages need three things more. Until all are there, nothing is sent:
 
 The app on a phone also needs a development or store build with the school's own Expo project (`eas init` writes its id into `app.json`), and the push keys of Apple and Google, which `eas credentials` sets up.
 
-Texting stays switched off. `send-texts` and `text-replies` are not in the command above, and section 23 of the spec has every step for the day on which the school wants them.
+Texting stays switched off. `send-texts` and `text-replies` are not in the command above, and [docs/pilot/setup.md](docs/pilot/setup.md#later-texts) has every step for the day on which the school wants them.
 
 Then make the first admin. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in a file called `.env.admin.local`, which git ignores, and delete the file afterwards.
 
