@@ -739,7 +739,7 @@ The students go to an outside online school, GCVS, for math, English, science an
 
 | | |
 |---|---|
-| School class | A name, such as Math. Every student who takes math takes the same one. |
+| School class | A name, such as Math, that no other school class has, also not in other capitals. Every student who takes math takes the same one. |
 | Who takes it | Any number of students, from any class. |
 | Grade | One for each student, school class and day, with up to three numbers, and at least one of them: the **grade**, from 0 to 100 with at most one decimal; **percent complete**, a whole number from 0 to 100; and **missing work**, a whole number of pieces from 0 to 999. |
 
@@ -1405,6 +1405,13 @@ grant execute on function public.claim_due_messages(integer) to service_role;
 - Attendance can be corrected, never deleted or moved to another day or student, because the alert about an absence would stay behind.
 - The time of the latest change to a lesson is the database's own, because the daily record waits for it.
 - What is next has to be complete, names cannot be empty or longer than 100 letters, and school days are days of the week.
+
+`0009_school_grades.sql` is for section 14.
+
+- `courses` are the school classes, `course_students` says who takes them, and `grades` has one row for each student, school class and day. Nobody has the right to write to `grades`.
+- `save_grade` saves today's grade, and only for a school class that the student takes now. It is given only the numbers that were changed: one that is not named stays as it was, and one that is null is taken away. A save that is sent again counts once (`p_save_id`, as for lessons).
+- `delete_grade` deletes today's grade by its id.
+- `low_grades` says who is under 70, and answers only an admin.
 
 ---
 

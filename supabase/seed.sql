@@ -320,3 +320,39 @@ begin
         case half % 2 when 0 then '{1,2}' else '{3,4}' end::smallint[]);
   end loop;
 end $$;
+
+-- School grades --------------------------------------------------------------
+-- Once a week, on a school day, for the last twelve weeks. Everyone takes three or four school classes, but
+-- Noor, who only comes for the Quran. Aisha is new and has no grades yet. In the end three students are under
+-- 70: Musa in Math, Ruqayya in Science, and Layla in English and Social Studies.
+
+insert into public.courses (id, name) values
+  ('00000000-0000-4000-8000-000000000401', 'English'),
+  ('00000000-0000-4000-8000-000000000402', 'Math'),
+  ('00000000-0000-4000-8000-000000000403', 'Science'),
+  ('00000000-0000-4000-8000-000000000404', 'Social Studies');
+
+insert into public.course_students (student_id, course_id)
+select s.id, c.id
+from public.students s cross join public.courses c
+where s.full_name <> 'Noor Example'
+  and (c.name <> 'Social Studies' or right(s.id::text, 2)::integer % 2 = 0);
+
+insert into public.grades (student_id, course_id, day, grade, percent_complete, missing_work, recorded_by)
+select made.student_id, made.course_id, made.day,
+       least(100, made.start + made.change * (12 - made.week) + made.wobble),
+       case when made.week % 3 = 0 then null else 4 + 4 * (12 - made.week) end,  -- not entered every week
+       case when made.week % 4 = 1 then (made.n + made.c) % 4 end,
+       case when made.n <= 10 or made.n > 20 then '00000000-0000-4000-8000-000000000002'::uuid
+            else '00000000-0000-4000-8000-000000000003'::uuid end
+from (
+  select cs.student_id, cs.course_id, d.day, n, c, (d.back + 3) / 5 as week,
+         case when (n, c) in ((5, 2), (16, 1), (16, 4)) then 79 when (n, c) = (10, 3) then 55 else 74 + (n * 7 + c * 5) % 17 end as start,
+         case when (n, c) in ((5, 2), (16, 1), (16, 4)) then -1.5 else 0.5 * ((n + c) % 3) end as change,
+         ((n * 3 + c * 7 + d.back * (d.back + n)) % 11 - 5) * 0.5 as wobble
+  from public.course_students cs
+  cross join lateral (select right(cs.student_id::text, 2)::integer as n, right(cs.course_id::text, 1)::integer as c) as numbers
+  cross join seed_days d
+  where d.back % 5 = 2 and d.back <= 57
+) as made
+where made.n <> 2;
