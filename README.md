@@ -118,6 +118,10 @@ npm run messages:test
 ```
 
 ```sh
+npm run texts:test
+```
+
+```sh
 npm run access:test
 ```
 
@@ -125,7 +129,7 @@ npm run access:test
 npm run speed:test
 ```
 
-The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. `access:test` tries every table and every function as another parent, another teacher, someone made inactive, unlinked or removed, someone whose session has ended and a visitor, and compares the whole database before and after. `messages:test` uses the same port as the page of `npm run phone`, so stop that first. `speed:test` adds a made-up school with a class of 60 and a whole year, and checks how much work each screen gives the database. Run it last, because the others expect the small school: `npx supabase db reset` goes back to it. GitHub runs all of them on every pull request.
+The first needs only the local database. The others also need the services that `npx supabase start` starts, and the made-up school. The tests in `supabase/tests` cover every database check in section 10 of the spec, including what a parent must never see. The checks in `supabase/checks` ask for codes, sign in with them, and make sure that nobody can make their own account. `parent:test` signs in as each kind of parent, loads everything the parent screens can ask for, and looks through what the server really sent for a mistake count or another family's child. `staff:test` does the same for the students list, the student page and attendance, looks for students of another class, and tries to save as people who may not. `lessons:test` saves, corrects and deletes lessons as a teacher, loses the connection before and after a save, and reads the result as a parent. `people:test` sets up a class with a teacher, students and parents as an admin, signs in as them, and tries every change as people who are not an admin. `grades:test` does for school grades what `lessons:test` does for lessons. `messages:test` runs the sender with the clock moved, on the days the clocks change too, and against a push service that is slow, broken or half working. It looks through every message for a mistake count or another family's child. `texts:test` does the same for texts, with a stand-in for Twilio, and proves that nothing leaves while texting is switched off. `access:test` tries every table and every function as another parent, another teacher, someone made inactive, unlinked or removed, someone whose session has ended and a visitor, and compares the whole database before and after. `messages:test` uses the same port as the page of `npm run phone`, so stop that first. `speed:test` adds a made-up school with a class of 60 and a whole year, and checks how much work each screen gives the database. Run it last, because the others expect the small school: `npx supabase db reset` goes back to it. GitHub runs all of them on every pull request.
 
 ## Test the whole app
 
@@ -139,7 +143,7 @@ The command builds the web version of the app and **starts the local database ag
 
 ## Set up the production project
 
-This is for the school's own database, with real people in it. The test site (section 7 of the spec) is set up in another way: it holds made-up data only, and `send-messages` is never deployed or scheduled there.
+This is for the school's own database, with real people in it. The test site (section 7 of the spec) is set up in another way: it holds made-up data only, and `send-messages`, `send-texts` and `text-replies` are never deployed or scheduled there.
 
 Production needs the same sign-in settings as `supabase/config.jsonc`, in the Supabase dashboard under Authentication:
 
@@ -166,6 +170,8 @@ Messages need three things more. Until all are there, nothing is sent:
 - Make a secret key named `cron` in the dashboard, under API Keys. Then save the project's address (`https://….supabase.co`) and that key in Vault, under the names `project_url` and `cron_key`. The schedule in the database starts by itself once both are there. If `send-messages: clean_up: late` shows up in the function's log later on, old messages are not being deleted any more: look at the job `forget-old-messages` under Integrations, Cron.
 
 The app on a phone also needs a development or store build with the school's own Expo project (`eas init` writes its id into `app.json`), and the push keys of Apple and Google, which `eas credentials` sets up.
+
+Texting stays switched off. `send-texts` and `text-replies` are not in the command above, and section 23 of the spec has every step for the day on which the school wants them.
 
 Then make the first admin. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in a file called `.env.admin.local`, which git ignores, and delete the file afterwards.
 

@@ -27,9 +27,13 @@ const CHILD = student(13);
 const CHILDS_PARENT = made('111');
 const CHILDS_PHONE = 'ExponentPushToken[the-right-parent]';
 const ANOTHER_PHONE = 'ExponentPushToken[another]';
+/** Of the one parent, who agreed to texts and has one waiting. Nobody on the list of STOPs is in the made-up school. */
+const CHILDS_NUMBER = '+14135550111';
+const STOPPED_NUMBER = '+14135550198';
 const REPORT = 'aaaaaaaa-0000-4000-8000-000000000001';
 const ANNOUNCEMENT = 'aaaaaaaa-0000-4000-8000-000000000002';
 const NEW_ID = 'aaaaaaaa-0000-4000-8000-000000000003';
+const AGREEMENT = 'aaaaaaaa-0000-4000-8000-000000000004';
 const RECITATION = () => sql(`select id from public.recitations where student_id = '${CHILD}' order by day desc, id limit 1`);
 
 // The people --------------------------------------------------------------------------------------
@@ -101,6 +105,8 @@ const tidy = () =>
   sql(`delete from auth.users where email like 'wrong-%';
        delete from public.absence_reports where id::text like 'aaaaaaaa%';
        delete from public.announcements where id::text like 'aaaaaaaa%';
+       delete from public.text_agreements where id::text like 'aaaaaaaa%';
+       delete from public.text_stops where phone = '${STOPPED_NUMBER}';
        delete from public.push_tickets;
        delete from public.push_tokens;
        delete from public.times_away where left_on = '2026-01-05';
@@ -115,6 +121,9 @@ beforeAll(async () => {
        insert into public.announcement_reads (announcement_id, profile_id) values ('${ANNOUNCEMENT}', '${CHILDS_PARENT}');
        insert into public.push_tokens (token, profile_id) values ('${CHILDS_PHONE}', '${CHILDS_PARENT}');
        insert into public.push_tickets (id, profile_id, phone_id) values ('wrong-people', '${CHILDS_PARENT}', '${NEW_ID}');
+       insert into public.text_agreements (id, profile_id, phone, agreed_on, how, wording) values ('${AGREEMENT}', '${CHILDS_PARENT}', '${CHILDS_NUMBER}', '2026-01-05', 'enrollment_form', 'Made-up 1');
+       insert into public.texts (agreement_id, kind, student_id, day) values ('${AGREEMENT}', 'absence', '${CHILD}', private.school_today());
+       insert into public.text_stops (phone) values ('${STOPPED_NUMBER}');
        insert into public.times_away (student_id, left_on, back_on) values ('${CHILD}', '2026-01-05', '2026-01-06');
        insert into public.earlier_days (student_id, until, days) values ('${CHILD}', '2026-01-05', '{1}');`);
 
@@ -212,6 +221,10 @@ const TABLES: Record<string, Table> = {
   staff: { read: (row, person) => belongs(person) || row.profile_id === person.id, row: () => `profile_id=eq.${MARYAM}`, change: { is_active: false } },
   student_setup: { read: ofStudent, row: aboutChild, change: { current_juz: 30 } },
   students: { read: (row, { reads }) => reads.includes(String(row.id)), row: () => `id=eq.${CHILD}`, change: { class_id: CLASS_1 } },
+  text_agreements: { read: null, row: () => `id=eq.${AGREEMENT}`, change: { ended_at: null } },
+  text_stops: { read: null, row: () => `phone=eq.${encodeURIComponent(STOPPED_NUMBER)}`, change: { started_at: '2026-01-01' } },
+  text_wordings: { read: (_, { isAdmin }) => isAdmin === true, row: () => 'version=neq.', change: { words: 'Changed' } },
+  texts: { read: null, row: () => `agreement_id=eq.${AGREEMENT}`, change: { attempts: 5 } },
   times_away: { read: null, row: aboutChild, change: { back_on: '2026-02-01' } },
 };
 const TABLE_NAMES = Object.keys(TABLES);
@@ -253,7 +266,7 @@ beforeAll(() => {
 
 test('every table and every function that the app can reach is listed here', () => {
   expect(lines(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'f') order by relname collate "C"`)).toEqual([...TABLE_NAMES].sort());
-  expect(lines(`select proname from pg_proc where pronamespace = 'public'::regnamespace order by proname collate "C"`)).toEqual([...Object.keys(FUNCTIONS), ...SERVER_ONLY].sort());
+  expect(lines(`select proname from pg_proc where pronamespace = 'public'::regnamespace order by proname collate "C"`)).toEqual([...Object.keys(FUNCTIONS), ...Object.keys(SERVER_ONLY)].sort());
 });
 
 describe.each([...WRONG, ...RIGHT])('%s', (name) => {
@@ -327,10 +340,15 @@ const FUNCTIONS: Record<string, Case> = {
   delete_grade: { send: () => ({ p_student_id: CHILD, p_grade_id: sql(`select id from public.grades where student_id = '${CHILD}' limit 1`) }), answer: 'refused' },
   delete_recitation: { send: () => ({ p_student_id: CHILD, p_recitation_id: RECITATION() }), answer: 'refused' },
   early_warnings: { send: () => ({}), answer: 'refused' },
+  end_text_agreement: { send: () => ({ p_id: AGREEMENT }), answer: 'refused' },
   juz_heard: { send: () => ({ p_class_id: CLASS_2, p_day: today(), p_student_id: CHILD }), answer: 'nothing' },
   low_grades: { send: () => ({}), answer: 'refused' },
   my_announcements: { send: () => ({}), answer: 'nothing' },
   read_announcement: { send: () => ({ p_id: ANNOUNCEMENT }), answer: 'nothing' },
+  record_text_agreement: {
+    send: () => ({ p_id: NEW_ID, p_profile_id: CHILDS_PARENT, p_phone: CHILDS_NUMBER, p_agreed_on: today(), p_how: 'enrollment_form', p_wording: 'Made-up 1' }),
+    answer: 'refused',
+  },
   register_push_token: { send: () => ({ p_token: ANOTHER_PHONE }), answer: 'nothing' },
   remove_push_token: { send: () => ({ p_token: CHILDS_PHONE }), answer: 'nothing' },
   report_absence: { send: () => ({ p_id: NEW_ID, p_student_id: CHILD, p_first_day: today(), p_last_day: today(), p_reason: 'Made up' }), answer: 'refused' },
@@ -338,10 +356,22 @@ const FUNCTIONS: Record<string, Case> = {
   save_recitation: { send: () => ({ p_student_id: CHILD, p_day: today(), p_kind: 'sabaq', p_slot: 1, p_portion: portion, p_mistakes: 0, p_result: 'good', p_save_id: NEW_ID }), answer: 'refused' },
   server_time: { send: () => ({}), answer: 'the time' },
   take_back_absence: { send: () => ({ p_id: REPORT }), answer: 'refused' },
+  text_status: { send: () => ({ p_profile_id: CHILDS_PARENT }), answer: 'refused' },
   who_comes: { send: () => ({ p_class_id: CLASS_2, p_day: today() }), answer: 'nothing' },
 };
-/** For the sender, which has the server's own key, and for the server itself. */
-const SERVER_ONLY = ['announcements_to_send', 'check_session', 'claim_due_messages', 'clean_up_is_late'];
+/** For the senders, which have the server's own key, and for the server itself. With what it takes to call them. */
+const SERVER_ONLY: Record<string, Row> = {
+  announcements_to_send: { p_ids: [1] },
+  check_session: {},
+  claim_due_messages: {},
+  claim_due_texts: {},
+  clean_up_is_late: {},
+  hand_over_to_texts: { p_ids: [1] },
+  text_accepted: { p_id: 1, p_sid: 'wrong' },
+  text_outcome: { p_id: 1, p_sid: 'wrong', p_arrived: false },
+  text_refused: { p_id: 1, p_why: 'wrong', p_final: true },
+  text_reply: { p_phone: CHILDS_NUMBER, p_word: 'stop' },
+};
 
 /** A parent sees the ones for everyone, and the ones for the classes of their own children. */
 const maySeeAnnouncement = ({ isStaff, reads, id: me }: Person, { text }: Row) =>
@@ -364,8 +394,8 @@ describe.each(WRONG)('%s', (name) => {
         if (fn === 'register_push_token' ? got.status !== (person.session === 'deleted' ? 400 : 204) : got.status >= 300 || wrong.length > 0) note(fn, got);
       }
     }
-    for (const fn of SERVER_ONLY.filter((one) => one !== 'check_session')) {
-      const got = await ask(person, `/rest/v1/rpc/${fn}`, 'POST', fn === 'announcements_to_send' ? { p_ids: [1] } : {});
+    for (const [fn, send] of Object.entries(SERVER_ONLY).filter(([one]) => one !== 'check_session')) {
+      const got = await ask(person, `/rest/v1/rpc/${fn}`, 'POST', send);
       if (!isRefusal(got)) note(fn, got);
     }
     expect(problems).toEqual([]);
@@ -392,7 +422,8 @@ describe.each(WRONG)('%s', (name) => {
       if (person.token) expect([status, answer]).toEqual([403, { problem: 'not_admin' }]);
       else expect(status).toBe(401);
     }
-    expect((await callFunction(person, 'send-messages')).status).toBe(401);
+    for (const sender of ['send-messages', 'send-texts']) expect((await callFunction(person, sender)).status).toBe(401);
+    expect((await callFunction(person, 'text-replies')).status).toBe(403); // it only listens to Twilio's signature
     // Anyone who is signed in may delete their own account, so only the others are tried here.
     if (!person.token || person.session === 'ended') expect((await callFunction(person, 'delete-my-account')).status).toBe(401);
     if (person.session === 'deleted') expect(await callFunction(person, 'delete-my-account')).toEqual({ status: 200, body: { person_id: person.id } });

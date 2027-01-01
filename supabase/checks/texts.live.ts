@@ -5,6 +5,7 @@
 // Texts go between 8 am and 8 pm, and these checks run at any hour. So the school is put where it is noon now.
 import { createClient } from '@supabase/supabase-js';
 
+import { recordAgreement } from '@/features/texting/api';
 import { schoolToday } from '@/lib/dates';
 import type { Database } from '@/types/database';
 
@@ -44,7 +45,7 @@ const today = schoolToday(ZONE);
 
 type Text = { sid: string; to: string; body: string; callback: string; valid: number };
 type Behaviour = { mode?: string; list?: string; errors?: Record<string, number> };
-const fake = async <T>(address: string, method: string, body?: unknown) =>
+const fake = async <T>(address: string, method: string, body?: object) =>
   (await (await realFetch(`${address}/test`, { method, body: body && JSON.stringify(body) })).json()) as T;
 const behave = (behaviour: Behaviour) => fake(TWILIO, 'PATCH', behaviour);
 const requests = async () => (await fake<{ requests: { method: string; path: string; authorization: string }[] }>(TWILIO, 'GET')).requests;
@@ -266,11 +267,9 @@ describe('an agreement', () => {
 
   test('is confirmed once, and nothing else goes before that', async () => {
     await signIn('admin@example.com');
-    const { supabase } = await import('@/lib/supabase');
-    const record = () =>
-      supabase.rpc('record_text_agreement', { p_id: NEW, p_profile_id: person(5), p_phone: number(5), p_agreed_on: today, p_how: 'later_form', p_wording: 'Made-up 1' });
-    expect((await record()).error).toBeNull();
-    expect((await record()).error).toBeNull(); // the same press of Save, sent again
+    const record = () => recordAgreement(NEW, person(5), number(5), { agreed_on: today, how: 'later_form', wording: 'Made-up 1' });
+    await record();
+    await record(); // the same press of Save, sent again
     const [{ student_id }] = await asServer<{ student_id: string }[]>(`/rest/v1/guardians?profile_id=eq.${person(5)}`);
     await mark(student_id, 'absent');
     sql(`update public.messages set send_after = now() - interval '1 minute' where kind = 'absence'`);

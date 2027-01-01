@@ -29,7 +29,7 @@ Three marks stand for what is open:
 
 - `[SCHOOL TO FILL IN: …]` is a detail that only the school has.
 - `[SCHOOL TO CONFIRM: …]` is a promise or a number that the school has to agree to.
-- `[NOT BUILT YET: …]` goes when texting works (Phase 8).
+- `[NOT SWITCHED ON YET: …]` goes when texting is switched on (section 23 of the spec). It is built, and switched off.
 
 ## Details the school must fill in
 
@@ -71,20 +71,17 @@ The suggestions are ours, not a lawyer's.
 
 The policy describes the school's own database, which does not exist yet. Before it is published:
 
-- The database is a Supabase **Pro** project in the eastern United States, with migrations 0001 to 0021 and the Edge Functions. On the free plan there are no backups, and the logs last one day instead of seven.
+- The database is a Supabase **Pro** project in the eastern United States, with migrations 0001 to 0022 and the Edge Functions. On the free plan there are no backups, and the logs last one day instead of seven.
 - `keep_messages_days` is the number in the policy.
 - The email service is chosen and named.
 - Enhanced push security is on in the Expo account (README of the repository).
 
-The texting terms, and every sentence about texts in the policy, also need this from Phase 8:
+The texting terms, and every sentence about texts in the policy, also need texting to be switched on, by the steps in section 23 of the spec. What they promise is built and tested, with a stand-in for Twilio. Nobody has tried it with a real phone company. Still to be done by the school:
 
-- Every text begins with the school's name.
-- A text to confirm goes out when a parent is added, before any other. It gives the program's name, how often, "message and data rates may apply", HELP and STOP.
-- STOP, END, CANCEL, QUIT, UNSUBSCRIBE and the others that Twilio knows end all texts to that number, and clear the date of the agreement in the app.
-- HELP is answered with the school's email or phone number.
-- Nobody without a date of agreement is texted, and a new number starts without one. The second half is built.
-- A parent with the app gets the day's record there, and absences both ways.
-- If anything else is texted later, such as announcements, the terms, the consent box and the Twilio registration change first.
+- It answers whether the day's record goes by text at all. Until then it does not, and the drafts mark each place.
+- The words for STOP, START and HELP from the checklist are entered at Twilio.
+- The time for which Twilio keeps the words of texts is turned down, and written into the policy.
+- If anything else is texted later, such as announcements, the terms, the consent box and the Twilio registration change first, and parents agree again.
 
 ## Which privacy rules apply: what the official pages say
 
@@ -125,15 +122,9 @@ Read on January 1, 2027.
 | Apple often refuses public listings for one organization's app | Not found on the official pages read. Unlisted is still the safer plan. |
 | Supabase Pro $25 a month, free projects pause after a week, two sign-in emails an hour | Right ([prices](https://supabase.com/pricing), [limits](https://supabase.com/docs/guides/auth/rate-limits)) |
 
-## Still to add to the spec before texting is built (Phase 8)
-
-1. **Texts must name the school.** The spec's messages do not. With "Salaam Institute:" in front, the example message still fits in two billed parts.
-2. **Send a text to confirm** when a parent is added. Twilio requires one for any repeating texts.
-3. **After STOP, two things are needed to start again:** a new date in the app, and START from the parent's phone, because [Twilio blocks the number](https://www.twilio.com/docs/api/errors/21610) until then. HELP may not be answered after STOP either ([source](https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out)).
-4. **Turn down Twilio's storage.** It keeps message text for [up to 13 months unless you change it](https://help.twilio.com/articles/4410585868443-Data-Retention-and-Deletion-in-Twilio-Products). Whatever it is set to belongs in the policy, under "How long we keep it".
-
 ## What could not be checked
 
 - The FCC's own summary page for schools would not open. The ruling itself ([FCC 16-88](https://docs.fcc.gov/public/attachments/FCC-16-88A1.pdf)) was read instead. FCC sites refuse some automated visitors, so open that link once yourself.
+- How texting works with the real Twilio and the phone companies. It was built from Twilio's documentation, read on January 1, 2027, and tried with a stand-in only.
 - Neither Apple nor Google says how long an organization account takes to approve.
 - Whether the school already has a D-U-N-S number, 501(c)(3) status, accreditation or a working website.

@@ -329,7 +329,7 @@ Today's problems on one screen. Section 16.
 ### Manage (admins)
 
 - **Students:** add, move class, mark as left, delete for good. Deleting asks twice, because it removes every record.
-- **People:** add a parent or teacher, link parents to children, remove a login. Each person shows "Messages on" or "No messages yet", so the school can see who still needs help with the app. "Share invitation" opens the phone's share sheet with a ready-written message: the app link and the email to sign in with.
+- **People:** add a parent or teacher, link parents to children, remove a login. Each person shows "Messages on" or "No messages yet", so the school can see who still needs help with the app. "Share invitation" opens the phone's share sheet with a ready-written message: the app link and the email to sign in with. A parent's page also says whether they agreed to texts, and an admin records that there. Section 23.
 - **Classes:** add, rename, choose teachers. Adding a second teacher covers an absent one.
 - **School classes:** math, English and so on, and who takes them. Section 14.
 - **School breaks:** the holidays, which early warnings leave out. Section 15.
@@ -1297,7 +1297,7 @@ Google's rule is for apps in which people can make an account. Here an admin mak
 - **Short, in plain words, and first for a phone.** The pages look like the app (section 6): white, a thread with beads, Markazi Text and Readex Pro. Their letters grow with the browser's text size.
 - **A page loads nothing from anywhere else.** No scripts, no cookies, no fonts from Google. Reading the privacy policy should not tell anyone about it.
 - **Every page says "Draft, not published"** at the top, and asks search engines to leave it alone. The script cannot make a page without that.
-- **A gap is never filled with a guess.** `[SCHOOL TO FILL IN: …]` is a detail that only the school has, `[SCHOOL TO CONFIRM: …]` a promise or a number that it has to agree to, and `[NOT BUILT YET: …]` something that is true only once the texting of section 5 is there. They stand out on the page, and `npm run pages` lists them all.
+- **A gap is never filled with a guess.** `[SCHOOL TO FILL IN: …]` is a detail that only the school has, `[SCHOOL TO CONFIRM: …]` a promise or a number that it has to agree to, and `[NOT SWITCHED ON YET: …]` something that is true only once the texting of section 5 is there. They stand out on the page, and `npm run pages` lists them all.
 - **The policy follows the code.** `docs/paperwork/what-is-stored.md` names every column in the database and the sentence of the policy about it. A test fails when a column is missing there. So whoever adds one looks at the policy in the same pull request.
 
 ### Where they are not
@@ -1365,6 +1365,10 @@ Assumption A1 was that absence alerts go out both ways. They do not any more.
 - **how**: on the enrollment form, or on a form that was signed later
 - **to which words**: the wording that was on the form. Each wording the school uses is kept in full in `text_wordings`, under a name such as "January 2027" that is also printed on the form. Until the school has adopted one, no agreement can be recorded.
 - and who recorded it, and when
+
+**On the screen,** under "Texts" on the page of everyone who is a parent: what was agreed, whether the text to confirm went out, or why there are no texts, and what would change that. Until texting is switched on it also says "The school does not send texts yet", because agreements can be recorded before that day. The form shows the words of the wording next to the questions, so that the admin can hold them against the paper. A day in the future cannot be chosen. "Stop the texts" asks once.
+
+A save whose answer got lost can be sent again, also with a correction. That counts until the parent has got the text to confirm. After that a record is never rewritten: the admin stops the texts and records a new one.
 
 It ends at once, and every text that is still waiting goes with it, when
 
