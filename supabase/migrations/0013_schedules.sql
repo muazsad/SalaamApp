@@ -119,12 +119,14 @@ $$;
 
 -- The early warnings --------------------------------------------------------------
 -- Only the days on which the student comes count. When a schedule changes, or someone moves to another one, the
--- days before that go by the old one. The app cannot read or change this.
+-- days before that go by the old one. Only a first schedule counts for the days before it as well: most likely the
+-- student came like that already, and nobody had told the app. The app cannot read or change this.
 
 create table public.earlier_days (
   student_id uuid not null references public.students on delete cascade,
   until      date not null,                         -- the day of the change, which goes by the new days
   days       smallint[],                            -- null for every school day
+  is_first   boolean not null default false,        -- the days of a first schedule, which may still change that day
   primary key (student_id, until)
 );
 
@@ -135,17 +137,26 @@ grant  all on public.earlier_days to service_role;
 -- The first change of a day counts: what was chosen in between was never used.
 create function private.remember_earlier_days() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  today constant date := private.school_today();
+  first boolean;
 begin
-  if tg_table_name = 'students' then
-    insert into public.earlier_days (student_id, until, days)
-    values (old.id, private.school_today(), (select s.days from public.schedules s where s.id = old.schedule_id))
-    on conflict do nothing;
-  else
-    insert into public.earlier_days (student_id, until, days)
-    select s.id, private.school_today(), old.days from public.students s where s.schedule_id = old.id
-    on conflict do nothing;
+  if tg_table_name = 'schedules' then
+    insert into public.earlier_days as e (student_id, until, days)
+    select s.id, today, old.days from public.students s where s.schedule_id = old.id
+    on conflict (student_id, until) do update set days = new.days where e.is_first;
+    return coalesce(new, old);
   end if;
-  return coalesce(new, old);
+
+  first := old.schedule_id is null and not exists (select from public.earlier_days e where e.student_id = old.id);
+  insert into public.earlier_days as e (student_id, until, days, is_first)
+  values (old.id, today, (select s.days from public.schedules s where s.id = case when first then new.schedule_id else old.schedule_id end), first)
+  on conflict (student_id, until) do update
+    set days = (select s.days from public.schedules s where s.id = new.schedule_id) where e.is_first;
+  if new.schedule_id is null then                   -- a slip: as if there had never been one
+    delete from public.earlier_days e where e.student_id = old.id and e.until = today and e.is_first;
+  end if;
+  return new;
 end;
 $$;
 revoke execute on function private.remember_earlier_days() from public, anon, authenticated;

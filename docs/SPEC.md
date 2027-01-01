@@ -909,7 +909,7 @@ Most students come on every school day, when the school starts. Some come only f
 - Someone who comes all the same can be marked or recorded as always. From then on they count like everyone else that day.
 - The first students of a day are always expected, however early the attendance is taken. When nobody of a class comes on a day, everybody is: the class is meeting all the same.
 - The daily summary does not wait for a student who is not expected yet, or not that day. It leaves out a class of which nobody comes.
-- Early warnings count only the days on which the student comes. A change to a schedule, or to who is on it, counts from that day on. The days before it still go by the old schedule.
+- Early warnings count only the days on which the student comes. A change to a schedule, or to who is on it, counts from that day on. The days before it still go by the old schedule. Only a first schedule counts for the days before it as well, because the student most likely came like that already.
 
 Without schedules, both screens are as before.
 
